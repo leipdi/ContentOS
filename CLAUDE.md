@@ -35,12 +35,13 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 
 - `src/` ist der Server (ES-Module). `store.js` speichert eine JSON-Datei pro Eintrag, Bereiche: `projects`, `posts`, `stats`, `formats`, `inspo`, `config`, dazu Bilder in `assets`. `mcp.js` enthält die Werkzeuge für Claude, `claude.js` ruft Claude Code auf, `connect.js` trägt ContentOS bei Claude ein.
 - `app/` ist die Oberfläche: normale Skripte mit gemeinsamem globalem Bereich. Die Reihenfolge in `index.html` zählt. `local.js` bindet der Server selbst vor `main.js` ein und stellt Speicher, Claude und Dateien bereit.
-- `app/shared.js` und `app/edit.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
+- `app/shared.js`, `app/edit.js` und `app/merge.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
 - Ein Schnitt ist Text und Zahlen, nie ein verändertes Video. Neue Schnittfunktionen gehören zuerst in `edit.js`, dann in Oberfläche und MCP.
 
 ## Stolperfallen
 
-- Oberfläche und MCP-Server sind getrennte Prozesse auf demselben Ordner. Im Server nichts zwischenspeichern.
+- Oberfläche und MCP-Server sind getrennte Prozesse auf demselben Ordner. Im Server nichts zwischenspeichern. Vorhandene Einträge nur mit `store.change` oder `store.merge` ändern, nie mit `get` und danach `set`, sonst geht verloren, was der andere Prozess gerade schreibt.
+- Die Oberfläche schickt nur geänderte Felder (`Merge.diff` gegen `base` in `core.js`). Jeder Eintrag hat eine Versionsnummer `v`, die nur `store.js` hochzählt.
 - `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
 - Der Server hört nur auf `127.0.0.1` und prüft Host, Origin und `X-ContentOS: 1`. Das nicht lockern.
 - Die Köpfe `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` braucht die Spracherkennung. Fremde Skripte laden damit nur eingeschränkt.
