@@ -8,7 +8,7 @@ const working=()=>posts().filter(p=>!["idee","live"].includes(p.status)).sort(by
 function shell(){const n=projs(),p=P(),W=working(),N=nav();
  $("#rail").innerHTML=N.slice(0,-1).map(navBtn).join("")+`<div class="work-l">${W.length?`<h2>In Arbeit</h2>${W.slice(0,6).map(q=>`<button data-a="open" data-id="${esc(q.id)}"${S.view==="post"&&S.id===q.id?' aria-current="page"':""}>${art(q)}<span><b>${esc(q.title||"Ohne Titel")}</b><small>${esc(stN(q.status))}</small></span></button>`).join("")}${W.length>6?`<button data-a="board" class="more">Alle ${W.length} ansehen</button>`:""}`:""}</div>`+navBtn(N.at(-1));
  $("#switch").innerHTML=p?`<summary aria-label="Projekt wechseln, gerade ${esc(p.name)}">${swatch(p)}<span>${esc(p.name)}</span>${icon("M8 9.5l4-4 4 4M8 14.5l4 4 4-4",16)}</summary><div class="pop">${n.map(q=>`<button data-a="proj" data-id="${esc(q.id)}" aria-pressed="${q.id===S.pid}">${swatch(q)}<span>${esc(q.name)}</span></button>`).join("")}<hr><button data-a="editproj">Projekt bearbeiten</button><button data-a="newproj">Neues Projekt</button></div>`:"";
- document.body.classList.toggle("noproj",!n.length)}
+ document.body.classList.toggle("noproj",inSetup())}
 
 /* ---------- Titelbilder: jeder Post zeigt überall sein echtes Titelbild ---------- */
 // Einmal gezeichnet, danach nur noch kopiert. Der Schlüssel enthält alles, was das Bild verändert
@@ -21,12 +21,6 @@ function drawArt(){for(const c of $$("canvas[data-cover]")){const p=S.posts[c.da
 // Die Schriften kommen oft erst nach dem ersten Zeichnen an, dann noch einmal mit der richtigen
 $('link[href*="fonts.googleapis"]')?.addEventListener("load",()=>{ART.clear();drawArt()});
 
-/* ---------- Einrichtung ---------- */
-V.start=()=>`<div class="setup"><div class="setin"><h1>Womit fängst du an?</h1><p class="lead">Ein Projekt ist alles, wofür du Content machst. Jedes bekommt eigene Themen, Kanäle und einen eigenen Plan, auf Wunsch auch eigene Farben. Du kannst jederzeit weitere anlegen.</p>
- <form class="describe ai" data-s="describe"><label for="desc"><b>Beschreib es kurz, Claude richtet es ein</b></label><textarea id="desc" name="d" rows="3" placeholder="z. B. Ich baue Möbel aus Altholz und will auf Instagram zeigen, wie sie entstehen. Zwei Videos pro Woche, locker und ehrlich."></textarea><button class="pri">Einrichten lassen</button></form>
- <h2>Oder nimm eine Vorlage</h2><div class="tplgrid">${TPL_PROJ.map(t=>`<button data-a="tplproj" data-id="${t.id}"><strong>${t.n}</strong><span>${t.d}</span></button>`).join("")}</div>
- <label class="linkbtn">Sicherung einspielen<input type="file" id="restore" accept=".json,application/json"></label></div></div>`;
-
 /* ---------- Serien: feste Plätze im Plan, die man nur noch füllt ---------- */
 const slotsOn=(pr,k)=>k<iso(new Date)?[]:(pr.series||[]).filter(s=>s.d===day(k).getDay()&&!Object.values(S.posts).some(p=>p.serie===s.id&&p.date===k));
 const ghosts=(pr,k)=>slotsOn(pr,k).map(s=>`<button class="ghost" data-a="slot" data-id="${esc(pr.id+"|"+s.id+"|"+k)}" aria-label="${esc(s.n)} am ${k} anlegen"><b>${esc(s.n)}</b><small>Folge ${epi(s,pr)+ahead(s,pr,k)} anlegen</small></button>`).join("");
@@ -35,10 +29,6 @@ const ahead=(s,pr,k)=>{let n=0;for(let d=add(day(k),-7),t=iso(new Date);iso(d)>=
 const epi=(s,pr)=>Object.values(S.posts).filter(p=>p.serie===s.id&&p.project===pr.id).length+1;
 const WDAY=[[1,"Montag"],[2,"Dienstag"],[3,"Mittwoch"],[4,"Donnerstag"],[5,"Freitag"],[6,"Samstag"],[0,"Sonntag"]];
 function seriesSheet(){const p=P(),L=p.series||[];sheet("Serien",`<p class="lead">Eine Serie hat einen festen Wochentag. Im Plan steht dort immer schon ein Platz bereit, den du nur noch füllst.</p>${L.length?`<div class="list">${L.map((s,i)=>`<div class="item"><div><b>${esc(s.n)}</b><p>${[WDAY.find(w=>w[0]===s.d)?.[1],s.t||p.time,fmtOf(s.f)?.name].filter(Boolean).map(esc).join(", ")}. ${epi(s,p)-1} ${epi(s,p)===2?"Folge":"Folgen"} bisher.</p></div><button data-a="serdel" data-id="${i}">Entfernen</button></div>`).join("")}</div>`:""}<form data-s="series" class="panel"><h3>Neue Serie</h3><label class="f">Name<input id="se-n" name="n" required placeholder="z. B. Frage der Woche"></label><div class="g2"><label class="f">Wochentag<select name="d">${WDAY.map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select></label><label class="f">Uhrzeit<input type="time" name="t" value="${esc(p.time||"18:00")}"></label><label class="f">Format<select name="f"><option value="">Offen</option>${formats().map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select></label><label class="f">Thema<select name="p"><option value="">Offen</option>${(p.pillars||[]).map(x=>`<option>${esc(x.n)}</option>`).join("")}</select></label></div><button class="pri">Serie anlegen</button></form>`)}
-
-/* ---------- Erste Schritte ---------- */
-function firsts(){if(ls.get("firsts",0))return"";const A=Object.values(S.posts),L=[...(window.LOCAL?[[LOCAL.ready?.()===true,"Claude einrichten","mehr"]]:[]),[A.length>0,"Erste Idee festhalten","quick"],[(P().series||[]).length>0||A.some(p=>p.date),"Etwas einplanen","plan"],[A.some(p=>p.edit),"Ein Video schneiden","blitz"],[A.some(p=>p.status==="live"),"Posten","plan"]],n=L.filter(x=>x[0]).length;if(n===L.length){ls.set("firsts",1);return""}
- return`<section class="firsts"><h3>Erste Schritte <span class="sub num">${n} von ${L.length}</span></h3><ol>${L.map(([o,t,a])=>`<li class="${o?"ok":""}">${o?esc(t):`<button class="t" data-a="${["quick","blitz"].includes(a)?a:"nav"}" data-id="${a}">${esc(t)}</button>`}</li>`).join("")}</ol><button data-a="firstsx">Ausblenden</button></section>`}
 
 /* ---------- Heute ---------- */
 function tasks(){const t=iso(new Date),i=S.mins<=10?0:S.mins<=30?1:2,f=flow();const open=posts().filter(p=>p.status!=="live"&&(p.date||p.status!=="idee")).filter(p=>p.status!=="bereit"||!p.date||p.date<=t).sort(byDate),ideas=posts().filter(p=>p.status==="idee"&&!p.date).sort((a,b)=>(b.created||0)-(a.created||0));

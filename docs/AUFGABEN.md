@@ -28,6 +28,7 @@ Nicht dabei: Videos abgleichen. Der geheime Schlüssel (`sb_secret_…`) wird ni
 Das konnte bisher niemand prüfen:
 
 - [ ] Claude-Knöpfe und Claude-Leiste mit echtem Claude Code
+- [ ] „Claude einrichten“ auf einem Computer ohne Claude Code, unter Windows und auf dem Mac
 - [ ] Verbindung zu Claude Desktop auf Mac und Windows
 - [ ] Handyvideos vom iPhone schneiden und speichern
 - [ ] AirDrop vom Mac aufs Handy
@@ -50,6 +51,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
+- [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
 - [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern

@@ -12,9 +12,9 @@ Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Mot
 2. Windows warnt beim ersten Mal, weil die App nicht signiert ist. Klick auf **Weitere Informationen**, dann auf **Trotzdem ausführen**.
 3. ContentOS öffnet sich und steht danach im Startmenü und auf dem Desktop.
 
-Mehr brauchst du nicht. ContentOS startet leer: Beim ersten Öffnen beschreibst du dein Projekt oder nimmst eine Vorlage.
+Mehr brauchst du nicht. ContentOS startet leer: Beim ersten Öffnen führen dich fünf kurze Fragen bis zu deinem ersten Post.
 
-**Claude dazunehmen (freiwillig):** Installiere [Claude Code](https://code.claude.com/docs/de/setup) und melde dich mit deinem eigenen Claude-Abo an. Dann funktionieren die Claude-Knöpfe in der App. Planen, Schreiben und Schneiden gehen auch ohne Claude.
+**Claude dazunehmen (freiwillig):** Klick in ContentOS auf „Claude einrichten“. Dort steht jeder Schritt, um [Claude Code](https://code.claude.com/docs/de/setup) zu installieren und dich mit deinem eigenen Claude-Abo anzumelden. Dann funktionieren die Claude-Knöpfe in der App. Planen, Schreiben und Schneiden gehen auch ohne Claude.
 
 **Gut zu wissen**
 
@@ -45,7 +45,11 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 ## Was es kann
 
+<<<<<<< HEAD
+**Geführter Start.** Beim ersten Öffnen stellt ContentOS fünf kurze Fragen: Projekt, Themen, Rhythmus, Look und die Idee für den ersten Post. Daneben siehst du gleich, wie es aussehen wird. Danach steht dein erster Post im Plan, und „Erste Schritte“ auf der Startseite führt dich weiter. Mit Claude reicht eine kurze Beschreibung, den Rest füllt es aus. Fehlt Claude noch, zeigt „Claude einrichten“ jeden Schritt und prüft, ob es geklappt hat.
+=======
 ![Ein Post in Arbeit: Skript in Abschnitten, daneben das Titelbild](docs/bilder/skript.png)
+>>>>>>> origin/main
 
 **Alles an einem Platz.** Links stehen Projekt, Suche, Bereiche und die Posts, an denen du gerade arbeitest. „Heute“ zeigt den nächsten Schritt und deine Woche als Titelbilder. Im geöffneten Post führen fünf Schritte oben vom Skript bis zum Ergebnis. Die Farbe des Titelbilds stellst du unter „Posten“ ein.
 
@@ -112,7 +116,11 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/ears.js` | Spracherkennung |
 | `app/bot.js` | Claude-Leiste in der App |
+<<<<<<< HEAD
+| `app/start.js` | Geführter Start und „Erste Schritte“ |
+=======
 | `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
+>>>>>>> origin/main
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
