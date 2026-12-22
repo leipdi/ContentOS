@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Store, DataError, uid } from './store.js';
-import { ask, version, recheck, ClaudeError } from './claude.js';
+import { ask, agent, version, recheck, ClaudeError } from './claude.js';
 import { handle } from './mcp.js';
 import { connect, config } from './connect.js';
 
@@ -17,7 +17,7 @@ const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
 export function createServer({ store = new Store(), port = 0 } = {}) {
-  const clients = new Set(); const stopWatch = store.watch(c => clients.forEach(r => r.write(`data: ${JSON.stringify(c)}\n\n`)));
+  const clients = new Set(); const stopWatch = store.watch((c, ids) => clients.forEach(r => r.write(`data: ${JSON.stringify({ c, ids })}\n\n`)));
   const beat = setInterval(() => clients.forEach(r => r.write(': \n\n')), 25000); beat.unref();
   const send = (res, code, o) => { if (o === undefined) { res.writeHead(code); return res.end() } res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) };
   const srv = http.createServer(async (req, res) => {
@@ -34,8 +34,11 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
       if (seg[0] === 'api') {
         if (seg[1] === 'events' && M === 'GET') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(': ok\n\n'); clients.add(res); return req.on('close', () => clients.delete(res)) }
         if (req.headers['x-contentos'] !== '1') return send(res, 403, { code: 'forbidden' });
-        if (seg[1] === 'db') { const [, , c, id] = seg; if (M === 'GET' && !id) return send(res, 200, await store.all(c)); if (M === 'PUT') { await store.set(c, id, JSON.parse((await body(req, 1.2e6)).toString())); return send(res, 204) } if (M === 'DELETE') { await store.del(c, id); return send(res, 204) } }
+        if (seg[1] === 'db') { const [, , c, id] = seg; if (M === 'GET') { if (!id) return send(res, 200, await store.all(c)); const d = await store.get(c, id); return d ? send(res, 200, d) : send(res, 404, { code: 'not_found' }) } if (M === 'PUT') { await store.set(c, id, JSON.parse((await body(req, 1.2e6)).toString())); return send(res, 204) } if (M === 'DELETE') { await store.del(c, id); return send(res, 204) } }
         if (seg[1] === 'claude' && M === 'POST') { const q = JSON.parse((await body(req, 3e7)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); return send(res, 200, await ask({ prompt: q.prompt, images: q.images, web: !!q.web, signal: ac.signal })) }
+        // Assistent: eine Zeile JSON pro Schritt, damit die Oberfläche zeigen kann, was gerade passiert
+        if (seg[1] === 'agent' && M === 'POST') { const q = JSON.parse((await body(req, 1e6)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); const line = o => res.write(JSON.stringify(o) + '\n');
+          try { line({ type: 'done', ...await agent({ prompt: q.prompt, history: q.history, context: q.context, dir: store.dir, signal: ac.signal, on: line }) }) } catch (e) { line({ type: 'error', code: e instanceof ClaudeError ? e.code : 'upstream_error', changes: e.changes || [] }) } return res.end() }
         if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
         if (seg[1] === 'status') { recheck(); return send(res, 200, { claude: await version(), data: store.dir, mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());

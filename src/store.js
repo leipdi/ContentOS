@@ -14,7 +14,7 @@ export const uid = () => Date.now().toString(36) + randomBytes(3).toString('hex'
 export class DataError extends Error { constructor(code, msg) { super(msg); this.code = code } }
 
 export class Store {
-  constructor(dir = dataDir()) { this.dir = dir; for (const c of [...COLS, 'assets', 'verlauf', 'papierkorb']) mkdirSync(path.join(dir, c), { recursive: true }) }
+  constructor(dir = dataDir()) { this.dir = dir; this.log = process.env.CONTENTOS_LOG || ''; for (const c of [...COLS, 'assets', 'verlauf', 'papierkorb']) mkdirSync(path.join(dir, c), { recursive: true }) }
   file(col, id) {
     if (!COLS.includes(col)) throw new DataError('invalid_argument', `Unbekannter Bereich: ${col}`);
     if (!okId(id)) throw new DataError('invalid_argument', `Ungültige Kennung: ${id}`);
@@ -37,8 +37,11 @@ export class Store {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new DataError('invalid_argument', 'Ein Eintrag muss ein Objekt sein');
     const text = JSON.stringify({ ...doc, id }, null, 1);
     if (text.length > 1024 * 1024) throw new DataError('invalid_argument', 'Der Eintrag ist zu groß');
+    if (this.log) await this.note(col, id);
     await write(this.file(col, id), text);
   }
+  // Arbeitet Claude in der App, merkt sich das Protokoll den Stand davor. Daraus wird „Rückgängig“
+  async note(c, id) { await fs.appendFile(this.log, JSON.stringify({ c, id, before: await this.get(c, id) }) + '\n') }
   // Gelöschtes landet im Papierkorb und wird nach 30 Tagen beim Start entfernt
   async del(col, id) {
     const f = this.file(col, id);
@@ -70,13 +73,13 @@ export class Store {
 
   /* ---- Änderungen melden, auch wenn ein anderer Prozess schreibt ---- */
   watch(cb) {
-    const sig = {}, scan = c => { try { return readdirSync(path.join(this.dir, c)).length } catch { return -1 } }, timers = {}, ws = [];
+    const sig = {}, scan = c => { try { return readdirSync(path.join(this.dir, c)).length } catch { return -1 } }, timers = {}, fires = {}, ws = [];
     for (const c of COLS) {
-      const fire = () => { clearTimeout(timers[c]); timers[c] = setTimeout(() => cb(c), 80) };
-      sig[c] = scan(c);
-      try { ws.push(watch(path.join(this.dir, c), (_, f) => { if (!f || String(f).endsWith('.json')) fire() })) } catch { /* Netzlaufwerke melden oft nichts, dann hilft die Zählung unten */ }
+      let ids = new Set(), all = false; const fire = f => { if (f) ids.add(String(f).slice(0, -5)); else all = true; clearTimeout(timers[c]); timers[c] = setTimeout(() => { const l = all || ids.size > 40 ? null : [...ids]; ids = new Set(); all = false; sig[c] = scan(c); cb(c, l) }, 60) };
+      sig[c] = scan(c); fires[c] = fire;
+      try { ws.push(watch(path.join(this.dir, c), (_, f) => { if (!f || String(f).endsWith('.json')) fire(f) })) } catch { /* Netzlaufwerke melden oft nichts, dann hilft die Zählung unten */ }
     }
-    const iv = setInterval(() => { for (const c of COLS) { const n = scan(c); if (n !== sig[c]) { sig[c] = n; clearTimeout(timers[c]); timers[c] = setTimeout(() => cb(c), 80) } } }, 3000); iv.unref();
+    const iv = setInterval(() => { for (const c of COLS) { const n = scan(c); if (n !== sig[c]) { sig[c] = n; fires[c]() } } }, 3000); iv.unref();
     return () => { ws.forEach(w => w.close()); clearInterval(iv) };
   }
 }

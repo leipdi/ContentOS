@@ -6,7 +6,8 @@
 <title>ContentOS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1e'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23fff'/%3E%3C/svg%3E">
 <meta name="claude:search" content="ContentOS ist eine Werkstatt für Social-Media-Videos: Ideen sammeln, Skripte schreiben, mit Teleprompter aufnehmen, im Browser schneiden mit automatischer Pausenentfernung und animierten Untertiteln, planen und Zahlen auswerten. Mehrere Projekte mit eigenem Look. Auch: Content-Kalender, Redaktionsplan, Reel-Editor, Karussell-Generator, Creator-Dashboard.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bricolage+Grotesque:opsz,wght@12..96,700&family=DM+Sans:wght@400;500;700&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bricolage+Grotesque:opsz,wght@12..96,700&family=DM+Sans:wght@400;500;700&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="noai">
@@ -15,6 +16,7 @@
   <header id="top">
     <div id="switch" role="group" aria-label="Projekt wählen"></div>
     <button id="cmdbtn" data-a="cmd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Suchen oder springen</span><kbd id="ck">Strg K</kbd></button>
+    <button id="botbtn" data-a="bot" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><span>Claude</span></button>
     <button id="quickbtn" class="pri" data-a="quick">Idee festhalten</button>
     <claude-share></claude-share>
   </header>
@@ -22,6 +24,12 @@
     <p id="note" class="note" hidden></p>
     <div id="view"><p class="loading">Lade deine Projekte …</p></div>
   </main>
+  <aside id="bot" aria-label="Claude" hidden>
+    <div class="both"><h2>Claude</h2><button data-a="botnew">Neu anfangen</button><button class="icon" data-a="botx" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="botl" aria-live="polite"></div>
+    <div id="bott"></div>
+    <form id="botf"><textarea id="botq" rows="2" aria-label="Auftrag an Claude" placeholder="Was soll Claude tun?"></textarea><button class="pri" id="bots">Los</button></form>
+  </aside>
 </div>
 <dialog id="dlg" class="sheet"></dialog>
 <dialog id="cmd" aria-label="Suchen oder springen"></dialog>
@@ -39,6 +47,7 @@
 <script src="studio.js"></script>
 <script src="editor.js"></script>
 <script src="blitz.js"></script>
+<script src="bot.js"></script>
 <script src="numbers.js"></script>
 <script src="main.js"></script>
 </body>

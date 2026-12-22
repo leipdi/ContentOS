@@ -1,5 +1,5 @@
 // Kern: Hilfen, Datenmodell, Speicherung (projects, posts, stats, formats, inspo), Claude-Anfragen
-// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → blitz → numbers → main
+// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → blitz → bot → numbers → main
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);

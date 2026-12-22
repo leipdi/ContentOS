@@ -24,7 +24,7 @@ function times(spec,dur,snd){const n=k=>String(spec[k]||"").split("\n").filter(x
  return[snd==="tippen"?.45:0]}
 const events=ov=>ov.flatMap(o=>o.snd&&GEN[o.snd]?times(o.spec,o.dur,o.snd).map(t=>({t:o.at+t,k:o.snd})):[]);
 // Auf zwei Kanäle legen (verändert L und R)
-function add(L,Rr,ov,vol=.5){for(const e of events(ov)){const b=get(e.k),s=Math.round(e.t*R);for(let i=0;i<b.length&&s+i<L.length;i++)if(s+i>=0){L[s+i]+=b[i]*vol;Rr[s+i]+=b[i]*vol}}}
+function add(L,Rr,ov,vol=.5,sp=1){for(const e of events(ov)){const b=get(e.k),s=Math.round(e.t/sp*R);for(let i=0;i<b.length&&s+i<L.length;i++)if(s+i>=0){L[s+i]+=b[i]*vol;Rr[s+i]+=b[i]*vol}}}
 const track=(ov,len,vol=.6)=>{const n=Math.ceil(len*R),L=new Float32Array(n),Q=new Float32Array(n);add(L,Q,ov,vol);return[L,Q]};
 let ac=null;const play=(k,vol=.5)=>{const b=get(k);if(!b)return;ac??=new AudioContext({sampleRate:R});ac.resume();const s=ac.createBufferSource(),g=ac.createGain(),u=ac.createBuffer(1,b.length,R);u.copyToChannel(b,0);s.buffer=u;g.gain.value=vol;s.connect(g).connect(ac.destination);s.start()};
 return{NAMES,get,events,add,track,play};

@@ -68,6 +68,7 @@ function direct(ed,d,{GFX,STYLES,id}){
   const w=g.at!=null?e.words[g.at]:null;if(w&&!kept(e.segs,w)){log.push(`Grafik bei Wort ${g.at} übersprungen: die Stelle ist rausgeschnitten`);continue}
   const hit=e.ov.find(x=>x.s===o.s&&x.t<o.t+o.d&&o.t<x.t+x.d);if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o)}catch(x){log.push(x.message)}
  e.ov.sort((a,b)=>a.s-b.s||a.t-b.t);
+ if(Number(d.speed))e.E.speed=Math.min(1.5,Math.max(.8,Number(d.speed)));
  if(typeof d.hook==="string"){e.E.hookText=d.hook.slice(0,200);e.E.hook=!!d.hook.trim()}
  if(!e.segs.some(g=>g.on)){log.push("Es wäre nichts übrig geblieben, die Kürzungen wurden nicht übernommen");e.segs=ed.segs;e.cuts=ed.cuts}
  return{edit:e,log}}
