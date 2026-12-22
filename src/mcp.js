@@ -3,7 +3,7 @@
 // Start über stdio: node src/mcp.js (macht Claude Desktop oder Claude Code selbst). Über HTTP: /mcp, solange ContentOS läuft.
 // Es gibt bewusst kein Werkzeug zum Löschen und keins zum Veröffentlichen. Beides bleibt bei dir.
 import readline from 'node:readline';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Store, uid } from './store.js';
 import { CATALOG, FMT, ST, FONTS, GFX, STYLES, Edit } from './shared.js';
@@ -168,7 +168,7 @@ export async function handle(m, store) {
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const store = new Store(), out = o => o && process.stdout.write(JSON.stringify(o) + '\n');
   readline.createInterface({ input: process.stdin }).on('line', async l => { if (!l.trim()) return; let m; try { m = JSON.parse(l) } catch { return out({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Kein gültiges JSON' } }) } out(await handle(m, store)) });
 }

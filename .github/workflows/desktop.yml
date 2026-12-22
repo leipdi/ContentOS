@@ -1,0 +1,66 @@
+name: Desktop-App
+# Baut den Windows-Installer, installiert ihn und prüft die installierte App. Der Installer liegt danach unter „Artifacts“.
+# Eine Marke wie v5.1.0 veröffentlicht ihn zusätzlich als Download unter „Releases“.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['desktop/**', 'app/**', 'src/**', 'package.json', 'test/desktop.mjs', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['desktop/**', 'app/**', 'src/**', 'package.json', 'test/desktop.mjs', '.github/workflows/desktop.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Marke und Versionsnummer müssen zusammenpassen
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run build
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ContentOS-Setup
+          path: desktop/fertig/ContentOS-Setup.exe
+          if-no-files-found: error
+      - name: Installieren wie ein Nutzer
+        shell: pwsh
+        run: |
+          Start-Process desktop/fertig/ContentOS-Setup.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\ContentOS\ContentOS.exe"
+          if (-not (Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs"; throw 'Die App wurde nicht installiert' }
+          "APP=$exe" | Out-File $env:GITHUB_ENV -Append
+      - run: npm i --no-save playwright-core@1.63.0
+      - run: node test/desktop.mjs "$env:APP"
+        shell: pwsh
+        env:
+          BILD: desktop/fertig/fenster.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bild vom Fenster
+          path: desktop/fertig/fenster.png
+          if-no-files-found: ignore
+  veroeffentlichen:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ContentOS-Setup
+      - run: gh release create "$GITHUB_REF_NAME" ContentOS-Setup.exe --repo "$GITHUB_REPOSITORY" --title "ContentOS ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
