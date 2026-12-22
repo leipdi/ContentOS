@@ -131,6 +131,6 @@ npm start        # App ohne Installer starten
 npm run build    # Installer bauen, liegt danach in desktop/fertig
 ```
 
-Veröffentlichen: Version in `package.json` erhöhen, nach `main` bringen, dann eine Marke wie `v5.1.0` setzen. GitHub baut, prüft und stellt den Installer zum Download bereit.
+Veröffentlichen: Version in `package.json` erhöhen, nach `main` bringen, dann auf GitHub unter [Releases](https://github.com/leipdi/ContentOS/releases/new) eine Veröffentlichung mit einer Marke wie `v5.1.0` anlegen. GitHub baut und prüft den Installer und hängt ihn nach ein paar Minuten an.
 
 Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine persönliche Nutzung gedacht. Wenn du ContentOS anderen anbieten willst, brauchen die einen eigenen Zugang oder du einen API-Schlüssel.

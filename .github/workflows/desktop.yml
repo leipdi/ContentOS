@@ -61,6 +61,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ContentOS-Setup
-      - run: gh release create "$GITHUB_REF_NAME" ContentOS-Setup.exe --repo "$GITHUB_REPOSITORY" --title "ContentOS ${GITHUB_REF_NAME#v}" --generate-notes
+      # Wer die Veröffentlichung auf der GitHub-Seite angelegt hat, bekommt den Installer dort angehängt
+      - run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "ContentOS ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" ContentOS-Setup.exe --clobber
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
