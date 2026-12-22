@@ -57,10 +57,10 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
   return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, '127.0.0.1', () => ok(srv)) });
 }
 
-// Unter Windows als eigenes Fenster ohne Browserleiste (Edge oder Chrome), sonst im normalen Browser
+// Unter Windows und auf dem Mac als eigenes Fenster ohne Browserleiste (Edge oder Chrome), sonst im normalen Browser
 const open = u => {
   const go = (c, a) => spawn(c, a, { stdio: 'ignore', detached: true, windowsHide: true }).on('error', () => {}).unref();
-  if (process.platform === 'darwin') return go('open', [u]); if (process.platform !== 'win32') return go('xdg-open', [u]);
+  if (process.platform === 'darwin') { const b = ['Google Chrome', 'Microsoft Edge'].find(n => existsSync(`/Applications/${n}.app`)); return b ? go('open', ['-na', b, '--args', '--app=' + u]) : go('open', [u]) } if (process.platform !== 'win32') return go('xdg-open', [u]);
   const E = process.env, app = [[E['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'], [E.ProgramFiles, 'Microsoft/Edge/Application/msedge.exe'], [E.ProgramFiles, 'Google/Chrome/Application/chrome.exe'], [E.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe']].filter(x => x[0]).map(x => path.join(...x)).find(existsSync);
   app ? go(app, ['--app=' + u]) : go('cmd', ['/c', 'start', '', u]);
 };

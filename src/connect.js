@@ -29,7 +29,7 @@ export async function connect() {
     if (!c || typeof c !== 'object' || Array.isArray(c)) { broken++; continue }
     c.mcpServers = { ...c.mcpServers, contentos: entry() }; await fs.writeFile(f, JSON.stringify(c, null, 2)); desk++;
   }
-  lines.push(desk ? 'Bei Claude Desktop eingetragen. Beende Claude Desktop jetzt ganz (Rechtsklick auf das Symbol neben der Uhr, Beenden) und starte es neu.' : broken ? 'Die Einstellungsdatei von Claude Desktop ist beschädigt, ich habe sie nicht verändert.' : 'Claude Desktop wurde auf diesem PC nicht gefunden.');
+  lines.push(desk ? 'Bei Claude Desktop eingetragen. Beende Claude Desktop jetzt ganz (' + (process.platform === 'darwin' ? 'Cmd und Q' : 'Rechtsklick auf das Symbol neben der Uhr, Beenden') + ') und starte es neu.' : broken ? 'Die Einstellungsdatei von Claude Desktop ist beschädigt, ich habe sie nicht verändert.' : 'Claude Desktop wurde auf diesem PC nicht gefunden.');
   const c = await locate();
   if (c) { const e = entry(), q = s => c.shell ? `"${s}"` : s, run = a => new Promise(r => { const p = spawn(c.cmd, [...(c.pre || []), ...a], { shell: c.shell, windowsHide: true, stdio: 'ignore' }); p.on('error', () => r(1)); p.on('close', r) });
     await run(['mcp', 'remove', '--scope', 'user', 'contentos']); const code = await run(['mcp', 'add', 'contentos', '--scope', 'user', ...(e.env ? ['--env', q('CONTENTOS_DATA=' + e.env.CONTENTOS_DATA)] : []), '--', q(e.command), ...e.args.map(q)]);

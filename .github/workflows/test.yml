@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
         node: [20, 22]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -25,3 +25,10 @@ jobs:
           for ($i=0; $i -lt 20; $i++) { Start-Sleep 1; try { $r = Invoke-WebRequest http://localhost:4870 -UseBasicParsing; break } catch {} }
           if (-not $r -or $r.Content -notmatch '<title>ContentOS') { throw 'ContentOS antwortet nicht' }
           "Status $($r.StatusCode)"
+      - name: start.command startet und antwortet
+        if: runner.os == 'macOS'
+        run: |
+          ./start.command > start.log 2>&1 &
+          for i in $(seq 20); do sleep 1; curl -fs http://localhost:4870 -o seite.html && break; done
+          cat start.log
+          grep -q '<title>ContentOS' seite.html

@@ -7,7 +7,7 @@ import os from 'node:os';
 import { randomBytes } from 'node:crypto';
 
 export const COLS = ['projects', 'posts', 'stats', 'formats', 'inspo', 'config'];
-export const dataDir = () => path.resolve(process.env.CONTENTOS_DATA || path.join(os.homedir(), 'ContentOS'));
+export const dataDir = () => path.resolve(process.env.CONTENTOS_DATA || path.join(os.homedir(), 'ContentOS-Daten'));
 const okId = id => typeof id === 'string' && /^[\w@+][\w.@+-]{0,149}$/.test(id) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const uid = () => Date.now().toString(36) + randomBytes(3).toString('hex');

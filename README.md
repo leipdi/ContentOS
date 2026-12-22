@@ -10,7 +10,12 @@ Du brauchst [Node.js](https://nodejs.org) ab Version 20. Für die Claude-Knöpfe
 git clone https://github.com/leipdi/ContentOS.git
 ```
 
-Dann im Ordner `start.cmd` doppelklicken. ContentOS öffnet sich als eigenes Fenster. Das schwarze Fenster muss offen bleiben, solange du arbeitest. Auf Mac und Linux: `npm start`.
+Dann im Ordner doppelklicken:
+
+- **Mac:** `start.command`
+- **Windows:** `start.cmd`
+
+ContentOS öffnet sich als eigenes Fenster, wenn Chrome oder Edge installiert ist, sonst im Browser. Das Terminalfenster muss offen bleiben, solange du arbeitest. Im Terminal geht überall `npm start`.
 
 Es gibt nichts zu installieren und keine Zusatzpakete.
 
@@ -29,14 +34,14 @@ Dann kannst du im Chat zum Beispiel sagen:
 Von Hand geht es auch. „Konfiguration kopieren“ liefert den Eintrag für `claude_desktop_config.json`. Für Claude Code:
 
 ```
-claude mcp add contentos --scope user -- node C:\Pfad\zu\ContentOS\src\mcp.js
+claude mcp add contentos --scope user -- node /Pfad/zu/ContentOS/src/mcp.js
 ```
 
 Andere Programme mit MCP erreichen ContentOS unter `http://localhost:4870/mcp`, solange es läuft.
 
 ## Wo liegen meine Inhalte?
 
-In `C:\Users\<du>\ContentOS`, eine JSON-Datei pro Post. Der Ordner liegt absichtlich außerhalb des Repos, damit nichts Privates auf GitHub landet.
+Im Ordner `ContentOS-Daten` in deinem Benutzerordner (Mac: `/Users/<du>`, Windows: `C:\Users\<du>`), eine JSON-Datei pro Post. Der Ordner liegt absichtlich außerhalb des Repos, damit nichts Privates auf GitHub landet.
 
 - `verlauf` enthält einen Stand pro Tag, 30 Tage lang. Zurückholen geht in den Einstellungen.
 - `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage.
