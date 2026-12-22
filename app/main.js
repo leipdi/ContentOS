@@ -1,5 +1,5 @@
 // Navigation, Aktionen, Ereignisse, Start
-function render(){if(!S.ready)return;stopAnim();const v=$("#view");$("#botbtn").hidden=!canBot();if(BOT.open)drawBot();if(!projs().length){theme();shell();v.innerHTML=V.start();return}if(!P())S.pid=projs()[0].id;theme();if(!V[S.view])S.view="heute";document.body.classList.toggle("instudio",S.view==="post");shell();v.innerHTML=V[S.view]();after[S.view]?.()}
+function render(){if(!S.ready)return;stopAnim();const v=$("#view");$("#botbtn").hidden=!canBot();if(BOT.open)drawBot();if(!projs().length){theme();shell();v.innerHTML=V.start();return}if(!P())S.pid=projs()[0].id;theme();if(!V[S.view])S.view="heute";document.body.classList.toggle("instudio",S.view==="post");shell();v.innerHTML=V[S.view]();after[S.view]?.();drawArt()}
 const go=(v,force)=>{if(location.hash.slice(1)===v){if(force||S.view!==v){S.view=v;render()}}else location.hash=v};
 function route(){const h=location.hash.slice(1),o=h.match(/^p-(.+)$/);if(S.view==="post"&&!o){camStop();pause()}if(o){if(S.id!==o[1]){S.stage=S.posts[o[1]]?nextStage(S.posts[o[1]]):"skript";camStop();pause()}S.id=o[1];S.view="post";const p=S.posts[S.id];if(p&&S.projects[p.project]&&p.project!==S.pid){S.pid=p.project;ls.set("pid",S.pid)}}else S.view=h==="blitz"||NAVI.some(n=>n[0]===h)?h:"heute";S.back=o||S.view==="blitz"?S.back:S.view;render();$("#main").scrollTop=0}
 addEventListener("hashchange",route);
@@ -7,7 +7,7 @@ const openPost=(id,tab)=>{const p=S.posts[id];if(!p)return;const st=tab||nextSta
 const create=(o,tab="skript")=>{const p=newPost(o);save("posts",p);openPost(p.id,tab);if(!p.title)$("#p-title")?.focus();return p};
 const setPid=id=>{if(!S.projects[id])return;S.pid=id;ls.set("pid",id);Object.assign(S,{gen:[],fp:"",q:"",num:null,answer:"",skip:0,shoot:{}})};
 const A={
- nav:id=>go(id),back:()=>go(S.back&&S.back!=="post"?S.back:"heute"),proj:id=>{setPid(id);S.view==="post"?go("heute"):render()},newproj:openNew,editproj:()=>openProj(P()),closedlg:()=>DG.close(),
+ nav:id=>go(id),board:()=>{S.planMode="board";ls.set("plan","board");go("plan",true)},back:()=>go(S.back&&S.back!=="post"?S.back:"heute"),proj:id=>{setPid(id);S.view==="post"?go("heute"):render()},newproj:openNew,editproj:()=>openProj(P()),closedlg:()=>DG.close(),
  tplproj:id=>openProj({...blank(TPL_PROJ.find(t=>t.id===id))},true),
  col:id=>{$("#colbox").hidden=id!=="own";$$('[data-a="col"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===id));lookPrev()},pal:id=>{const[a,b]=id.split("|"),f=$("form",DG);f.main.value=a;f.accent.value=b;lookPrev()},
  rmlogo:()=>{delete DG._p.logo;const b=$('[data-a="rmlogo"]');b?.remove();lookPrev()},
@@ -35,13 +35,12 @@ const A={
  flowadd:()=>{const f=plain(flow());f.splice(f.length-1,0,["x"+uid(),"Neuer Schritt"]);P().flow=f;save("projects",P());render()},flowdel:i=>{const p=P(),old=plain(flow()),f=plain(old);f.splice(i,1);p.flow=f;save("projects",p);render();toast("Schritt entfernt","Rückgängig",()=>{p.flow=old;save("projects",p);render()})},flowup:i=>{const f=plain(flow());i=+i;[f[i-1],f[i]]=[f[i],f[i-1]];P().flow=f;save("projects",P());render()},flowreset:()=>{delete P().flow;save("projects",P());render()},
  delch:id=>{conf({channels:(S.config.main.channels||[]).filter(c=>c.id!==id)});render()},backup:()=>backup(),backup1:()=>backup(S.pid),ics,install:()=>desk?.install?.request?.().catch(()=>{}),cmd:()=>openCmd(),run:i=>{const c=CMD.list[i];CD.close();c?.f()},mic:(_,b)=>mic(b),
  tpplay:tpRun,tpslow:()=>{tv=Math.max(15,tv-12);ls.set("speed",tv)},tpfast:()=>{tv+=12;ls.set("speed",tv)},tpclose:()=>TD.close()};
-document.addEventListener("click",e=>{const m=$$("details.menu[open]").find(d=>!d.contains(e.target));if(m)m.open=false;const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const k=b.dataset.a,f=A[k]||EA[k]||BA[k]||CA[k]||PA[k]||window.LOCAL?.actions[k];if(f)f(b.dataset.id,b,e)});
+document.addEventListener("click",e=>{const m=$$("details.menu[open]").find(d=>!d.contains(e.target)||d.id==="switch"&&e.target.closest("[data-a]"));if(m)m.open=false;const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const k=b.dataset.a,f=A[k]||EA[k]||BA[k]||CA[k]||PA[k]||window.LOCAL?.actions[k];if(f)f(b.dataset.id,b,e)});
 
 /* ---------- Formulare ---------- */
 const SUB={
  series:f=>{const p=P(),g=k=>f.elements[k].value.trim();(p.series??=[]).push({id:uid(),n:g("n").slice(0,60),d:+g("d"),t:g("t"),f:g("f"),p:g("p")});save("projects",p);render();seriesSheet();toast("Serie angelegt. Die Plätze stehen jetzt im Plan.")},
  bzown:f=>{const t=f.t.value.trim();if(t)blitzStart({q:t,h:""})},motai:(f,b)=>motAI(f.t.value.trim(),b),
- quickin:f=>{const t=f.t.value.trim();if(!t)return;save("posts",newPost({title:t}));f.reset();toast("Idee gemerkt")},
  quickdlg:f=>{const t=f.t.value.trim();if(!t)return;const p=newPost({project:f.p.value,title:t.split("\n")[0].slice(0,120),hook:""});if(t.includes("\n")||t.length>120)p.beats=[{k:"Notiz",s:20,h:"",x:t}];p.channels=[...(S.projects[f.p.value].channels||[])];save("posts",p);DG.close();render();toast("Idee gemerkt","Öffnen",()=>openPost(p.id,"skript"))},
  gen:(f,b)=>genIdeas(f,b),describe:(f,b)=>{const t=f.d.value.trim();if(t.length<10)return toast("Schreib ein, zwei Sätze mehr dazu.");describe(t,b)},vsearch:(f,b)=>vsearch(f.q.value.trim(),b),
  addinspo:f=>{save("inspo",{id:uid(),project:S.pid,t:f.w.value.trim(),url:f.l.value.trim(),f:0});render();toast("Beispiel gemerkt")},
@@ -75,7 +74,7 @@ document.addEventListener("change",async e=>{const t=e.target,d=t.dataset;
  if(t.id==="j-logo"&&t.files[0]){const f=t.files[0];if(!assets)return toast("Logos hochladen geht nur, wenn du bei Claude angemeldet bist.");try{const r=await assets.upload(f);DG._p.logo=r.id;logoImg(r.id);lookPrev();toast("Logo hochgeladen. Speicher das Projekt noch.")}catch{toast("Dieses Bild kann nicht hochgeladen werden. Nimm ein PNG unter 5 MB.")}}
  if(t.id==="vfile"&&t.files.length)edLoad(cur(),[...t.files].map(f=>[f]));if(t.id==="mfile"&&t.files[0])setMusic(t.files[0]);
  const p=S.view==="post"?cur():null;if(!p)return;
- if(t.id==="p-status"){setStatus(p,t.value)}if(d.ch){p.channels=t.checked?[...new Set([...(p.channels||[]),d.ch])]:p.channels.filter(c=>c!==d.ch);up()}if(d.shd!=null){p.shots[d.shd].d=t.checked;up()}
+ if(t.id==="p-status"){setStatus(p,t.value);redraw()}if(t.id==="p-coverbg"){p.coverBg=t.value;up();sAfter.posten(p);drawArt()}if(d.ch){p.channels=t.checked?[...new Set([...(p.channels||[]),d.ch])]:p.channels.filter(c=>c!==d.ch);up()}if(d.shd!=null){p.shots[d.shd].d=t.checked;up()}
  if(d.pd){(p.posted??={})[d.pd]=t.checked;up();if((p.channels||[]).every(c=>p.posted[c])&&p.status!=="live"){setStatus(p,"live");S.stage="ergebnis";render()}}
  if(t.id==="p-format"){const f=fmtOf(t.value),old=(p.beats||[]).map(b=>b.x).filter(Boolean);p.format=t.value;if(f){p.beats=mkBeats(f);if(!old.length&&p.hook)old.push(p.hook);old.forEach((x,i)=>{const b=p.beats[Math.min(i,p.beats.length-1)];b.x=b.x?b.x+"\n"+x:x})}up();redraw()}});
 

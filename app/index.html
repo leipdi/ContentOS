@@ -12,14 +12,16 @@
 </head>
 <body class="noai">
 <div id="app">
-  <nav id="rail" aria-label="Bereiche"></nav>
-  <header id="top">
-    <div id="switch" role="group" aria-label="Projekt wählen"></div>
-    <button id="cmdbtn" data-a="cmd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Suchen oder springen</span><kbd id="ck">Strg K</kbd></button>
-    <button id="botbtn" data-a="bot" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><span>Claude</span></button>
-    <button id="quickbtn" class="pri" data-a="quick">Idee festhalten</button>
-    <claude-share></claude-share>
-  </header>
+  <div id="side">
+    <header id="top">
+      <details id="switch" class="menu"></details>
+      <button id="cmdbtn" data-a="cmd" aria-label="Suchen oder springen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Suchen</span><kbd id="ck">Strg K</kbd></button>
+      <button id="botbtn" data-a="bot" aria-label="Claude" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><span>Claude fragen</span><kbd id="cj">Strg J</kbd></button>
+      <button id="quickbtn" data-a="quick" aria-label="Idee festhalten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Idee festhalten</span></button>
+      <claude-share></claude-share>
+    </header>
+    <nav id="rail" aria-label="Bereiche"></nav>
+  </div>
   <main id="main" tabindex="-1">
     <p id="note" class="note" hidden></p>
     <div id="view"><p class="loading">Lade deine Projekte …</p></div>
