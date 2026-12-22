@@ -45,11 +45,9 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 ## Was es kann
 
-<<<<<<< HEAD
-**Geführter Start.** Beim ersten Öffnen stellt ContentOS fünf kurze Fragen: Projekt, Themen, Rhythmus, Look und die Idee für den ersten Post. Daneben siehst du gleich, wie es aussehen wird. Danach steht dein erster Post im Plan, und „Erste Schritte“ auf der Startseite führt dich weiter. Mit Claude reicht eine kurze Beschreibung, den Rest füllt es aus. Fehlt Claude noch, zeigt „Claude einrichten“ jeden Schritt und prüft, ob es geklappt hat.
-=======
 ![Ein Post in Arbeit: Skript in Abschnitten, daneben das Titelbild](docs/bilder/skript.png)
->>>>>>> origin/main
+
+**Geführter Start.** Beim ersten Öffnen stellt ContentOS fünf kurze Fragen: Projekt, Themen, Rhythmus, Look und die Idee für den ersten Post. Daneben siehst du gleich, wie es aussehen wird. Danach steht dein erster Post im Plan, und „Erste Schritte“ auf der Startseite führt dich weiter. Mit Claude reicht eine kurze Beschreibung, den Rest füllt es aus. Fehlt Claude noch, zeigt „Claude einrichten“ jeden Schritt und prüft, ob es geklappt hat.
 
 **Alles an einem Platz.** Links stehen Projekt, Suche, Bereiche und die Posts, an denen du gerade arbeitest. „Heute“ zeigt den nächsten Schritt und deine Woche als Titelbilder. Im geöffneten Post führen fünf Schritte oben vom Skript bis zum Ergebnis. Die Farbe des Titelbilds stellst du unter „Posten“ ein.
 
@@ -116,11 +114,8 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/ears.js` | Spracherkennung |
 | `app/bot.js` | Claude-Leiste in der App |
-<<<<<<< HEAD
 | `app/start.js` | Geführter Start und „Erste Schritte“ |
-=======
 | `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
->>>>>>> origin/main
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
