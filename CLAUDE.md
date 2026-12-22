@@ -1,0 +1,50 @@
+# ContentOS: Hinweise für Claude Code
+
+Lokales Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Motion Design, Zahlen, getrennt nach Projekten. Was es kann, steht in `README.md`. Was als Nächstes dran ist, steht in `docs/AUFGABEN.md`.
+
+## Zusammenarbeit
+
+- Antworte auf Deutsch, per Du, kurz und ohne Fachjargon. Sag ehrlich, was du nicht prüfen konntest.
+- Eine Aufgabe, ein Branch, von `main` aus. Nach `main` nur, wenn `npm test` grün ist und Daniel zugestimmt hat.
+- Ist eine Aufgabe fertig: in `docs/AUFGABEN.md` abhaken, bei neuen Funktionen `README.md` ergänzen.
+- Commit-Texte auf Deutsch, ein Satz, was sich für den Nutzer ändert.
+
+## Regeln, die immer gelten
+
+- **Das Repo ist öffentlich.** Keine echten Posts, Markennamen, Notizen, Schlüssel oder Passwörter einchecken. Inhalte liegen in `~/ContentOS-Daten`, Notizen außerhalb des Repos.
+- **Keine Zusatzpakete.** Node ab 20, reines JavaScript, kein Build-Schritt. Eine Abhängigkeit nur nach Rückfrage.
+- **Nichts vorgeben.** Keine mitgelieferten Projekte, neutrales Design. Farben stellt der Nutzer pro Projekt ein.
+- **Kosten und Aufwand niedrig halten.** Keine bezahlten Schnittstellen.
+- Claude in der App darf nichts endgültig löschen und nichts veröffentlichen.
+
+## Befehle
+
+```
+npm start     # startet auf http://localhost:4870 und öffnet das Fenster
+npm test      # schnelle Tests, laufen auf GitHub auch unter Windows und macOS
+```
+
+Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und Port:
+
+- macOS und Linux: `CONTENTOS_DATA=/tmp/cos CONTENTOS_PORT=4999 node src/server.js`
+- PowerShell: `$env:CONTENTOS_DATA="$env:TEMP\cos"; $env:CONTENTOS_PORT=4999; node src/server.js`
+
+`test/sprache.mjs` prüft Spracherkennung, Schnitt und Export mit echter Stimme. Läuft nur auf einem Mac, auf GitHub als „Sprache“.
+
+## Aufbau
+
+- `src/` ist der Server (ES-Module). `store.js` speichert eine JSON-Datei pro Eintrag, Bereiche: `projects`, `posts`, `stats`, `formats`, `inspo`, `config`, dazu Bilder in `assets`. `mcp.js` enthält die Werkzeuge für Claude, `claude.js` ruft Claude Code auf, `connect.js` trägt ContentOS bei Claude ein.
+- `app/` ist die Oberfläche: normale Skripte mit gemeinsamem globalem Bereich. Die Reihenfolge in `index.html` zählt. `local.js` bindet der Server selbst vor `main.js` ein und stellt Speicher, Claude und Dateien bereit.
+- `app/shared.js` und `app/edit.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
+- Ein Schnitt ist Text und Zahlen, nie ein verändertes Video. Neue Schnittfunktionen gehören zuerst in `edit.js`, dann in Oberfläche und MCP.
+
+## Stolperfallen
+
+- Oberfläche und MCP-Server sind getrennte Prozesse auf demselben Ordner. Im Server nichts zwischenspeichern.
+- `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
+- Der Server hört nur auf `127.0.0.1` und prüft Host, Origin und `X-ContentOS: 1`. Das nicht lockern.
+- Die Köpfe `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` braucht die Spracherkennung. Fremde Skripte laden damit nur eingeschränkt.
+- Claude-Knöpfe laufen mit `--safe-mode`. Die Claude-Leiste nicht, weil `--safe-mode` MCP abschaltet. Ihre Schutzschalter stehen in `src/claude.js` in `agent()`.
+- Texte gehen an Claude über die Standardeingabe, nie als Argument.
+- Videos und Aufnahmen liegen im Browser (IndexedDB), nicht im Datenordner.
+- `.cmd` braucht CRLF, `.command` LF. Das regelt `.gitattributes`.

@@ -90,5 +90,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
 | `test` | `npm test`, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
+| `docs/AUFGABEN.md` | Was als Nächstes gebaut wird |
+| `CLAUDE.md` | Regeln und Hinweise für Claude Code |
 
 Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine persönliche Nutzung gedacht. Wenn du ContentOS anderen anbieten willst, brauchen die einen eigenen Zugang oder du einen API-Schlüssel.

@@ -1,0 +1,50 @@
+# Aufgaben
+
+Von oben nach unten abarbeiten. Neue Ideen unten unter „Ideen“ sammeln.
+
+## Als Nächstes
+
+### 1. Konto und Abgleich zwischen Geräten (Supabase)
+
+Ziel: Auf jedem Gerät mit E-Mail anmelden und dieselben Projekte, Posts und Schnitte sehen. ContentOS läuft weiter lokal und auch ohne Internet.
+
+- [ ] Datenbank als SQL-Datei `supabase/schema.sql`: Tabelle für Einträge (Nutzer, Bereich, Kennung, Inhalt, Version, geändert am, gelöscht am) und privater Speicher für Bilder
+- [ ] Zugriffsregeln (RLS): jeder liest und schreibt nur eigene Einträge. Rechte ausdrücklich vergeben, die automatische Freigabe ist im Projekt ausgeschaltet
+- [ ] Anmeldung in den Einstellungen. Project URL und Publishable key trägt der Nutzer dort ein, sie stehen nicht im Repo
+- [ ] Anmeldedaten außerhalb von Repo und Datenordner ablegen, damit sie nicht in Sicherungen landen
+- [ ] Abgleich im Server, damit auch Änderungen über MCP ankommen. Ohne Internet sammeln, später nachholen
+- [ ] Derselbe Post auf zwei Geräten geändert: nachfragen, nie still überschreiben
+- [ ] Löschen übertragen, Papierkorb bleibt auf jedem Gerät
+- [ ] Erste Anmeldung mit vorhandenen Inhalten auf beiden Seiten: zusammenführen, vorher Sicherung anlegen
+- [ ] Anzeige: abgeglichen, wartet, Fehler. Verständlicher Hinweis, wenn das kostenlose Supabase-Projekt schläft
+- [ ] Tests: zwei Geräte, Konflikt, offline, zweites Konto sieht nichts
+
+Fertig, wenn ein Post vom Windows-PC auf dem Mac erscheint und ein zweites Konto ihn nicht lesen kann.
+
+Nicht dabei: Videos abgleichen. Der geheime Schlüssel (`sb_secret_…`) wird nirgends gebraucht.
+
+### 2. Auf echten Geräten ausprobieren
+
+Das konnte bisher niemand prüfen:
+
+- [ ] Claude-Knöpfe und Claude-Leiste mit echtem Claude Code
+- [ ] Verbindung zu Claude Desktop auf Mac und Windows
+- [ ] Handyvideos vom iPhone schneiden und speichern
+- [ ] AirDrop vom Mac aufs Handy
+- [ ] Klang der Geräusche und Stimme bei verändertem Tempo
+- [ ] Schnittpaket in DaVinci öffnen
+
+## Danach
+
+- [ ] Browsertests für die wichtigsten Wege ins Repo aufnehmen (Post anlegen, Blitz, Schneiden, Speichern)
+- [ ] Zugriff vom Handy, sobald das Konto steht: ansehen, Ideen festhalten, Texte kopieren
+
+## Ideen
+
+(noch leer)
+
+## Erledigt
+
+- [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
+- [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
+- [x] Version 3: lokale App mit MCP-Verbindung zu Claude
