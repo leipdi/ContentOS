@@ -23,7 +23,7 @@ function channels(){const c=S.config.main||{},own=c.channels||[];CH={};[...Objec
 const flow=p=>{const f=(p||P())?.flow;return f?.length?f:ST};
 const stN=(k,p)=>flow(p).find(s=>s[0]===k)?.[1]||ST.find(s=>s[0]===k)?.[1]||"Idee",stI=(k,p)=>{const f=flow(p),i=f.findIndex(s=>s[0]===k);if(i>=0)return i;const o=ST.findIndex(s=>s[0]===k);return Math.max(0,f.findLastIndex(s=>ST.findIndex(x=>x[0]===s[0])>=0&&ST.findIndex(x=>x[0]===s[0])<=o))};
 const projOf=p=>S.projects[p.project];
-const MODULES=[["ideen","Ideen"],["plan","Plan"],["motion","Motion"],["zahlen","Zahlen"]];
+const MODULES=[["ideen","Ideen"],["plan","Plan"],["motion","Grafiken"],["zahlen","Zahlen"]];
 const hasMod=k=>(S.config.main?.off||[]).indexOf(k)<0;
 const TODO={idee:["Schreib nur den ersten Satz","Schreib Hook und Skript","Schreib das Skript und plane die Einstellungen"],skript:["Nimm nur den ersten Satz auf","Nimm alle Teile einmal auf","Nimm jeden Teil zweimal auf"],dreh:["Schneide die Pausen raus","Schneide das Video fertig","Schneide es fertig, in allen Formaten"],schnitt:["Schreib die Caption","Caption und Titelbild fertig machen","Caption, Titelbild und Planung fertig machen"],bereit:["Jetzt posten","Jetzt posten","Jetzt posten"]};
 const STAGE={idee:"skript",skript:"aufnahme",dreh:"schnitt",schnitt:"posten",bereit:"posten",live:"ergebnis"};
@@ -183,4 +183,4 @@ function ctx(){const p=P(),top=live().filter(x=>sumM(x,"views")).sort((a,b)=>sum
 const IDEA='{"titel":"höchstens 60 Zeichen","hook":"erster gesprochener Satz, höchstens 12 Wörter","thema":"genauer Name eines Themas","format":"id","warum":"ein kurzer Satz, warum es funktioniert"';
 const fmtList=()=>formats().map(x=>x.id+": "+x.name).join(", ");
 
-if(MAC&&$("#ck"))$("#ck").textContent="⌘ K";
+if(MAC){$("#ck").textContent="⌘ K";$("#cj").textContent="⌘ J"}
