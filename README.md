@@ -90,7 +90,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
-| `test` | `npm test`, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
+| `test` | `npm test` für Server und Regeln, `browser.mjs` für die wichtigsten Wege in einem echten Chrome, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
 | `docs/AUFGABEN.md` | Was als Nächstes gebaut wird |
 | `CLAUDE.md` | Regeln und Hinweise für Claude Code |
 
