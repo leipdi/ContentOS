@@ -36,9 +36,11 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 ## Was es kann
 
+**Alles an einem Platz.** Links stehen Projekt, Suche, Bereiche und die Posts, an denen du gerade arbeitest. „Heute“ zeigt den nächsten Schritt und deine Woche als Titelbilder. Im geöffneten Post führen fünf Schritte oben vom Skript bis zum Ergebnis. Die Farbe des Titelbilds stellst du unter „Posten“ ein.
+
 **Blitz.** Karte ziehen, eine halbe Minute reden, fertiges Video. Pausen und Aussetzer fliegen raus, Untertitel und erste Grafiken kommen von selbst.
 
-**Claude arbeitet mit.** Der Knopf „Claude“ (⌘ J oder Strg J) öffnet eine Leiste: „Plan mir die nächsten zwei Wochen“, „Kürze das Skript auf 25 Sekunden“, „Schneide es knackiger“. Claude erledigt es in der App, du siehst jeden Schritt und nimmst es mit einem Klick zurück. Er kommt dabei nur an ContentOS, nicht an andere Dateien.
+**Claude arbeitet mit.** Der Knopf „Claude fragen“ (⌘ J oder Strg J) öffnet eine Leiste: „Plan mir die nächsten zwei Wochen“, „Kürze das Skript auf 25 Sekunden“, „Schneide es knackiger“. Claude erledigt es in der App, du siehst jeden Schritt und nimmst es mit einem Klick zurück. Er kommt dabei nur an ContentOS, nicht an andere Dateien.
 
 **Serien.** Feste Wochentage für wiederkehrende Formate. Im Plan steht der Platz schon bereit, ein Klick legt die nächste Folge an.
 
@@ -104,7 +106,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
-| `test` | `npm test`, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
+| `test` | `npm test` für Server und Regeln, `browser.mjs` für die wichtigsten Wege in einem echten Chrome, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
 | `test/desktop.mjs` | Prüft die installierte Windows-App |
 | `docs/AUFGABEN.md` | Was als Nächstes gebaut wird |
 | `CLAUDE.md` | Regeln und Hinweise für Claude Code |

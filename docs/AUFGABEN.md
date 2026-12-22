@@ -43,7 +43,6 @@ Das konnte bisher niemand prüfen:
 
 ## Danach
 
-- [ ] Browsertests für die wichtigsten Wege ins Repo aufnehmen (Post anlegen, Blitz, Schneiden, Speichern)
 - [ ] Zugriff vom Handy, sobald das Konto steht: ansehen, Ideen festhalten, Texte kopieren
 
 ## Ideen
@@ -53,6 +52,8 @@ Das konnte bisher niemand prüfen:
 ## Erledigt
 
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser
+- [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
+- [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern
 - [x] Speichern abgesichert: gleichzeitige Änderungen bleiben erhalten, nichts geht beim schnellen Schließen verloren, Sicherung mit Bildern und Warnung, Claude-Reste werden aufgeräumt
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
