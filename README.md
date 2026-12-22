@@ -2,18 +2,27 @@
 
 Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Motion Design und Zahlen, getrennt nach Projekten. Es läuft auf deinem Computer, deine Inhalte liegen als Dateien bei dir, und Claude kann es bedienen.
 
-## Als Windows-App installieren
+**[ContentOS für Windows herunterladen](https://github.com/leipdi/ContentOS/releases/latest/download/ContentOS-Setup.exe)** · [Alle Versionen](https://github.com/leipdi/ContentOS/releases) · Mac: [ohne Installation starten](#ohne-installation-starten)
+
+![Startseite von ContentOS: der nächste Post und die Woche als Titelbilder](docs/bilder/heute.png)
+
+## Installieren unter Windows
 
 1. [ContentOS-Setup.exe](https://github.com/leipdi/ContentOS/releases/latest/download/ContentOS-Setup.exe) herunterladen und öffnen.
-2. Windows warnt beim ersten Mal, weil die App nicht signiert ist: **Weitere Informationen**, dann **Trotzdem ausführen**.
+2. Windows warnt beim ersten Mal, weil die App nicht signiert ist. Klick auf **Weitere Informationen**, dann auf **Trotzdem ausführen**.
+3. ContentOS öffnet sich und steht danach im Startmenü und auf dem Desktop.
 
-ContentOS steht danach im Startmenü und auf dem Desktop. Node.js, Chrome und ein Terminalfenster brauchst du dafür nicht. Für die Claude-Knöpfe weiterhin [Claude Code](https://code.claude.com/docs/de/setup).
+Mehr brauchst du nicht. ContentOS startet leer: Beim ersten Öffnen beschreibst du dein Projekt oder nimmst eine Vorlage.
+
+**Claude dazunehmen (freiwillig):** Installiere [Claude Code](https://code.claude.com/docs/de/setup) und melde dich mit deinem eigenen Claude-Abo an. Dann funktionieren die Claude-Knöpfe in der App. Planen, Schreiben und Schneiden gehen auch ohne Claude.
+
+**Gut zu wissen**
 
 - **Neue Version:** neuen Installer herunterladen und öffnen, die Inhalte bleiben.
-- **Von der Browser-Version umsteigen:** Projekte, Posts und Schnitte sind sofort da, beide nutzen denselben Datenordner. Aufnahmen, die im Browser liegen, ziehen nicht mit um. Exportiere sie vorher.
-- **Mit Claude verbinden** in der App einmal neu drücken, sonst startet Claude weiter die alte Version.
-- **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H). Die Spracherkennung für Videos funktioniert wie gewohnt.
-- Gespeicherte Videos liegen im Ordner „Downloads“. Die Alt-Taste zeigt das Menü.
+- **Deinstallieren:** in den Windows-Einstellungen unter „Apps“. Deine Inhalte im Ordner `ContentOS-Daten` bleiben liegen.
+- **Speichern:** Fertige Videos liegen im Ordner „Downloads“. Die Alt-Taste zeigt das Menü.
+- **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H). Die Spracherkennung für Videos ist auch in der App dabei.
+- **Umstieg von der Browser-Version:** Projekte, Posts und Schnitte sind sofort da. Aufnahmen, die im Browser liegen, ziehen nicht mit um, exportiere sie vorher. Drück in der App einmal neu auf „Mit Claude verbinden“.
 
 ## Ohne Installation starten
 
@@ -35,6 +44,8 @@ Es gibt nichts zu installieren und keine Zusatzpakete.
 Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte bleiben, wo sie sind.
 
 ## Was es kann
+
+![Ein Post in Arbeit: Skript in Abschnitten, daneben das Titelbild](docs/bilder/skript.png)
 
 **Alles an einem Platz.** Links stehen Projekt, Suche, Bereiche und die Posts, an denen du gerade arbeitest. „Heute“ zeigt den nächsten Schritt und deine Woche als Titelbilder. Im geöffneten Post führen fünf Schritte oben vom Skript bis zum Ergebnis. Die Farbe des Titelbilds stellst du unter „Posten“ ein.
 
