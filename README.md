@@ -2,7 +2,20 @@
 
 Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Motion Design und Zahlen, getrennt nach Projekten. Es läuft auf deinem Computer, deine Inhalte liegen als Dateien bei dir, und Claude kann es bedienen.
 
-## Starten
+## Als Windows-App installieren
+
+1. [ContentOS-Setup.exe](https://github.com/leipdi/ContentOS/releases/latest/download/ContentOS-Setup.exe) herunterladen und öffnen.
+2. Windows warnt beim ersten Mal, weil die App nicht signiert ist: **Weitere Informationen**, dann **Trotzdem ausführen**.
+
+ContentOS steht danach im Startmenü und auf dem Desktop. Node.js, Chrome und ein Terminalfenster brauchst du dafür nicht. Für die Claude-Knöpfe weiterhin [Claude Code](https://code.claude.com/docs/de/setup).
+
+- **Neue Version:** neuen Installer herunterladen und öffnen, die Inhalte bleiben.
+- **Von der Browser-Version umsteigen:** Projekte, Posts und Schnitte sind sofort da, beide nutzen denselben Datenordner. Aufnahmen, die im Browser liegen, ziehen nicht mit um. Exportiere sie vorher.
+- **Mit Claude verbinden** in der App einmal neu drücken, sonst startet Claude weiter die alte Version.
+- **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H). Die Spracherkennung für Videos funktioniert wie gewohnt.
+- Gespeicherte Videos liegen im Ordner „Downloads“. Die Alt-Taste zeigt das Menü.
+
+## Ohne Installation starten
 
 Du brauchst [Node.js](https://nodejs.org) ab Version 20. Für die Claude-Knöpfe außerdem [Claude Code](https://code.claude.com/docs/de/setup), angemeldet mit deinem Abo.
 
@@ -85,12 +98,25 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/ears.js` | Spracherkennung |
 | `app/bot.js` | Claude-Leiste in der App |
+| `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
 | `test` | `npm test`, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
+| `test/desktop.mjs` | Prüft die installierte Windows-App |
 | `docs/AUFGABEN.md` | Was als Nächstes gebaut wird |
 | `CLAUDE.md` | Regeln und Hinweise für Claude Code |
+
+### Desktop-App selbst bauen
+
+```
+cd desktop
+npm install
+npm start        # App ohne Installer starten
+npm run build    # Installer bauen, liegt danach in desktop/fertig
+```
+
+Veröffentlichen: Version in `package.json` erhöhen, nach `main` bringen, dann eine Marke wie `v5.1.0` setzen. GitHub baut, prüft und stellt den Installer zum Download bereit.
 
 Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine persönliche Nutzung gedacht. Wenn du ContentOS anderen anbieten willst, brauchen die einen eigenen Zugang oder du einen API-Schlüssel.

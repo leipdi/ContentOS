@@ -12,7 +12,7 @@ Lokales Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, 
 ## Regeln, die immer gelten
 
 - **Das Repo ist öffentlich.** Keine echten Posts, Markennamen, Notizen, Schlüssel oder Passwörter einchecken. Inhalte liegen in `~/ContentOS-Daten`, Notizen außerhalb des Repos.
-- **Keine Zusatzpakete.** Node ab 20, reines JavaScript, kein Build-Schritt. Eine Abhängigkeit nur nach Rückfrage.
+- **Keine Zusatzpakete.** Node ab 20, reines JavaScript, kein Build-Schritt. Eine Abhängigkeit nur nach Rückfrage. Einzige Ausnahme ist `desktop/` mit Electron und electron-builder, von Daniel freigegeben. `app/` und `src/` dürfen davon nichts voraussetzen.
 - **Nichts vorgeben.** Keine mitgelieferten Projekte, neutrales Design. Farben stellt der Nutzer pro Projekt ein.
 - **Kosten und Aufwand niedrig halten.** Keine bezahlten Schnittstellen.
 - Claude in der App darf nichts endgültig löschen und nichts veröffentlichen.
@@ -38,8 +38,12 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `app/shared.js` und `app/edit.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
 - Ein Schnitt ist Text und Zahlen, nie ein verändertes Video. Neue Schnittfunktionen gehören zuerst in `edit.js`, dann in Oberfläche und MCP.
 
+- `desktop/main.js` ist die Hülle für die Windows-App: Fenster, Menü, Rechte, Downloads. Sie startet denselben Server aus `src/`. `bauen.mjs` beschreibt den Installer, `test/desktop.mjs` prüft ihn auf GitHub („Desktop-App“).
+
 ## Stolperfallen
 
+- In der Desktop-App ist `process.execPath` die App selbst. Wer damit ein Skript startet, braucht `asNode()` aus `src/claude.js`.
+- Aufnahmen hängen an der Adresse `http://localhost:4870`. Die Desktop-App darf deshalb nie auf einen anderen Port ausweichen.
 - Oberfläche und MCP-Server sind getrennte Prozesse auf demselben Ordner. Im Server nichts zwischenspeichern.
 - `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
 - Der Server hört nur auf `127.0.0.1` und prüft Host, Origin und `X-ContentOS: 1`. Das nicht lockern.

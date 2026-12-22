@@ -69,7 +69,7 @@ const open = u => {
   const E = process.env, app = [[E['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'], [E.ProgramFiles, 'Microsoft/Edge/Application/msedge.exe'], [E.ProgramFiles, 'Google/Chrome/Application/chrome.exe'], [E.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe']].filter(x => x[0]).map(x => path.join(...x)).find(existsSync);
   app ? go(app, ['--app=' + u]) : go('cmd', ['/c', 'start', '', u]);
 };
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const port = Number(process.env.CONTENTOS_PORT) || 4870, url = `http://localhost:${port}`, op = process.argv.includes('--open');
   try {
     const store = new Store(); await store.daily(); setInterval(() => store.daily().catch(() => {}), 36e5).unref(); await createServer({ store, port });

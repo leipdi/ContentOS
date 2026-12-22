@@ -26,8 +26,8 @@ const sample=Object.assign(async(i,o)=>{const{text}=await run(i,o);return{text,t
 const downloads={save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement("a");a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);return{status:"saved"}}};
 const assets={upload:f=>api("assets",{method:"POST",body:f,headers:{"Content-Type":f.type}})};
 
-/* Einsprechen über die Spracherkennung des Browsers (Chrome, Edge) */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+/* Einsprechen über die Spracherkennung des Browsers (Chrome, Edge). In der Desktop-App gibt es diesen Dienst nicht, dort bleiben die Mikrofon-Knöpfe weg */
+const SR=!/Electron/.test(navigator.userAgent)&&(window.SpeechRecognition||window.webkitSpeechRecognition);
 const dictation=SR&&(()=>{let r=null,P=()=>{},F=()=>{},T=()=>{};return{onPartial:f=>P=f,onFinal:f=>F=f,onState:f=>T=f,start:()=>new Promise((ok,no)=>{r=new SR;r.lang="de-DE";r.interimResults=true;r.continuous=true;r.onstart=()=>{T({state:"listening"});ok()};r.onresult=e=>{let t="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)F({text:e.results[i][0].transcript.trim()});else t+=e.results[i][0].transcript;if(t)P({text:t})};r.onerror=e=>no({code:e.error==="not-allowed"?"not_granted":e.error});r.onend=()=>T({state:"idle"});r.start()}),stop:async()=>r?.stop()}})();
 window.claude={use:async n=>({db,sample,downloads,assets,dictation:dictation||null})[n]??null};
 

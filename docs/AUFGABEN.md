@@ -34,6 +34,13 @@ Das konnte bisher niemand prüfen:
 - [ ] Klang der Geräusche und Stimme bei verändertem Tempo
 - [ ] Schnittpaket in DaVinci öffnen
 
+### 3. Desktop-App abrunden
+
+- [ ] Auf Daniels PC installieren und ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
+- [ ] Erste Version veröffentlichen
+- [ ] Mac-Version (braucht für einen Start ohne Umwege ein Apple-Entwicklerkonto, 99 Dollar im Jahr)
+- [ ] Hinweis in der App, wenn es eine neue Version gibt
+
 ## Danach
 
 - [ ] Browsertests für die wichtigsten Wege ins Repo aufnehmen (Post anlegen, Blitz, Schneiden, Speichern)
@@ -45,6 +52,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
+- [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
 - [x] Version 3: lokale App mit MCP-Verbindung zu Claude
