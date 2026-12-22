@@ -8,7 +8,7 @@ import { Store } from '../src/store.js';
 
 const ID = 'de.contentos.app', port = Number(process.env.CONTENTOS_PORT) || 4870, url = `http://localhost:${port}`;
 const ours = u => { try { return new URL(u).origin === url } catch { return false } };
-let win, store;
+let win, store, bye;
 
 // Aufnahmen und gemerkte Videos hängen an der Adresse, deshalb immer derselbe Port. Läuft ContentOS dort schon, zeigen wir es einfach an
 async function serve() {
@@ -59,7 +59,9 @@ function show() {
 
 app.setAppUserModelId(ID);
 if (!app.requestSingleInstanceLock()) app.quit(); else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } });
+  app.on('second-instance', () => { if (!win) { if (bye) { clearTimeout(bye); bye = null; show() } return } if (win.isMinimized()) win.restore(); win.focus() });
+  // Beim Schließen schickt die Oberfläche ihre letzten Änderungen ab. Der Server bleibt deshalb noch einen Moment. Wer in dieser Zeit neu startet, bekommt das Fenster zurück
+  app.on('will-quit', e => { e.preventDefault(); bye ||= setTimeout(() => app.exit(), 1500) });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => { await serve(); rights(); Menu.setApplicationMenu(menu()); show() })
     .catch(e => { console.error(e); dialog.showErrorBox('ContentOS konnte nicht starten', e.message); app.exit(1) });

@@ -30,7 +30,10 @@ try {
 
   const code = await new Promise(r => { const c = spawn(exe, args, { env, stdio: 'ignore' }); c.on('close', r); setTimeout(() => { c.kill(); r('hängt') }, 20000) }); ok('Zweiter Start holt nur das Fenster nach vorn', code === 0 && a.windows().length === 1, code);
   if (process.env.BILD) console.log('Größe', await p.evaluate(() => [innerWidth, innerHeight, document.body.offsetHeight].join(' '))), await p.screenshot({ path: process.env.BILD });
-  await a.close(); ({ a, p } = await start()); ok('Aufnahmen und Projekt sind nach dem Neustart noch da', await p.evaluate(async () => (await (await idb.get('probe')).text()) === 'hallo' && S.projects.test.name === 'Test')); await a.close(); a = null;
+  // Sofort nach einer Änderung schließen: sie muss trotzdem in der Datei ankommen
+  const zu = a.waitForEvent('close'); await p.evaluate(() => { save('projects', { ...S.projects.test, tone: 'kurz vor Schluss' }) }); await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await zu;
+  ok('Letzte Änderung übersteht das Schließen', JSON.parse(fs.readFileSync(path.join(data, 'projects', 'test.json'))).tone === 'kurz vor Schluss');
+  ({ a, p } = await start()); ok('Aufnahmen und Projekt sind nach dem Neustart noch da', await p.evaluate(async () => (await (await idb.get('probe')).text()) === 'hallo' && S.projects.test.name === 'Test')); await a.close(); a = null;
 
   ok('Anschluss ist nach dem Beenden wieder frei', await new Promise(r => { const s = http.createServer().once('error', () => r(false)).listen(+PORT, '127.0.0.1', () => s.close(() => r(true))) }));
 } catch (e) { ok('Ablauf', false, e.stack) } finally { await a?.close().catch(() => {}) } process.exit(bad ? 1 : 0);
