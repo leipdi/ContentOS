@@ -1,0 +1,27 @@
+name: Labor
+on: { push: { branches: [labor] } }
+permissions: { contents: read }
+jobs:
+  sprache:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright-core@1.56
+      - if: runner.os == 'macOS'
+        run: |
+          say -v '?' | grep de_DE || true
+          say -v Anna --file-format=WAVE --data-format=LEI16@16000 -o a.wav "Hör auf, jeden Tag zu posten. Das bringt dir fast nichts. Ich habe dreißig Tage lang getestet, was wirklich funktioniert. [[slnc 900]] Erstens: Fang mit dem Ergebnis an. Zweitens: Schneide jede Pause raus. Drittens: Stell am Ende eine einfache Frage."
+          cp a.wav /tmp/anna.wav
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.GetInstalledVoices() | % { $_.VoiceInfo.Name + ' ' + $_.VoiceInfo.Culture }
+          $s.SetOutputToWaveFile("$pwd/a.wav"); $s.Speak("Stop posting every single day. I tested this for thirty days."); $s.Dispose()
+      - run: node test/labor.mjs
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with: { name: anna, path: a.wav }
