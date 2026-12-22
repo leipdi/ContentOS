@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Store, DataError, uid } from './store.js';
-import { ask, agent, version, recheck, ClaudeError } from './claude.js';
+import { ask, agent, sweep, version, recheck, ClaudeError } from './claude.js';
 import { handle } from './mcp.js';
 import { connect, config } from './connect.js';
 
@@ -34,13 +34,13 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
       if (seg[0] === 'api') {
         if (seg[1] === 'events' && M === 'GET') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(': ok\n\n'); clients.add(res); return req.on('close', () => clients.delete(res)) }
         if (req.headers['x-contentos'] !== '1') return send(res, 403, { code: 'forbidden' });
-        if (seg[1] === 'db') { const [, , c, id] = seg; if (M === 'GET') { if (!id) return send(res, 200, await store.all(c)); const d = await store.get(c, id); return d ? send(res, 200, d) : send(res, 404, { code: 'not_found' }) } if (M === 'PUT') { await store.set(c, id, JSON.parse((await body(req, 1.2e6)).toString())); return send(res, 204) } if (M === 'DELETE') { await store.del(c, id); return send(res, 204) } }
+        if (seg[1] === 'db') { const [, , c, id] = seg; if (M === 'GET') { if (!id) return send(res, 200, await store.all(c)); const d = await store.get(c, id); return d ? send(res, 200, d) : send(res, 404, { code: 'not_found' }) } if (M === 'PUT') { await store.set(c, id, JSON.parse((await body(req, 1.2e6)).toString())); return send(res, 204) } if (M === 'PATCH') { const q = JSON.parse((await body(req, 4e6)).toString()); return send(res, 200, await store.merge(c, id, q, { create: !!q.create, gentle: !!q.gentle })) } if (M === 'DELETE') { await store.del(c, id); return send(res, 204) } }
         if (seg[1] === 'claude' && M === 'POST') { const q = JSON.parse((await body(req, 3e7)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); return send(res, 200, await ask({ prompt: q.prompt, images: q.images, web: !!q.web, signal: ac.signal })) }
         // Assistent: eine Zeile JSON pro Schritt, damit die Oberfläche zeigen kann, was gerade passiert
         if (seg[1] === 'agent' && M === 'POST') { const q = JSON.parse((await body(req, 1e6)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); const line = o => res.write(JSON.stringify(o) + '\n');
           try { line({ type: 'done', ...await agent({ prompt: q.prompt, history: q.history, context: q.context, dir: store.dir, signal: ac.signal, on: line }) }) } catch (e) { line({ type: 'error', code: e instanceof ClaudeError ? e.code : 'upstream_error', changes: e.changes || [] }) } return res.end() }
         if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
-        if (seg[1] === 'status') { recheck(); return send(res, 200, { claude: await version(), data: store.dir, mcp: `http://localhost:${p}/mcp`, config: config() }) }
+        if (seg[1] === 'status') { recheck(); return send(res, 200, { claude: await version(), data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
         if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });
@@ -53,7 +53,7 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
     } catch (e) {
       if (res.headersSent) return res.end();
       if (e instanceof ClaudeError) return send(res, e.code === 'rate_limited' ? 429 : 502, { code: e.code, message: e.message });
-      if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, 400, { code: e.code || 'invalid_argument', message: e.message });
+      if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, e.code === 'not_found' ? 404 : 400, { code: e.code || 'invalid_argument', message: e.message });
       if (e.code === 'ENOENT') return send(res, 404, { code: 'not_found' });
       console.error(e); send(res, 500, { code: 'unavailable', message: e.message });
     }
@@ -72,7 +72,7 @@ const open = u => {
 if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const port = Number(process.env.CONTENTOS_PORT) || 4870, url = `http://localhost:${port}`, op = process.argv.includes('--open');
   try {
-    const store = new Store(); await store.daily(); setInterval(() => store.daily().catch(() => {}), 36e5).unref(); await createServer({ store, port });
+    const store = new Store(); await store.daily(); await sweep(); setInterval(() => store.daily().catch(() => {}), 36e5).unref(); await createServer({ store, port });
     console.log(`\n  ContentOS läuft: ${url}\n  Deine Inhalte:   ${store.dir}\n\n  Lass dieses Fenster offen. Zum Beenden schließen oder Strg+C drücken.\n`); if (op) open(url);
   } catch (e) {
     if (e.code !== 'EADDRINUSE') throw e;

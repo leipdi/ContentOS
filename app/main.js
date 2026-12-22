@@ -111,10 +111,16 @@ async function start(hot){if(hot?.pid)S.pid=hot.pid;if(hot?.stage)S.stage=hot.st
  use("dictation").then(d=>{if(!d)return;dict=d;document.body.classList.remove("nomic");const put=t=>{const f=micFor&&$("#"+micFor.dataset.for);if(f)f.value=micBase+t};d.onPartial(({text})=>put(text));d.onFinal(({text})=>{put(text);micBase+=text+" "});d.onState(({state})=>{if(state==="idle"&&micFor){micFor.classList.remove("on");micFor=null}})});
  use("desktop").then(async d=>{if(d?.install&&await d.install.state?.().catch(()=>0)==="available"){desk=d;if(S.view==="mehr"&&quiet())render()}});
  S.blitz=ls.get("blitz",null);db=await use("db");const boot=()=>{S.ready=true;route()};if(!db){boot();note("Du siehst ContentOS ohne Speicher. Melde dich bei Claude an, damit deine Eingaben erhalten bleiben.");return}
+ await catchUp();
  const got=new Set,T=setTimeout(()=>note("Die Daten sind gerade nicht erreichbar. ContentOS versucht es weiter."),10000);let tick=0;
- for(const col of COLS)db.collection(col).onSnapshot(s=>{const n={};for(const d of s.docs)n[d.id]=S[col][d.id]&&(dirty.has(col+"/"+d.id)||s.changed&&!s.changed.has(d.id))?S[col][d.id]:{...plain(d.data()),id:d.id};for(const k of dirty.keys()){const[c,id]=[k.slice(0,k.indexOf("/")),k.slice(k.indexOf("/")+1)];if(c===col&&S[col][id])n[id]=S[col][id]}
+ for(const col of COLS)db.collection(col).onSnapshot(s=>{const n={};for(const d of s.docs){const id=d.id,k=col+"/"+id,o=S[col][id];
+   if(o&&dirty.has(k)){mix(col,id,d.data());n[id]=o}
+   else if(o&&s.changed&&!s.changed.has(id))n[id]=o;
+   else{n[id]={...plain(d.data()),id};base.set(k,d.data())}}
+  for(const k of [...base.keys()]){const[c,id]=keyParts(k);if(c===col&&!n[id]&&!dirty.has(k))base.delete(k)}
+  for(const k of dirty.keys()){const[c,id]=[k.slice(0,k.indexOf("/")),k.slice(k.indexOf("/")+1)];if(c===col&&S[col][id])n[id]=S[col][id]}
   // Den offenen Post nicht austauschen, solange daran gearbeitet wird: Felder zeigen auf dieses Objekt
-  if(col==="posts"&&S.view==="post"&&S.posts[S.id]&&n[S.id]&&JSON.stringify(n[S.id])===JSON.stringify(S.posts[S.id]))n[S.id]=S.posts[S.id];S[col]=n;if(col==="posts"&&X.id)edSync();
+  if(col==="posts"&&S.view==="post"&&S.posts[S.id]&&n[S.id]&&JSON.stringify(n[S.id])===JSON.stringify(S.posts[S.id]))n[S.id]=S.posts[S.id];S[col]=n;if(col==="posts"&&X.id)edSync();if(col==="posts"&&S.view==="post"&&s.changed?.has(S.id))fillOpen();
   if(!s.metadata.fromCache||s.docs.length)got.add(col);if(!s.metadata.fromCache&&col==="projects"){clearTimeout(T);if($("#note").textContent.startsWith("Die Daten"))note("")}
   if(got.has("projects")&&(got.has("posts")||!s.metadata.fromCache)){if(!S.ready){if(["projects","posts","config"].every(c=>got.has(c)))boot()}else{clearTimeout(tick);tick=setTimeout(()=>quiet()&&render(),150)}}},()=>{clearTimeout(T);note("Die Verbindung zu deinen Daten ist weg. Lade die Seite neu.")})}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({pid:S.pid,stage:S.stage}));if(hot?.ready)hot.ready(start);else start(hot?.data??{});

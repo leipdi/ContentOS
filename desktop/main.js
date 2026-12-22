@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from '../src/server.js';
 import { Store } from '../src/store.js';
+import { sweep } from '../src/claude.js';
 
 const ID = 'de.contentos.app', port = Number(process.env.CONTENTOS_PORT) || 4870, url = `http://localhost:${port}`;
 const ours = u => { try { return new URL(u).origin === url } catch { return false } };
@@ -12,7 +13,7 @@ let win, store, bye;
 
 // Aufnahmen und gemerkte Videos hängen an der Adresse, deshalb immer derselbe Port. Läuft ContentOS dort schon, zeigen wir es einfach an
 async function serve() {
-  store = new Store(); await store.daily(); setInterval(() => store.daily().catch(() => {}), 36e5).unref();
+  store = new Store(); await store.daily(); await sweep(); setInterval(() => store.daily().catch(() => {}), 36e5).unref();
   try { await createServer({ store, port }) } catch (e) {
     if (e.code !== 'EADDRINUSE') throw e;
     const mine = await fetch(url, { signal: AbortSignal.timeout(5000) }).then(r => r.text()).then(t => t.includes('<title>ContentOS')).catch(() => false);
