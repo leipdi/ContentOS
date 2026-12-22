@@ -5,7 +5,7 @@ const { _electron } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || '
 const exe = path.resolve(process.argv[2]), D = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(D, 'daten'), here = path.dirname(fileURLToPath(import.meta.url)), PORT = '4902';
 const env = { ...process.env, CONTENTOS_DATA: data, CONTENTOS_PORT: PORT, CONTENTOS_CLAUDE: path.join(here, 'falsches-claude.js'), CONTENTOS_DESKTOP: D, FAKE_LOG: path.join(D, 'log') }, args = [`--user-data-dir=${path.join(D, 'profil')}`, '--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])];
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FEHL', n, x) };
-const start = async () => { const a = await _electron.launch({ executablePath: exe, args, env, timeout: 20000 }), p = await a.firstWindow(); p.on('pageerror', e => ok('Fehler in der Seite', false, e.message)); await p.waitForFunction(() => S.ready); return { a, p } };
+const start = async () => { const a = await _electron.launch({ executablePath: exe, args, env, timeout: 20000 }), p = await a.firstWindow(); p.on('pageerror', e => ok('Fehler in der Seite', false, e.message)); await p.waitForFunction(() => typeof S !== 'undefined' && S.ready); return { a, p } };
 let a, p;
 try {
   ({ a, p } = await start()); ok('Fenster zeigt ContentOS', await p.title() === 'ContentOS', p.url());
