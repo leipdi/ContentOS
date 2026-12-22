@@ -10,5 +10,7 @@ let s = ''; process.stdin.on('data', d => s += d).on('end', () => {
   if (t.includes('LIMIT')) { out("You've hit your usage limit", true); process.exit(1) }
   if (t.includes('LANGSAM')) return setTimeout(() => out('spät'), 20000);
   if (t.includes('5 Ideen')) return out('Hier:\n```json\n' + JSON.stringify([1, 2].map(i => ({ titel: `Idee ${i} vom Test`, hook: 'Das glaubt dir keiner', thema: 'Alltag', format: 'drei', warum: 'Kurz' }))) + '\n```');
+  if (t.includes('Du schneidest')) return out(JSON.stringify({ remove: [[5, 6]], strong: [4], graphics: [{ at: 8, tpl: 'hook', mode: 'ueber', d: 3, v: { text: 'Heute fange ich an', mark: 'Heute' } }, { at: 999, tpl: 'zahl', v: {} }], hook: '', warum: 'Doppelten Satz gekürzt' }));
+  if (t.includes('Grafikvorlage')) return out(JSON.stringify({ tpl: 'vergleich', v: { left: 'Vorher', right: 'Jetzt', items: '2 Stunden | 10 Minuten' } }));
   out('Antwort mit Umlauten: äöüß');
 });

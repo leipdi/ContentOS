@@ -1,0 +1,20 @@
+name: Sprache
+# Lädt das große Sprachmodell (0,6 GB) und schneidet ein gesprochenes Video. Deshalb nur, wenn sich daran etwas ändert, oder von Hand.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['app/ears*.js', 'app/cut.js', 'app/demux.js', 'test/sprache.mjs', '.github/workflows/sprache.yml']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save playwright-core@1.56
+      - run: say -v Anna --file-format=WAVE --data-format=LEI16@44100 -o a.wav "Hör auf, jeden Tag zu posten. Das bringt dir [[slnc 300]] das bringt dir fast nichts. [[slnc 900]] Ich habe dreißig Tage lang getestet, was wirklich funktioniert. [[slnc 900]] Erstens. Fang mit dem Ergebnis an. [[slnc 400]] Zweitens. Schneide jede Pause raus. [[slnc 700]] Und am Ende stellst du eine einfache Frage."
+      - run: node test/sprache.mjs

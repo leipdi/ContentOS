@@ -13,7 +13,7 @@
   <nav id="rail" aria-label="Bereiche"></nav>
   <header id="top">
     <div id="switch" role="group" aria-label="Projekt wählen"></div>
-    <button id="cmdbtn" data-a="cmd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Suchen oder springen</span><kbd>Strg K</kbd></button>
+    <button id="cmdbtn" data-a="cmd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Suchen oder springen</span><kbd id="ck">Strg K</kbd></button>
     <button id="quickbtn" class="pri" data-a="quick">Idee festhalten</button>
     <claude-share></claude-share>
   </header>
@@ -27,12 +27,17 @@
 <dialog id="prompter" aria-label="Teleprompter"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="shared.js"></script>
+<script src="edit.js"></script>
 <script src="motion.js"></script>
+<script src="sfx.js"></script>
+<script src="demux.js"></script>
 <script src="cut.js"></script>
+<script src="ears.js"></script>
 <script src="core.js"></script>
 <script src="views.js"></script>
 <script src="studio.js"></script>
 <script src="editor.js"></script>
+<script src="blitz.js"></script>
 <script src="numbers.js"></script>
 <script src="main.js"></script>
 </body>

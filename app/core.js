@@ -1,5 +1,5 @@
 // Kern: Hilfen, Datenmodell, Speicherung (projects, posts, stats, formats, inspo), Claude-Anfragen
-// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → numbers → main
+// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → blitz → numbers → main
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -10,6 +10,7 @@ const fmtD=(d,o)=>d.toLocaleDateString("de-DE",o),nf=(n,k=0)=>Number(n||0).toLoc
 const short=n=>n>=1e6?nf(n/1e6,1)+" Mio.":n>=1e4?nf(n/1e3,1)+" Tsd.":nf(n);
 const kw=d=>{const t=add(monday(d),3),y=new Date(t.getFullYear(),0,4);return 1+Math.round((monday(t)-monday(y))/6048e5)};
 const ls={get(k,f){try{return JSON.parse(localStorage.getItem("cos."+k))??f}catch{return f}},set(k,v){try{localStorage.setItem("cos."+k,JSON.stringify(v))}catch{}}};
+const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),CTRL=MAC?"⌘":"Strg";
 const plain=o=>JSON.parse(JSON.stringify(o)),clampN=(x,a,b)=>Math.min(b,Math.max(a,x));
 const icon=(d,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const arrow=d=>icon(d<0?"M15 5l-7 7 7 7":"M9 5l7 7-7 7",20);
@@ -28,7 +29,7 @@ const TODO={idee:["Schreib nur den ersten Satz","Schreib Hook und Skript","Schre
 const STAGE={idee:"skript",skript:"aufnahme",dreh:"schnitt",schnitt:"posten",bereit:"posten",live:"ergebnis"};
 
 
-const S={projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{}};
+const S={projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{},blitz:null};
 let db=null,assets=null,sample=null,dl=null,limits=null,mcp=null,dict=null,desk=null;const dirty=new Map();
 
 /* ---------- Speichern: ein Dokument pro Eintrag, immer nur ein Schreibvorgang gleichzeitig ---------- */
@@ -56,7 +57,7 @@ const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(s[(n-1)>>1
 const factor=p=>{const v=sumM(p,"views"),o=live(p.project).filter(x=>x.id!==p.id&&sumM(x,"views")).map(x=>sumM(x,"views"));return v&&o.length>=3?v/median(o):null};
 const chTxt=p=>(p.channels||[]).map(c=>CH[c]?.n).filter(Boolean).join(", ");
 const nextStage=p=>isKar(p)&&["aufnahme","schnitt"].includes(STAGE[p.status])?"folien":STAGE[p.status]||"posten";
-function setStatus(p,k){const was=p.status;p.status=k;if(k==="live"&&(!p.date||p.date>iso(new Date)))p.date=iso(new Date);save("posts",p);if(k==="live"&&was!=="live"){const g=S.projects[p.project].goal||1,n=weekCount(monday(new Date),p.project);toast(n>=g?"Gepostet. Wochenziel geschafft!":`Gepostet. Noch ${g-n} bis zum Wochenziel.`)}}
+function setStatus(p,k){const was=p.status;p.status=k;if(k==="live"&&(!p.date||p.date>iso(new Date)))p.date=iso(new Date);save("posts",p);if(k==="live"&&was!=="live"){const g=S.projects[p.project].goal||1,n=weekCount(monday(new Date),p.project);if(n>=g)party();toast(n>=g?"Gepostet. Wochenziel geschafft!":`Gepostet. Noch ${g-n} bis zum Wochenziel.`)}}
 const atLeast=(p,k)=>{if(flow(projOf(p)).some(s=>s[0]===k)&&stI(p.status,projOf(p))<stI(k,projOf(p)))setStatus(p,k)};
 const syncHook=(p,v)=>{const b=p.beats?.[0];if(b&&(!b.x||b.x===p.hook))b.x=v;p.hook=v};
 // Schnellprüfung für den ersten Satz, ohne KI
@@ -70,7 +71,7 @@ const hex=(v,f)=>/^#[0-9a-f]{6}$/i.test(v||"")?v:f;
 // Die Oberfläche ist neutral. Ein Projekt kann eigene Farben bekommen (colors:"own"): dann färben sie Videos, Folien, Titelbilder und die Markierung im Plan.
 // Mit tint:true färben sie zusätzlich die Oberfläche.
 const NEUTRAL={main:"#1b1b1e",accent:"#ffffff"},hasCol=p=>!!p&&p.colors!=="none"&&/^#/.test(p.main||"");
-const look=p=>({main:hasCol(p)?hex(p.main,NEUTRAL.main):NEUTRAL.main,accent:hasCol(p)?hex(p.accent,NEUTRAL.accent):NEUTRAL.accent,font:FONTS.includes(p?.font)?p.font:FONTS[0],logo:p?.logo?logoImg(p.logo):null});
+const look=p=>({main:hasCol(p)?hex(p.main,NEUTRAL.main):NEUTRAL.main,accent:hasCol(p)?hex(p.accent,NEUTRAL.accent):NEUTRAL.accent,font:FONTS.includes(p?.font)?p.font:FONTS[0],logo:p?.logo?logoImg(p.logo):null,own:hasCol(p),back:p?.back||"",pic:id=>logoImg(id).img});
 const PALETTES=[["#1f3bdb","#c8f04b"],["#42207a","#fec028"],["#0f4c43","#ff9e6d"],["#8a1c1c","#ffd84d"],["#14233f","#ff6fae"],["#5b1a4a","#ffb84d"],["#3b2417","#9be0c4"],["#0b5a7a","#ffe08a"]];
 const swatch=p=>hasCol(p)?`<i class="sw" style="background:linear-gradient(135deg,${hex(p.main,"#888888")} 50%,${hex(p.accent,"#cccccc")} 50%)"></i>`:'<i class="sw none"></i>';
 const mp=()=>look(P());
@@ -85,9 +86,11 @@ function zip(files){const T=[...Array(256)].map((_,n)=>{for(let k=0;k<8;k++)n=n&
  const ds=dir.reduce((a,b)=>a+b.length,0);return new Blob([...out,...dir,H(0x06054b50,[[0,2],[0,2],[files.length,2],[files.length,2],[ds,4],[off,4],[0,2]])],{type:"application/zip"})}
 
 /* ---------- Claude ---------- */
-const ERR={claude_old:"Dein Claude Code ist zu alt. Öffne ein Terminal, gib claude update ein und versuch es noch einmal.",claude_missing:"Claude Code wurde auf diesem PC nicht gefunden. In den Einstellungen steht, wie du es einrichtest.",claude_login:"Claude Code ist nicht angemeldet. Öffne ein Terminal, gib claude ein und melde dich an.",timeout:"Claude hat zu lange gebraucht. Versuch es noch einmal.",offline:"ContentOS läuft nicht mehr. Starte es neu.",rate_limited:"Gerade sind zu viele Anfragen unterwegs oder dein Claude-Limit ist erreicht. Versuch es später noch einmal.",not_granted:"Claude ist für diese App nicht erlaubt. Lade die Seite neu, um es zu erlauben.",refused:"Dazu kann Claude nichts schreiben. Ändere die Eingabe.",invalid_json:"Die Antwort war unvollständig. Versuch es noch einmal.",image_rejected:"Dieses Bild kann nicht gelesen werden. Nimm einen PNG- oder JPG-Screenshot.",session_expired:"Bitte melde dich neu an.",needs_reauth:"Verbinde vidIQ in den Claude-Einstellungen neu.",server_not_connected:"vidIQ ist nicht mit Claude verbunden.",consent_required:"Erlaube ContentOS den Zugriff auf vidIQ und versuch es noch einmal."};
+const ERR={claude_old:"Dein Claude Code ist zu alt. Öffne ein Terminal, gib claude update ein und versuch es noch einmal.",claude_missing:"Claude Code wurde auf diesem Computer nicht gefunden. In den Einstellungen steht, wie du es einrichtest.",claude_login:"Claude Code ist nicht angemeldet. Öffne ein Terminal, gib claude ein und melde dich an.",timeout:"Claude hat zu lange gebraucht. Versuch es noch einmal.",offline:"ContentOS läuft nicht mehr. Starte es neu.",rate_limited:"Gerade sind zu viele Anfragen unterwegs oder dein Claude-Limit ist erreicht. Versuch es später noch einmal.",not_granted:"Claude ist für diese App nicht erlaubt. Lade die Seite neu, um es zu erlauben.",refused:"Dazu kann Claude nichts schreiben. Ändere die Eingabe.",invalid_json:"Die Antwort war unvollständig. Versuch es noch einmal.",image_rejected:"Dieses Bild kann nicht gelesen werden. Nimm einen PNG- oder JPG-Screenshot.",session_expired:"Bitte melde dich neu an.",needs_reauth:"Verbinde vidIQ in den Claude-Einstellungen neu.",server_not_connected:"vidIQ ist nicht mit Claude verbunden.",consent_required:"Erlaube ContentOS den Zugriff auf vidIQ und versuch es noch einmal."};
 async function ask(btn,label,fn){if(btn._c){btn._c.abort();return}const c=btn._c=new AbortController(),old=btn.innerHTML;btn.textContent=label+", Stopp";btn.classList.add("spin");try{return await fn(c.signal)}catch(e){if(e?.code!=="cancelled")toast(ERR[e?.code]||"Das hat nicht geklappt. Versuch es noch einmal.")}finally{btn._c=null;btn.innerHTML=old;btn.classList.remove("spin")}}
 const RULE="Du schreibst Social-Media-Content auf Deutsch, gesprochen, in kurzen Sätzen, ohne Werbefloskeln, ohne Emojis. Erfinde keine Zahlen, Erfolge, Zitate oder Produktfunktionen. Fehlt ein Fakt, schreib in eckigen Klammern, was die Person einsetzen soll.";
 function ctx(){const p=P(),top=live().filter(x=>sumM(x,"views")).sort((a,b)=>sumM(b,"views")-sumM(a,"views")).slice(0,5),L=(p.learn||[]).slice(-8);return`Projekt: ${p.name}\nZielgruppe: ${p.audience}\nTon: ${p.tone}\nThemen:\n${(p.pillars||[]).map(x=>`- ${x.n}: ${x.d||""}`).join("\n")}\nKanäle: ${(p.channels||[]).map(c=>CH[c]?.n).filter(Boolean).join(", ")}${top.length?`\nBisher am besten gelaufen: ${top.map(x=>`${x.title} (${sumM(x,"views")} Aufrufe)`).join("; ")}`:""}${L.length?`\nErkenntnisse aus früheren Posts, bitte beachten:\n${L.map(l=>"- "+l.t).join("\n")}`:""}`}
 const IDEA='{"titel":"höchstens 60 Zeichen","hook":"erster gesprochener Satz, höchstens 12 Wörter","thema":"genauer Name eines Themas","format":"id","warum":"ein kurzer Satz, warum es funktioniert"';
 const fmtList=()=>formats().map(x=>x.id+": "+x.name).join(", ");
+
+if(MAC&&$("#ck"))$("#ck").textContent="⌘ K";
