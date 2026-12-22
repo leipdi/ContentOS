@@ -58,11 +58,20 @@ after(async () => { await browser?.close(); if (server?.exitCode === null) { con
 afterEach(async t => { const e = errors; errors = []; if (!t.passed && process.env.CONTENTOS_BILDER) { fs.mkdirSync(process.env.CONTENTOS_BILDER, { recursive: true }); await page?.screenshot({ path: path.join(process.env.CONTENTOS_BILDER, t.name.replace(/[^\p{L}\p{N}]+/gu, '-') + '.png') }).catch(() => {}) } assert.deepEqual(e, [], 'Fehler in der Seite') });
 
 /* ---------- Wege ---------- */
-test('Projekt aus einer Vorlage anlegen', async () => {
-  await page.click('[data-a="tplproj"] >> nth=0');
-  await page.fill('#dlg input[name="name"]', 'Testprojekt');
-  await page.click('#dlg form button.pri');
-  await until('Projekt nicht gespeichert', () => read('projects'), all => Object.values(all).some(p => p.name === 'Testprojekt'));
+const next = () => page.click('.setin footer .pri');
+test('Erster Start: fünf Fragen, Neuladen verliert nichts, am Ende steht der erste Post im Plan', async () => {
+  await next(); assert.equal(await page.locator('#wz-name').count(), 1, 'Ohne Namen darf es nicht weitergehen');
+  await page.fill('#wz-name', 'Testprojekt'); await page.click('[data-a="wztpl"][data-id="person"]'); await next();
+  await page.fill('[data-wp="0.n"]', 'Mein Thema'); await page.reload(); assert.equal(await page.inputValue('[data-wp="0.n"]'), 'Mein Thema'); await next();
+  await page.uncheck('[data-wd="4"]'); await page.check('[data-wd="5"]'); await page.uncheck('[data-wc="tiktok"]'); assert.match(await page.textContent('#wzr'), /2 Posts pro Woche: Dienstag und Freitag um 18:00/); await next();
+  await page.click('[data-a="wzcol"] >> nth=1'); await next();
+  assert.deepEqual(await read('projects'), {}, 'Vor dem Abschluss darf nichts gespeichert sein');
+  await page.click('[data-a="wzidea"] >> nth=0'); await page.fill('#wz-idea', 'Mein Startpost'); await next();
+  const [p] = await until('Projekt nicht gespeichert', async () => Object.values(await read('projects')), all => all.length === 1);
+  assert.equal(p.name, 'Testprojekt'); assert.equal(p.pillars[0].n, 'Mein Thema'); assert.deepEqual([p.days, p.goal, p.channels, p.colors], [[2, 5], 2, ['instagram'], 'own']);
+  const q = await until('Post nicht gespeichert', () => post('Mein Startpost'), Boolean); assert.ok([2, 5].includes(new Date(q.date + 'T12:00').getDay()), q.date); assert.equal(q.project, p.id);
+  assert.equal(await page.textContent('.focus h2'), 'Mein Startpost');
+  await page.click('.firsts .now button'); await page.waitForSelector('#p-hook');
 });
 
 test('Idee festhalten, öffnen, Skript schreiben', async () => {
@@ -140,4 +149,21 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
     return { dur: v.duration, w: v.videoWidth, h: v.videoHeight, light: light / (px.length / 4 * 3), loud };
   }, raw.toString('base64'));
   assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
+});
+
+test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
+  const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);
+  await add(); assert.equal(await page.inputValue('#wz-name'), ''); await page.fill('#wz-desc', 'Ich zeige meine Werkstatt auf YouTube'); await page.click('[data-a="wzai"]');
+  await page.waitForSelector('.wzt'); assert.equal(await page.inputValue('[data-wp="0.n"]'), 'Werkstatt'); for (let i = 0; i < 3; i++) await next();
+  await page.click('[data-a="wzsug"]'); await page.click('[data-a="wzidea"]:has-text("Erste Idee 2")'); await next();
+  const q = await until('Post nicht gespeichert', () => post('Erste Idee 2'), Boolean), p = await read('projects', q.project);
+  assert.deepEqual([p.name, p.channels, p.days, p.goal, p.font], ['Von Claude', ['youtube'], [3], 1, 'Anton']); assert.equal(q.hook, 'Schau dir das an'); assert.equal(q.pillar, 'Fragen'); assert.equal(q.beats[0].x, q.hook);
+});
+
+test('Claude ist da, aber nicht angemeldet: Anleitung statt Fehlermeldung, nach dem Anmelden geht es weiter', async () => {
+  const reset = async login => { const end = new Promise(r => server.once('exit', r)); server.kill(); await end; process.env.FAKE_LOGIN = login; await start() };
+  await reset('0'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('.sets [data-a="lsetup"]');
+  assert.match(await page.textContent('#dlg .lead'), /fehlt nur noch die Anmeldung/); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg .note');
+  await reset('1'); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg h1:has-text("Claude ist bereit")');
 });

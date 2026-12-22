@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Store, DataError, uid } from './store.js';
-import { ask, agent, sweep, version, recheck, ClaudeError } from './claude.js';
+import { ask, agent, sweep, version, loggedIn, recheck, ClaudeError } from './claude.js';
 import { handle } from './mcp.js';
 import { connect, config } from './connect.js';
 
@@ -40,7 +40,7 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
         if (seg[1] === 'agent' && M === 'POST') { const q = JSON.parse((await body(req, 1e6)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); const line = o => res.write(JSON.stringify(o) + '\n');
           try { line({ type: 'done', ...await agent({ prompt: q.prompt, history: q.history, context: q.context, dir: store.dir, signal: ac.signal, on: line }) }) } catch (e) { line({ type: 'error', code: e instanceof ClaudeError ? e.code : 'upstream_error', changes: e.changes || [] }) } return res.end() }
         if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
-        if (seg[1] === 'status') { recheck(); return send(res, 200, { claude: await version(), data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
+        if (seg[1] === 'status') { recheck(); const claude = await version(); return send(res, 200, { claude, login: claude ? await loggedIn() : null, data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
         if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });
