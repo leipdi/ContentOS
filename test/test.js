@@ -8,17 +8,52 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
-const { Store } = await import('../src/store.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
 
 test('Speicher: schreiben, lesen, Papierkorb, kaputte Dateien, gleichzeitige Zugriffe', async () => {
-  const s = new Store(await tmp()); await s.set('posts', 'a', { title: 'Ä' }); assert.deepEqual(await s.get('posts', 'a'), { title: 'Ä', id: 'a' });
+  const s = new Store(await tmp()); await s.set('posts', 'a', { title: 'Ä' }); assert.deepEqual(await s.get('posts', 'a'), { title: 'Ä', id: 'a', v: 1 });
   for (const id of ['../x', 'a/b', '.', 'con', 'NUL.txt', '', 'a:b']) await assert.rejects(s.set('posts', id, {}), { code: 'invalid_argument' }); await assert.rejects(s.all('../posts'), { code: 'invalid_argument' });
   await fs.writeFile(path.join(s.dir, 'posts', 'kaputt.json'), '{"halb'); assert.deepEqual(Object.keys(await s.all('posts')), ['a']);
   await Promise.all([...Array(40)].map((_, i) => s.set('posts', 'a', { n: i, text: 'x'.repeat(5000) }))); assert.equal((await s.get('posts', 'a')).text.length, 5000); assert.ok(!(await fs.readdir(path.join(s.dir, 'posts'))).some(f => f.endsWith('.tmp')));
   await s.del('posts', 'a'); await s.del('posts', 'a'); assert.equal(await s.get('posts', 'a'), null); assert.equal((await fs.readdir(path.join(s.dir, 'papierkorb'))).length, 1);
+});
+test('Zusammenführen: nur geänderte Felder, Konflikte werden gemeldet', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), alt = { id: 'a', v: 1, title: 'Alt', caption: '', date: '2026-01-01' };
+  const c = J(Merge.diff(alt, { id: 'a', v: 1, title: 'Neu', caption: '' }));
+  assert.deepEqual(c, { set: { title: 'Neu' }, drop: ['date'], from: { title: 'Alt', date: '2026-01-01' } });
+  assert.deepEqual(J(Merge.apply({ ...alt, v: 2, caption: 'von Claude' }, c)), { doc: { id: 'a', v: 2, title: 'Neu', caption: 'von Claude' }, conflicts: [] });
+  const streit = { ...alt, title: 'Claude' };
+  assert.deepEqual(J(Merge.apply(streit, c)).conflicts, [{ field: 'title', other: 'Claude' }]); assert.equal(Merge.apply(streit, c).doc.title, 'Neu'); assert.equal(Merge.apply(streit, c, true).doc.title, 'Claude');
+  assert.equal(Merge.apply({ ...alt, title: 'Neu' }, c).conflicts.length, 0, 'zweimal dieselbe Änderung ist kein Konflikt');
+  const offen = { ...alt, title: 'getippt' }; assert.deepEqual(J(Merge.adopt(offen, [alt], { ...alt, v: 5, title: 'X', caption: 'Y' })), ['caption']); assert.deepEqual(offen, { ...alt, v: 5, title: 'getippt', caption: 'Y' });
+});
+test('Speicher: gleichzeitige Änderungen aus zwei Prozessen gehen nicht verloren', async () => {
+  const dir = await tmp(), s = new Store(dir); await s.set('posts', 'a', { n: 0, title: 'Alt' });
+  const code = `import { Store } from ${JSON.stringify(new URL('../src/store.js', import.meta.url).href)}; const s = new Store(${JSON.stringify(dir)}); for (let i = 0; i < 25; i++) await s.change('posts', 'a', d => ({ ...d, n: d.n + 1 }))`;
+  await Promise.all([1, 2].map(() => new Promise((ok, no) => spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: 'inherit' }).on('close', c => c ? no(Error('Prozess ' + c)) : ok()))));
+  const d = await s.get('posts', 'a'); assert.equal(d.n, 50); assert.equal(d.v, 51); assert.deepEqual(await fs.readdir(path.join(dir, '.sperren')), []);
+  // Eine Sperre aus einem abgestürzten Programm darf nicht ewig blockieren
+  const l = path.join(dir, '.sperren', 'posts_a'); await fs.writeFile(l, ''); await fs.utimes(l, new Date(Date.now() - 60000), new Date(Date.now() - 60000)); await s.set('posts', 'a', { title: 'geht' });
+});
+test('Speicher: Teiländerung, ersetzte Fassung im Papierkorb', async () => {
+  const s = new Store(await tmp()); await s.set('posts', 'a', { project: 'p', title: 'Alt', caption: '' }); await call(s, 'update_post', { id: 'a', caption: 'von Claude' });
+  let r = await s.merge('posts', 'a', { set: { title: 'Neu' }, drop: [], from: { title: 'Alt' } }); assert.equal(r.doc.title, 'Neu'); assert.equal(r.doc.caption, 'von Claude'); assert.equal(r.conflicts.length, 0); assert.equal(r.doc.v, 3);
+  r = await s.merge('posts', 'a', { set: { caption: 'von mir' }, drop: [], from: { caption: '' } }); assert.deepEqual(r.conflicts, [{ field: 'caption', other: 'von Claude' }]); assert.equal(r.doc.caption, 'von mir');
+  const [t] = await fs.readdir(path.join(s.dir, 'papierkorb')); assert.equal(JSON.parse(await fs.readFile(path.join(s.dir, 'papierkorb', t), 'utf8')).caption, 'von Claude');
+  await assert.rejects(s.merge('posts', 'weg', { set: {}, drop: [], from: {} }), { code: 'not_found' }); assert.equal((await s.merge('posts', 'neu', { set: { title: 'N' }, drop: [], from: {} }, { create: true })).doc.v, 1); await assert.rejects(s.merge('posts', 'a', { set: [] }), { code: 'invalid_argument' });
+});
+test('Sicherung: Bilder sind dabei, beschädigte Dateien werden genannt', async () => {
+  const s = new Store(await tmp()), bild = path.join(s.dir, 'assets', 'logo.png'); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', {}); await fs.writeFile(bild, 'bild'); await fs.writeFile(path.join(s.dir, 'posts', 'b.json'), '{"halb');
+  await s.daily(); const [h] = await s.history(); assert.equal(h.fehlt, 1); assert.deepEqual(await s.broken(), ['posts/b.json']); await fs.rm(bild); await s.restore(h.file); assert.equal(await fs.readFile(bild, 'utf8'), 'bild'); assert.equal(await fs.readFile(path.join(s.dir, 'posts', 'b.json'), 'utf8'), '{"halb', 'die beschädigte Datei bleibt liegen');
+});
+test('Claude: der Arbeitsordner verschwindet nach dem Auftrag', async () => {
+  const mine = async () => (await fs.readdir(os.tmpdir())).filter(f => /^contentos-\w{6}$/.test(f)).sort(), vorher = await mine(), s = new Store(await tmp());
+  await ask({ prompt: 'x' }); await agent({ prompt: 'Hallo', dir: s.dir }); await assert.rejects(ask({ prompt: 'LIMIT' })); assert.deepEqual(await mine(), vorher);
+  const t = await tmp(), alt = path.join(t, 'contentos-Ab12Cd'), neu = path.join(t, 'contentos-Ef34Gh'), fremd = path.join(t, 'contentos-projekt'); for (const d of [alt, neu, fremd]) await fs.mkdir(d); const z = new Date(Date.now() - 864e5); await fs.utimes(alt, z, z); await fs.utimes(fremd, z, z);
+  await sweep(t); assert.deepEqual((await fs.readdir(t)).sort(), ['contentos-Ef34Gh', 'contentos-projekt']);
 });
 test('Verlauf: Tagesstand und Zurückholen', async () => {
   const s = new Store(await tmp()); await s.daily(); assert.equal((await s.history()).length, 0); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { title: 'alt' }); await s.daily(); await s.set('posts', 'a', { title: 'neu' }); await s.set('posts', 'b', {});
@@ -32,6 +67,7 @@ test('Server: Schutz vor fremden Seiten, Dateien, Ereignisse', async t => {
   const i = await raw(p, { path: '/', headers: { host } }); assert.match(i.body, /local\.js/);
   const ev = new Promise(ok => http.get({ host: '127.0.0.1', port: p, path: '/api/events', headers: { host } }, r => r.on('data', d => /"c":"posts","ids":\[/.test(d) && (ok(true), r.destroy())))); await new Promise(r => setTimeout(r, 100));
   assert.equal((await raw(p, { method: 'PUT', path: '/api/db/posts/x-1', headers: H, data: '{"title":"T"}' })).code, 204); assert.equal(await ev, true); assert.equal(JSON.parse((await raw(p, { path: '/api/db/posts', headers: H })).body)['x-1'].title, 'T');
+  const m = await raw(p, { method: 'PATCH', path: '/api/db/posts/x-1', headers: H, data: '{"set":{"caption":"C"},"drop":[],"from":{}}' }); assert.equal(m.code, 200); assert.equal(JSON.parse(m.body).doc.title, 'T'); assert.equal((await raw(p, { method: 'PATCH', path: '/api/db/posts/fehlt', headers: H, data: '{"set":{},"drop":[],"from":{}}' })).code, 404);
   assert.equal((await raw(p, { method: 'PUT', path: '/api/db/posts/x', headers: H, data: '[1]' })).code, 400); assert.equal((await raw(p, { method: 'PUT', path: '/api/db/posts/x', headers: H, data: '{' })).code, 400);
   const a = JSON.parse((await raw(p, { method: 'POST', path: '/api/assets', headers: { ...H, 'content-type': 'image/svg+xml' }, data: '<svg xmlns="http://www.w3.org/2000/svg"/>' })).body), b = await raw(p, { path: '/_blob/' + a.id, headers: { host } }); assert.equal(b.code, 200); assert.match(b.headers['content-security-policy'], /default-src 'none'/); assert.equal((await raw(p, { method: 'POST', path: '/api/assets', headers: { ...H, 'content-type': 'text/html' }, data: 'x' })).code, 415);
   const c = await raw(p, { method: 'POST', path: '/api/claude', headers: H, data: JSON.stringify({ prompt: 'ANMELDEFEHLER' }) }); assert.equal(c.code, 502); assert.equal(JSON.parse(c.body).code, 'claude_login'); assert.equal((await raw(p, { method: 'POST', path: '/api/claude', headers: H, data: '{"prompt":"LIMIT"}' })).code, 429);

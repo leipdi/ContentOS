@@ -32,12 +32,102 @@ const STAGE={idee:"skript",skript:"aufnahme",dreh:"schnitt",schnitt:"posten",ber
 const S={projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{},blitz:null};
 let db=null,assets=null,sample=null,dl=null,limits=null,mcp=null,dict=null,desk=null;const dirty=new Map();
 
-/* ---------- Speichern: ein Dokument pro Eintrag, immer nur ein Schreibvorgang gleichzeitig ---------- */
+/* ---------- Speichern: nur geänderte Felder, pro Eintrag immer nur ein Schreibvorgang gleichzeitig ---------- */
 const COLS=["projects","posts","stats","formats","inspo","config"];
-function save(col,o){S[col][o.id]=o;const k=col+"/"+o.id,e=dirty.get(k)||{};clearTimeout(e.t);e.v=o;e.t=setTimeout(()=>flush(k),500);dirty.set(k,e)}
-async function flush(k){const e=dirty.get(k);if(!e||e.busy)return;clearTimeout(e.t);if(!db){dirty.delete(k);return}e.busy=true;const s=JSON.stringify(e.v);try{await db.doc(k).set(JSON.parse(s));e.busy=false;if(JSON.stringify(e.v)!==s)flush(k);else dirty.delete(k)}catch(x){e.busy=false;note(x?.code==="quota_exceeded"?"Der Speicher ist voll. Lösche alte Posts oder Beispiele.":"Speichern hat nicht geklappt. Deine Änderung bleibt hier sichtbar, bis du neu lädst. Ändere etwas, um es noch einmal zu versuchen.")}}
-async function del(col,id){const o=S[col][id];delete S[col][id];const k=col+"/"+id,e=dirty.get(k);if(e){clearTimeout(e.t);dirty.delete(k)}try{await db?.doc(k).delete()}catch{note("Löschen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.")}return o}
-addEventListener("visibilitychange",()=>{if(document.hidden)for(const k of dirty.keys())flush(k)});
+// base: letzter bekannter Stand auf der Festplatte. Der Unterschied dazu ist das, was hier geändert wurde (siehe merge.js)
+const base=new Map(),keyParts=k=>[k.slice(0,k.indexOf("/")),k.slice(k.indexOf("/")+1)];
+function save(col,o){
+  S[col][o.id]=o;
+  const k=col+"/"+o.id,e=dirty.get(k)||{};
+  clearTimeout(e.t);
+  e.v=o;
+  e.t=setTimeout(()=>flush(k),500);
+  dirty.set(k,e);
+}
+async function flush(k,leaving){
+  const e=dirty.get(k);
+  if(!e||e.busy)return;
+  clearTimeout(e.t);
+  if(!db){dirty.delete(k);return}
+  const[col,id]=keyParts(k),sent=plain(e.v),known=base.get(k),c=Merge.diff(known,sent);
+  if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);return}
+  e.busy=true;
+  try{
+    const r=await db.doc(k).merge({...c,create:!known},leaving);
+    e.busy=false;
+    if(dirty.get(k)!==e)return; // inzwischen gelöscht
+    const got=Merge.adopt(e.v,[sent,base.get(k)||sent],r.doc);
+    base.set(k,r.doc);
+    if(r.conflicts.length)clash(col,id,r.conflicts);
+    if(Merge.empty(Merge.diff(r.doc,e.v))){dirty.delete(k);unstash(k);if(col==="posts"&&id===X.id)edSync()}else flush(k);
+    if(got.length)refresh(col,id);
+  }catch(x){
+    e.busy=false;
+    // Der Eintrag wurde woanders gelöscht, hier aber weiter bearbeitet: neu anlegen statt verlieren
+    if(x?.code==="not_found"&&known){base.delete(k);return flush(k)}
+    note(x?.code==="quota_exceeded"?"Der Speicher ist voll. Lösche alte Posts oder Beispiele.":"Speichern hat nicht geklappt. Deine Änderung bleibt hier sichtbar, bis du neu lädst. Ändere etwas, um es noch einmal zu versuchen.");
+  }
+}
+async function del(col,id){
+  const o=S[col][id],k=col+"/"+id,e=dirty.get(k);
+  delete S[col][id];
+  if(e){clearTimeout(e.t);dirty.delete(k)}
+  base.delete(k);unstash(k);
+  try{await db?.doc(k).delete()}catch{note("Löschen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.")}
+  return o;
+}
+// Dasselbe Feld wurde an zwei Stellen geändert. Deine Eingabe gilt, die andere Fassung ist einen Klick entfernt und liegt im Papierkorb
+const FIELD={title:"den Titel",hook:"den ersten Satz",beats:"das Skript",caption:"den Text",caps:"die Texte pro Kanal",tags:"die Hashtags",date:"das Datum",status:"den Status",edit:"den Schnitt",shots:"die Aufnahmeliste",metrics:"die Zahlen",learn:"die Erkenntnisse"};
+function clash(col,id,list){
+  const what=[...new Set(list.map(x=>FIELD[x.field]||"einen Eintrag"))].join(" und ");
+  toast(`Claude oder ein anderes Fenster hat gleichzeitig ${what} geändert. Deine Fassung gilt.`,"Andere nehmen",()=>{
+    const o=S[col][id];if(!o)return;
+    for(const x of list)if(x.other===null)delete o[x.field];else o[x.field]=plain(x.other);
+    save(col,o);refresh(col,id);
+  });
+}
+// Übernommene Änderungen zeigen: sofort in den Feldern des offenen Posts, sonst beim nächsten Neuzeichnen
+function refresh(col,id){
+  if(col==="posts"&&S.view==="post"&&id===S.id)fillOpen();
+  if(col==="posts"&&id===X.id)edSync();
+  if(quiet())render();
+}
+function fillOpen(){
+  const p=cur();if(!p)return;
+  const put=(el,v)=>{v=String(v??"");if(el.value===v)return;const at=el===document.activeElement?el.selectionStart:null;el.value=v;if(at!=null)el.setSelectionRange(Math.min(at,v.length),Math.min(at,v.length))};
+  $$("[data-f]",$("#view")).forEach(el=>put(el,p[el.dataset.f]));
+  $$("[data-b]",$("#view")).forEach(el=>p.beats?.[el.dataset.b]&&put(el,p.beats[el.dataset.b].x));
+  $$("[data-cap]",$("#view")).forEach(el=>put(el,p.caps?.[S.capc]?.[el.dataset.cap]));
+  $$("[data-sht]",$("#view")).forEach(el=>p.shots?.[el.dataset.sht]&&put(el,p.shots[el.dataset.sht].t));
+}
+/* Ein neuer Stand kommt von der Festplatte, während hier an demselben Eintrag gearbeitet wird:
+   nur übernehmen, was hier niemand geändert hat. Bei echten Konflikten bleibt base alt, dann meldet sie der Server beim Speichern */
+function mix(col,id,fresh){
+  const k=col+"/"+id,o=S[col][id],known=base.get(k);
+  if(!known)return;
+  const got=Merge.adopt(o,[known],fresh),b={...fresh};
+  for(const f of Merge.fields(known,fresh,o))if(!Merge.equal(o,fresh,f)&&!Merge.equal(known,fresh,f))b[f]=known[f];
+  base.set(k,b);
+  if(got.length)setTimeout(()=>refresh(col,id));
+}
+/* Fenster zu, bevor gespeichert ist: den Rest noch abschicken und zusätzlich merken. Beim nächsten Start wird er nachgeholt */
+const unstash=k=>{const m=ls.get("offen",{});if(k in m){delete m[k];ls.set("offen",m)}};
+function leave(){
+  if(!db||!dirty.size)return;
+  const m=ls.get("offen",{});
+  for(const[k,e]of dirty){const known=base.get(k),c=Merge.diff(known,plain(e.v));if(!known||!Merge.empty(c))m[k]={...c,create:!known}}
+  ls.set("offen",m);
+  for(const k of[...dirty.keys()])flush(k,true);
+}
+async function catchUp(){
+  for(const[k,c]of Object.entries(ls.get("offen",{})))try{
+    const r=await db.doc(k).merge({...c,gentle:true});
+    unstash(k);
+    if(r.conflicts.length)toast("Beim letzten Schließen war eine Änderung noch nicht gespeichert. Inzwischen steht dort etwas Neueres, das bleibt.");
+  }catch(x){if(x?.code==="not_found"||x?.code==="invalid_argument")unstash(k)}
+}
+addEventListener("visibilitychange",()=>{if(document.hidden)leave()});
+addEventListener("pagehide",leave);
 function note(t){const n=$("#note");n.hidden=!t;n.textContent=t||""}
 function toast(t,label,fn){const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{fn();d.remove()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);setTimeout(()=>d.remove(),label?7000:3500)}
 

@@ -68,8 +68,8 @@ Andere Programme mit MCP erreichen ContentOS unter `http://localhost:4870/mcp`, 
 
 Im Ordner `ContentOS-Daten` in deinem Benutzerordner (Mac: `/Users/<du>`, Windows: `C:\Users\<du>`), eine JSON-Datei pro Post. Der Ordner liegt absichtlich außerhalb des Repos, damit nichts Privates auf GitHub landet.
 
-- `verlauf` enthält einen Stand pro Tag, 30 Tage lang. Zurückholen geht in den Einstellungen.
-- `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage.
+- `verlauf` enthält einen Stand pro Tag, 30 Tage lang, dazu deine Bilder. Zurückholen geht in den Einstellungen. Ist eine Datei beschädigt, sagt ContentOS dir das.
+- `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage. Ändern du und Claude gleichzeitig dasselbe Feld, gilt deine Fassung und der Stand davor landet auch dort.
 - Videoaufnahmen aus ContentOS liegen im Browser, nicht in diesem Ordner. Exportiere, was du behalten willst.
 - Videos, die du auswählst, werden nicht kopiert. Chrome merkt sich nur, wo sie liegen. Verschiebst du sie, wählst du sie neu aus, der Schnitt bleibt gespeichert.
 
@@ -81,6 +81,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | --- | --- |
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
+| `app/merge.js` | Führt gleichzeitige Änderungen zusammen, gemeinsam für Oberfläche und Server |
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/ears.js` | Spracherkennung |
