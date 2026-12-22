@@ -5,3 +5,4 @@ node_modules/
 /daten/
 ContentOS_Sicherung*.json
 ContentOS_Beispielprojekte*.json
+/desktop/fertig/

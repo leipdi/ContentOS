@@ -1,0 +1,18 @@
+{
+  "name": "contentos-desktop",
+  "description": "Baut ContentOS als Desktop-App. Nur hier gibt es Zusatzpakete, ContentOS selbst kommt ohne aus",
+  "type": "module",
+  "private": true,
+  "main": "main.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --config bauen.mjs --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

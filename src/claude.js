@@ -10,10 +10,13 @@ import path from 'node:path';
 const win = process.platform === 'win32';
 export class ClaudeError extends Error { constructor(code, msg = '') { super(msg || code); this.code = code } }
 
+// In der Desktop-App ist process.execPath die App selbst. Mit dieser Variable verhält sie sich wie Node und startet ein Skript statt eines Fensters
+export const asNode = () => process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {};
+
 let found; // { cmd, shell }
 export async function locate() {
   if (found) return found;
-  const env = process.env.CONTENTOS_CLAUDE; if (env) return found = env.endsWith('.js') ? { cmd: process.execPath, pre: [env] } : /\.cmd$/i.test(env) ? { cmd: `"${env}"`, shell: true } : { cmd: env };
+  const env = process.env.CONTENTOS_CLAUDE; if (env) return found = env.endsWith('.js') ? { cmd: process.execPath, pre: [env], env: asNode() } : /\.cmd$/i.test(env) ? { cmd: `"${env}"`, shell: true } : { cmd: env };
   const list = await new Promise(r => execFile(win ? 'where' : 'which', ['claude'], (e, out) => r(e ? [] : out.split(/\r?\n/).filter(Boolean))));
   const home = path.join(os.homedir(), '.local', 'bin', win ? 'claude.exe' : 'claude'); if (existsSync(home)) list.push(home);
   const exe = list.find(f => !win || f.toLowerCase().endsWith('.exe')), cmd = win && list.find(f => f.toLowerCase().endsWith('.cmd'));
@@ -21,7 +24,7 @@ export async function locate() {
 }
 export async function version() {
   const c = await locate(); if (!c) { return null }
-  return new Promise(r => { const p = spawn(c.cmd, [...(c.pre || []), '--version'], { shell: c.shell, windowsHide: true }); let o = ''; p.stdout.on('data', d => o += d); p.on('error', () => r(null)); p.on('close', () => r(o.trim().split(' ')[0] || null)); setTimeout(() => p.kill(), 15000).unref() });
+  return new Promise(r => { const p = spawn(c.cmd, [...(c.pre || []), '--version'], { shell: c.shell, windowsHide: true, env: { ...process.env, ...c.env } }); let o = ''; p.stdout.on('data', d => o += d); p.on('error', () => r(null)); p.on('close', () => r(o.trim().split(' ')[0] || null)); setTimeout(() => p.kill(), 15000).unref() });
 }
 export const recheck = () => { found = undefined };
 
@@ -46,7 +49,7 @@ const AGENT = 'Du bist Claude und arbeitest direkt in ContentOS, dem Werkzeug di
 export async function agent({ prompt, history = [], context = '', dir, signal, on = () => {}, timeout = 600000 }) {
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 20000) throw new ClaudeError('invalid_request', 'Leere oder zu lange Anfrage');
   const cwd = mkdtempSync(path.join(os.tmpdir(), 'contentos-')), log = path.join(cwd, 'protokoll.jsonl');
-  writeFileSync(path.join(cwd, 'mcp.json'), JSON.stringify({ mcpServers: { contentos: { type: 'stdio', command: process.execPath, args: [fileURLToPath(new URL('./mcp.js', import.meta.url))], env: { CONTENTOS_DATA: dir, CONTENTOS_LOG: log } } } }));
+  writeFileSync(path.join(cwd, 'mcp.json'), JSON.stringify({ mcpServers: { contentos: { type: 'stdio', command: process.execPath, args: [fileURLToPath(new URL('./mcp.js', import.meta.url))], env: { ...asNode(), CONTENTOS_DATA: dir, CONTENTOS_LOG: log } } } }));
   // Zu jeder Änderung der Stand davor. Wurde derselbe Eintrag mehrmals geändert, zählt der erste
   const changes = () => { const m = new Map(); try { for (const l of readFileSync(log, 'utf8').split('\n')) if (l) { const d = JSON.parse(l), k = d.c + '/' + d.id; if (!m.has(k)) m.set(k, d) } } catch {} return [...m.values()] };
   const past = history.slice(-10).map(h => `${h.me ? 'Person' : 'Du'}: ${String(h.t).slice(0, 3000)}`).join('\n');
@@ -63,7 +66,7 @@ async function run({ args, content, signal, timeout, cwd, ev }) {
     if (signal?.aborted) throw new ClaudeError('cancelled');
     const q = s => c.shell ? `"${s}"` : s; // nur feste Texte ohne Sonderzeichen
     const A = [...(c.pre || []), '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', ...args(q)];
-    const env = { ...process.env }; delete env.CLAUDECODE; if (!process.env.CONTENTOS_API) { delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN }
+    const env = { ...process.env, ...c.env }; delete env.CLAUDECODE; if (!process.env.CONTENTOS_API) { delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN }
     return await new Promise((ok, no) => {
       const p = spawn(c.cmd, A, { shell: c.shell, windowsHide: true, env, cwd: cwd || own });
       let buf = '', err = '', res = null, end = false; const fin = (f, v) => { if (end) return; end = true; clearTimeout(t); signal?.removeEventListener('abort', stop); f(v) };

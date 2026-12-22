@@ -34,6 +34,12 @@ Das konnte bisher niemand prüfen:
 - [ ] Klang der Geräusche und Stimme bei verändertem Tempo
 - [ ] Schnittpaket in DaVinci öffnen
 
+### 3. Desktop-App abrunden
+
+- [ ] Auf einem echten Windows-PC ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
+- [ ] Mac-Version (braucht für einen Start ohne Umwege ein Apple-Entwicklerkonto, 99 Dollar im Jahr)
+- [ ] Hinweis in der App, wenn es eine neue Version gibt
+
 ## Danach
 
 - [ ] Zugriff vom Handy, sobald das Konto steht: ansehen, Ideen festhalten, Texte kopieren
@@ -44,6 +50,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
+- [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
 - [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern
 - [x] Speichern abgesichert: gleichzeitige Änderungen bleiben erhalten, nichts geht beim schnellen Schließen verloren, Sicherung mit Bildern und Warnung, Claude-Reste werden aufgeräumt
