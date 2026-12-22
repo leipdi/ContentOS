@@ -1,0 +1,143 @@
+// Browsertests: bedient ContentOS wie ein Mensch und prüft die wichtigsten Wege.
+// Kamera und Mikrofon sind nachgestellt: Chrome zeigt ein Testbild und spielt Töne mit Pausen als „Stimme“ ab.
+// Läuft auf GitHub (.github/workflows/browser.yml). Auf dem eigenen Computer einmalig: npm i --no-save playwright-core@1.56
+// Danach: npm run test:browser
+import test, { before, after, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(work, 'daten'), tone = path.join(work, 'stimme.wav');
+let port, server, browser, page, errors = [];
+
+/* ---------- Hilfen ---------- */
+const read = async (col, id) => { const r = await fetch(`http://localhost:${port}/api/db/${col}${id ? '/' + id : ''}`, { headers: { 'X-ContentOS': '1' } }); return r.json() };
+const posts = async () => Object.values(await read('posts'));
+const post = async title => (await posts()).find(p => p.title === title);
+// So ändert auch Claude Desktop einen Post
+const claude = async (name, args) => { const r = await fetch(`http://localhost:${port}/mcp`, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }); const { result } = await r.json(); assert.ok(!result.isError, result.content[0].text); return JSON.parse(result.content[0].text) };
+// Wartet, bis etwas stimmt, statt fest zu schlafen. Nach der Zeit schlägt der Test mit dem letzten Wert fehl
+async function until(what, get, right, ms = 8000) {
+  const end = Date.now() + ms; let v;
+  do { v = await get(); if (right(v)) return v; await new Promise(r => setTimeout(r, 100)) } while (Date.now() < end);
+  assert.fail(`${what}. Zuletzt: ${JSON.stringify(v)?.slice(0, 400)}`);
+}
+const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
+const start = async () => {
+  server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js') }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
+};
+const visit = async (context, hash = '') => {
+  const p = await context.newPage(); p.setDefaultTimeout(15000);
+  p.on('pageerror', e => errors.push(e.message)); await p.goto(`http://localhost:${port}/${hash}`); return p;
+};
+// Vier Töne von je einer Sekunde, dazwischen je eine Sekunde Stille. Chrome wiederholt die Datei von selbst
+function voice(file) {
+  const rate = 48000, n = rate * 8, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) { const t = i / rate; if (t % 2 < 1) b.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 220 * t) * 12000 * (.7 + .3 * Math.sin(2 * Math.PI * 5 * t))), 44 + i * 2) }
+  fs.writeFileSync(file, b);
+}
+
+before(async () => {
+  voice(tone);
+  port = await new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
+  await start();
+  browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
+  page = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', acceptDownloads: true }));
+});
+after(async () => { await browser?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
+// Bei einem Fehler hilft ein Bild. GitHub hebt den Ordner auf
+afterEach(async t => { const e = errors; errors = []; if (!t.passed && process.env.CONTENTOS_BILDER) { fs.mkdirSync(process.env.CONTENTOS_BILDER, { recursive: true }); await page?.screenshot({ path: path.join(process.env.CONTENTOS_BILDER, t.name.replace(/[^\p{L}\p{N}]+/gu, '-') + '.png') }).catch(() => {}) } assert.deepEqual(e, [], 'Fehler in der Seite') });
+
+/* ---------- Wege ---------- */
+test('Projekt aus einer Vorlage anlegen', async () => {
+  await page.click('[data-a="tplproj"] >> nth=0');
+  await page.fill('#dlg input[name="name"]', 'Testprojekt');
+  await page.click('#dlg form button.pri');
+  await until('Projekt nicht gespeichert', () => read('projects'), all => Object.values(all).some(p => p.name === 'Testprojekt'));
+});
+
+test('Idee festhalten, öffnen, Skript schreiben', async () => {
+  await page.click('#quickbtn'); await page.fill('#qd', 'Mein erster Post'); await page.click('#dlg form button.pri');
+  const { id } = await until('Idee nicht gespeichert', () => post('Mein erster Post'), Boolean);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('skript');
+  await page.fill('#p-hook', 'Das glaubt dir keiner'); await page.selectOption('#p-format', 'drei'); await page.fill('#b-1', 'Punkt eins');
+  const p = await until('Skript nicht gespeichert', () => read('posts', id), p => p.beats?.[1]?.x === 'Punkt eins'); assert.equal(p.hook, 'Das glaubt dir keiner'); assert.equal(p.beats[0].x, 'Das glaubt dir keiner');
+  await page.reload(); assert.equal(await page.inputValue('#p-hook'), 'Das glaubt dir keiner');
+});
+
+test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemeldet', async () => {
+  const { id } = await post('Mein erster Post'); await stage('posten');
+  await page.fill('#p-title', 'Neuer Titel'); await claude('update_post', { id, caption: 'Text von Claude' });
+  const p = await until('Titel nicht gespeichert', () => read('posts', id), p => p.title === 'Neuer Titel'); assert.equal(p.caption, 'Text von Claude');
+  await until('Text von Claude nicht im Feld', () => page.inputValue('#p-caption'), v => v === 'Text von Claude');
+  await page.fill('#p-caption', 'Meine Fassung'); await claude('update_post', { id, caption: 'Andere Fassung' });
+  await page.click('#toast button:has-text("Andere nehmen")');
+  await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
+});
+
+test('Tippen und sofort schließen: nichts geht verloren', async () => {
+  const { id } = await post('Neuer Titel'), second = await visit(page.context(), '#p-' + id);
+  await second.fill('#p-title', 'Kurz vor Schluss'); await second.close();
+  const third = await visit(page.context()); await until('Letzte Änderung fehlt', () => read('posts', id), p => p.title === 'Kurz vor Schluss'); await third.close();
+});
+
+test('Löschen und zurückholen', async () => {
+  await page.goto(`http://localhost:${port}/#ideen`); await page.click('#quickbtn'); await page.fill('#qd', 'Kann weg'); await page.click('#dlg form button.pri');
+  const { id } = await until('Idee nicht gespeichert', () => post('Kann weg'), Boolean);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await page.click('.sthead details.menu summary'); await page.click('[data-a="delpost"]');
+  await until('Post nicht gelöscht', () => post('Kann weg'), p => !p);
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', () => post('Kann weg'), Boolean);
+});
+
+let blitz;
+test('Blitz: Karte ziehen und aufnehmen', async () => {
+  await page.goto(`http://localhost:${port}/#blitz`);
+  await page.fill('#bz-t', 'Mein Blitz'); await page.click('.bzown button');
+  blitz = (await until('Blitz-Post nicht angelegt', () => post('Mein Blitz'), Boolean)).id;
+  await page.click('[data-a="cam"]'); await page.waitForSelector('#camctl:not([hidden])');
+  await page.click('#recb'); await page.waitForSelector('#cam.on'); await page.waitForTimeout(8500); await page.click('#recb');
+  await page.waitForSelector('#takes .has'); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 });
+  const p = await until('Schnitt nicht gespeichert', () => read('posts', blitz), p => p.edit?.segs?.length);
+  const all = p.edit.durs[0], kept = p.edit.segs.filter(s => s.on).reduce((a, s) => a + s.b - s.a, 0);
+  assert.ok(all > 7.5 && all < 12, `Aufnahme dauert ${all} s`); assert.ok(p.edit.segs.filter(s => !s.on).length >= 3 && kept < all * .8 && kept > all * .4, `Pausen nicht entfernt: ${kept} von ${all} s`);
+});
+
+test('Schneiden: Wort löschen, Rückgängig, Schnitt übersteht das Neuladen', async () => {
+  const edit = async () => (await read('posts', blitz)).edit, len = e => e.segs.filter(s => s.on).reduce((a, s) => a + s.b - s.a, 0);
+  await page.click('[data-a="et"][data-id="text"]'); await page.click('summary:has-text("Text")'); await page.fill('#captext', 'Heute zeige ich dir ganz kurz mein Beispiel aus der Werkstatt'); await page.click('[data-a="realign"]');
+  const a = await until('Text nicht ausgerichtet', edit, e => e.words.length === 11), full = len(a);
+  await page.click('#tx [data-w="4"]'); await page.keyboard.press('Backspace');
+  await until('Wort nicht entfernt', edit, e => len(e) < full - .05); assert.match(await page.getAttribute('#tx [data-w="4"]', 'class'), /off/);
+  await page.keyboard.press('Control+z'); await until('Rückgängig wirkt nicht', edit, e => Math.abs(len(e) - full) < .01);
+  await page.click('#tx [data-w="4"]'); await page.keyboard.press('Backspace'); const cut = len(await until('Wort nicht entfernt', edit, e => len(e) < full - .05));
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#tx [data-w="4"].off', { timeout: 30000 }); assert.ok(Math.abs(len(await edit()) - cut) < .01);
+});
+
+test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () => {
+  await claude('edit_video', { id: blitz, remove: [[8, 8]], strong: [6] });
+  await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
+});
+
+test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
+  const want = await page.evaluate(() => totalAll() / spd());
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);
+  assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  // Das fertige Video mit frischen Augen ansehen: Länge, Größe, ist das Bild nicht schwarz, ist etwas zu hören?
+  const got = await page.evaluate(async b64 => {
+    const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' }));
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); const s = new Promise(r => v.onseeked = r); v.currentTime = 1; await s;
+    const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 90, 160); const px = x.getImageData(0, 0, 90, 160).data; let light = 0; for (let i = 0; i < px.length; i += 4) light += px[i] + px[i + 1] + px[i + 2];
+    const a = (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer.slice(0))).getChannelData(0); let loud = 0; for (const y of a) loud = Math.max(loud, Math.abs(y));
+    return { dur: v.duration, w: v.videoWidth, h: v.videoHeight, light: light / (px.length / 4 * 3), loud };
+  }, raw.toString('base64'));
+  assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
+});

@@ -29,6 +29,8 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - macOS und Linux: `CONTENTOS_DATA=/tmp/cos CONTENTOS_PORT=4999 node src/server.js`
 - PowerShell: `$env:CONTENTOS_DATA="$env:TEMP\cos"; $env:CONTENTOS_PORT=4999; node src/server.js`
 
+`test/browser.mjs` bedient die App in Chrome mit nachgestellter Kamera und läuft auf GitHub als „Browser“. Auf dem eigenen Computer einmalig `npm i --no-save playwright-core@1.56`, dann `npm run test:browser`. Wer einen Weg in der Oberfläche ändert oder ergänzt, passt den Test mit an.
+
 `test/sprache.mjs` prüft Spracherkennung, Schnitt und Export mit echter Stimme. Läuft nur auf einem Mac, auf GitHub als „Sprache“.
 
 ## Aufbau
