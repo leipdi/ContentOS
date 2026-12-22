@@ -1,1 +1,58 @@
 # ContentOS
+
+Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Motion Design und Zahlen, getrennt nach Projekten. Es läuft auf deinem PC, deine Inhalte liegen als Dateien bei dir, und Claude kann es bedienen.
+
+## Starten
+
+Du brauchst [Node.js](https://nodejs.org) ab Version 20. Für die Claude-Knöpfe außerdem [Claude Code](https://code.claude.com/docs/de/setup), angemeldet mit deinem Abo.
+
+```
+git clone https://github.com/leipdi/ContentOS.git
+```
+
+Dann im Ordner `start.cmd` doppelklicken. ContentOS öffnet sich als eigenes Fenster. Das schwarze Fenster muss offen bleiben, solange du arbeitest. Auf Mac und Linux: `npm start`.
+
+Es gibt nichts zu installieren und keine Zusatzpakete.
+
+## Mit Claude verbinden
+
+In ContentOS: **Einstellungen**, **Mit Claude verbinden**. Das trägt ContentOS bei Claude Desktop und Claude Code ein. Danach Claude Desktop ganz beenden und neu starten.
+
+Dann kannst du im Chat zum Beispiel sagen:
+
+- „Was steht diese Woche in ContentOS an?“
+- „Schreib das Skript für den Post am Donnerstag.“
+- „Leg aus dieser Idee drei Posts für mein Projekt an.“
+
+Änderungen erscheinen sofort in der Oberfläche. ContentOS muss dafür nicht laufen. Claude kann nichts löschen und nichts veröffentlichen.
+
+Von Hand geht es auch. „Konfiguration kopieren“ liefert den Eintrag für `claude_desktop_config.json`. Für Claude Code:
+
+```
+claude mcp add contentos --scope user -- node C:\Pfad\zu\ContentOS\src\mcp.js
+```
+
+Andere Programme mit MCP erreichen ContentOS unter `http://localhost:4870/mcp`, solange es läuft.
+
+## Wo liegen meine Inhalte?
+
+In `C:\Users\<du>\ContentOS`, eine JSON-Datei pro Post. Der Ordner liegt absichtlich außerhalb des Repos, damit nichts Privates auf GitHub landet.
+
+- `verlauf` enthält einen Stand pro Tag, 30 Tage lang. Zurückholen geht in den Einstellungen.
+- `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage.
+- Videoaufnahmen aus ContentOS liegen im Browser, nicht in diesem Ordner. Exportiere, was du behalten willst.
+
+Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
+| `src/server.js` | Lokaler Server, nur auf diesem PC erreichbar |
+| `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
+| `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
+| `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
+| `test` | `npm test` |
+
+Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine persönliche Nutzung gedacht. Wenn du ContentOS anderen anbieten willst, brauchen die einen eigenen Zugang oder du einen API-Schlüssel.

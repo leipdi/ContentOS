@@ -1,0 +1,9 @@
+{
+  "name": "contentos",
+  "version": "3.0.0",
+  "description": "Lokales Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt und Motion Design, steuerbar mit Claude",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/server.js --open", "mcp": "node src/mcp.js", "test": "node --test test/test.js" }
+}

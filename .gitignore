@@ -1,0 +1,7 @@
+node_modules/
+*.tmp
+*.log
+# Eigene Inhalte gehören nicht ins Repo
+/daten/
+ContentOS_Sicherung*.json
+ContentOS_Beispielprojekte*.json

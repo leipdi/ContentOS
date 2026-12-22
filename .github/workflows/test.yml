@@ -1,0 +1,27 @@
+name: Tests
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - name: start.cmd startet und antwortet
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process cmd -ArgumentList '/c','start.cmd'
+          for ($i=0; $i -lt 20; $i++) { Start-Sleep 1; try { $r = Invoke-WebRequest http://localhost:4870 -UseBasicParsing; break } catch {} }
+          if (-not $r -or $r.Content -notmatch '<title>ContentOS') { throw 'ContentOS antwortet nicht' }
+          "Status $($r.StatusCode)"

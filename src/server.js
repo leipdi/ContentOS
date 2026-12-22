@@ -1,0 +1,77 @@
+// Lokaler Server: liefert die Oberfläche, speichert Dateien, ruft Claude Code auf und bietet MCP über HTTP an.
+// Er hört nur auf diesen PC (127.0.0.1). Fremde Webseiten im Browser werden über Host-, Origin- und Kopfzeilen-Prüfung abgewiesen.
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import { existsSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { Store, DataError, uid } from './store.js';
+import { ask, version, recheck, ClaudeError } from './claude.js';
+import { handle } from './mcp.js';
+import { connect, config } from './connect.js';
+
+const APP = fileURLToPath(new URL('../app/', import.meta.url));
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
+const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
+
+export function createServer({ store = new Store(), port = 0 } = {}) {
+  const clients = new Set(); const stopWatch = store.watch(c => clients.forEach(r => r.write(`data: ${JSON.stringify(c)}\n\n`)));
+  const beat = setInterval(() => clients.forEach(r => r.write(': \n\n')), 25000); beat.unref();
+  const send = (res, code, o) => { if (o === undefined) { res.writeHead(code); return res.end() } res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) };
+  const srv = http.createServer(async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'DENY');
+    try {
+      const p = srv.address().port, hosts = [`localhost:${p}`, `127.0.0.1:${p}`]; if (!hosts.includes(req.headers.host)) return send(res, 403, { code: 'forbidden' });
+      const o = req.headers.origin; if (o && !hosts.some(h => o === 'http://' + h)) return send(res, 403, { code: 'forbidden' });
+      const url = new URL(req.url, 'http://x'), seg = url.pathname.split('/').filter(Boolean).map(decodeURIComponent), M = req.method;
+
+      if (seg[0] === 'mcp') { if (M !== 'POST') return send(res, 405, { code: 'method' }); const m = JSON.parse((await body(req, 4e6)).toString()), r = await handle(m, store); return r ? send(res, r.error?.code === -32022 ? 400 : r.error?.code === -32601 && m.params?._meta?.['io.modelcontextprotocol/protocolVersion'] ? 404 : 200, r) : send(res, 202) }
+      if (seg[0] === '_blob' && M === 'GET') { const f = seg[1] || ''; if (!/^[\w-]+\.(png|jpg|webp|svg)$/.test(f)) return send(res, 404, {}); const d = await fs.readFile(path.join(store.dir, 'assets', f)); res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" }); return res.end(d) }
+      if (seg[0] === 'api') {
+        if (seg[1] === 'events' && M === 'GET') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(': ok\n\n'); clients.add(res); return req.on('close', () => clients.delete(res)) }
+        if (req.headers['x-contentos'] !== '1') return send(res, 403, { code: 'forbidden' });
+        if (seg[1] === 'db') { const [, , c, id] = seg; if (M === 'GET' && !id) return send(res, 200, await store.all(c)); if (M === 'PUT') { await store.set(c, id, JSON.parse((await body(req, 1.2e6)).toString())); return send(res, 204) } if (M === 'DELETE') { await store.del(c, id); return send(res, 204) } }
+        if (seg[1] === 'claude' && M === 'POST') { const q = JSON.parse((await body(req, 3e7)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); return send(res, 200, await ask({ prompt: q.prompt, images: q.images, web: !!q.web, signal: ac.signal })) }
+        if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
+        if (seg[1] === 'status') { recheck(); return send(res, 200, { claude: await version(), data: store.dir, mcp: `http://localhost:${p}/mcp`, config: config() }) }
+        if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
+        if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
+        if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });
+        return send(res, 404, { code: 'not_found' });
+      }
+      if (M !== 'GET') return send(res, 405, { code: 'method' });
+      const f = path.join(APP, seg.length ? seg.join('/') : 'index.html'); if (!f.startsWith(APP) || !TYPE[path.extname(f)]) return send(res, 404, {});
+      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="main.js">'));
+      res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'no-cache' }); res.end(d);
+    } catch (e) {
+      if (res.headersSent) return res.end();
+      if (e instanceof ClaudeError) return send(res, e.code === 'rate_limited' ? 429 : 502, { code: e.code, message: e.message });
+      if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, 400, { code: e.code || 'invalid_argument', message: e.message });
+      if (e.code === 'ENOENT') return send(res, 404, { code: 'not_found' });
+      console.error(e); send(res, 500, { code: 'unavailable', message: e.message });
+    }
+  });
+  srv.on('close', () => { stopWatch(); clearInterval(beat) });
+  return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, '127.0.0.1', () => ok(srv)) });
+}
+
+// Unter Windows als eigenes Fenster ohne Browserleiste (Edge oder Chrome), sonst im normalen Browser
+const open = u => {
+  const go = (c, a) => spawn(c, a, { stdio: 'ignore', detached: true, windowsHide: true }).on('error', () => {}).unref();
+  if (process.platform === 'darwin') return go('open', [u]); if (process.platform !== 'win32') return go('xdg-open', [u]);
+  const E = process.env, app = [[E['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'], [E.ProgramFiles, 'Microsoft/Edge/Application/msedge.exe'], [E.ProgramFiles, 'Google/Chrome/Application/chrome.exe'], [E.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe']].filter(x => x[0]).map(x => path.join(...x)).find(existsSync);
+  app ? go(app, ['--app=' + u]) : go('cmd', ['/c', 'start', '', u]);
+};
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const port = Number(process.env.CONTENTOS_PORT) || 4870, url = `http://localhost:${port}`, op = process.argv.includes('--open');
+  try {
+    const store = new Store(); await store.daily(); setInterval(() => store.daily().catch(() => {}), 36e5).unref(); await createServer({ store, port });
+    console.log(`\n  ContentOS läuft: ${url}\n  Deine Inhalte:   ${store.dir}\n\n  Lass dieses Fenster offen. Zum Beenden schließen oder Strg+C drücken.\n`); if (op) open(url);
+  } catch (e) {
+    if (e.code !== 'EADDRINUSE') throw e;
+    const mine = await fetch(url).then(r => r.text()).then(t => t.includes('<title>ContentOS')).catch(() => false);
+    if (mine) { console.log('ContentOS läuft schon. Ich öffne es im Browser.'); if (op) open(url) } else { console.error(`Port ${port} ist belegt. Setze CONTENTOS_PORT auf eine andere Zahl.`); process.exitCode = 1 }
+  }
+}
