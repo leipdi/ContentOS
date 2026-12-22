@@ -1,5 +1,5 @@
 // Lokaler Server: liefert die Oberfläche, speichert Dateien, ruft Claude Code auf und bietet MCP über HTTP an.
-// Er hört nur auf diesen PC (127.0.0.1). Fremde Webseiten im Browser werden über Host-, Origin- und Kopfzeilen-Prüfung abgewiesen.
+// Er hört nur auf diesen Computer (127.0.0.1). Fremde Webseiten im Browser werden über Host-, Origin- und Kopfzeilen-Prüfung abgewiesen.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { existsSync, realpathSync } from 'node:fs';
@@ -22,6 +22,8 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
   const send = (res, code, o) => { if (o === undefined) { res.writeHead(code); return res.end() } res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) };
   const srv = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'DENY');
+    // Damit die Spracherkennung ohne Grafikkarte mehrere Prozessorkerne nutzen darf
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
     try {
       const p = srv.address().port, hosts = [`localhost:${p}`, `127.0.0.1:${p}`]; if (!hosts.includes(req.headers.host)) return send(res, 403, { code: 'forbidden' });
       const o = req.headers.origin; if (o && !hosts.some(h => o === 'http://' + h)) return send(res, 403, { code: 'forbidden' });

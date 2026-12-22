@@ -1,6 +1,6 @@
 # ContentOS
 
-Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Motion Design und Zahlen, getrennt nach Projekten. Es läuft auf deinem PC, deine Inhalte liegen als Dateien bei dir, und Claude kann es bedienen.
+Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Motion Design und Zahlen, getrennt nach Projekten. Es läuft auf deinem Computer, deine Inhalte liegen als Dateien bei dir, und Claude kann es bedienen.
 
 ## Starten
 
@@ -19,6 +19,24 @@ ContentOS öffnet sich als eigenes Fenster, wenn Chrome oder Edge installiert is
 
 Es gibt nichts zu installieren und keine Zusatzpakete.
 
+Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte bleiben, wo sie sind.
+
+## Was es kann
+
+**Blitz.** Karte ziehen, eine halbe Minute reden, fertiges Video. Pausen und Aussetzer fliegen raus, Untertitel und erste Grafiken kommen von selbst.
+
+**Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
+
+**21 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Zahl, Balken, Kurve, Vergleich, Chat, Kommentar, Benachrichtigung, Ort, Screenshot im Handyrahmen und mehr.
+
+**Sechs Looks**, neun Arten Untertitel, Farbstimmungen, Zooms und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, dazu ein Schnittpaket für DaVinci und Premiere.
+
+**Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
+
+### Spracherkennung
+
+Beim ersten Mal lädt der Browser einmalig das Modell Whisper von Hugging Face, etwa 0,6 GB. Danach läuft alles auf deinem Computer und auch ohne Internet. Dein Ton wird nirgends hingeschickt. Schnell ist es mit Chrome oder Edge und einer normalen Grafikkarte, zum Beispiel auf jedem Mac mit Apple-Chip. Ohne sie nimmt ContentOS ein kleineres Modell, das langsamer ist und etwas mehr Fehler macht.
+
 ## Mit Claude verbinden
 
 In ContentOS: **Einstellungen**, **Mit Claude verbinden**. Das trägt ContentOS bei Claude Desktop und Claude Code ein. Danach Claude Desktop ganz beenden und neu starten.
@@ -28,6 +46,7 @@ Dann kannst du im Chat zum Beispiel sagen:
 - „Was steht diese Woche in ContentOS an?“
 - „Schreib das Skript für den Post am Donnerstag.“
 - „Leg aus dieser Idee drei Posts für mein Projekt an.“
+- „Schneide mein aktuelles Video knackiger und blende die Zahlen ein.“
 
 Änderungen erscheinen sofort in der Oberfläche. ContentOS muss dafür nicht laufen. Claude kann nichts löschen und nichts veröffentlichen.
 
@@ -46,6 +65,7 @@ Im Ordner `ContentOS-Daten` in deinem Benutzerordner (Mac: `/Users/<du>`, Window
 - `verlauf` enthält einen Stand pro Tag, 30 Tage lang. Zurückholen geht in den Einstellungen.
 - `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage.
 - Videoaufnahmen aus ContentOS liegen im Browser, nicht in diesem Ordner. Exportiere, was du behalten willst.
+- Videos, die du auswählst, werden nicht kopiert. Chrome merkt sich nur, wo sie liegen. Verschiebst du sie, wählst du sie neu aus, der Schnitt bleibt gespeichert.
 
 Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 
@@ -54,10 +74,14 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | Ordner | Inhalt |
 | --- | --- |
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
-| `src/server.js` | Lokaler Server, nur auf diesem PC erreichbar |
+| `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
+| `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
+| `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
+| `app/ears.js` | Spracherkennung |
+| `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
-| `test` | `npm test` |
+| `test` | `npm test`, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
 
 Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine persönliche Nutzung gedacht. Wenn du ContentOS anderen anbieten willst, brauchen die einen eigenen Zugang oder du einen API-Schlüssel.

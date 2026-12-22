@@ -52,6 +52,24 @@ test('MCP: ganzer Ablauf von Projekt bis Auswertung', async () => {
   await Promise.all([...Array(20)].map((_, i) => call(s, 'add_learning', { text: 'n' + i }))); assert.equal((await s.list('projects'))[0].learn.length, 21, 'gleichzeitige Änderungen gehen nicht verloren');
   await call(s, 'save_project', { name: 'Zweites' }); assert.match((await call(s, 'results')).fehler, /Welches Projekt/); assert.match((await call(s, 'add_inspiration', { project: 'Zweites', idea: 'x', url: 'javascript:alert(1)' })).fehler, /ungültig/); assert.ok(!TOOLS.some(t => /delete|publish/.test(t.name)));
 });
+test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
+  const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), W = t => { let x = 0; return t.split(' ').map(w => ({ w, s: 0, a: x, b: +((x += .4) - .05).toFixed(2) })) }, id = () => 'g', mk = t => { const words = W(t); return { words, segs: [{ s: 0, a: 0, b: words.at(-1).b + 1, on: true }], cuts: [], ov: [], E: {} } };
+  const e = mk('Ich habe, äh, ich habe 30 Tage lang getestet. Erstens: Fang einfach an. Das ist ein Unterschied und das ist gut.');
+  assert.deepEqual(J(Edit.fillers(e.words)), [[2, 2]]); assert.deepEqual(J(Edit.repeats(e.words)), [[0, 2]]); assert.deepEqual(J(Edit.repeats(W('Nein, nein, das geht so nicht. Ich gehe heute und morgen.'))), []);
+  const l0 = Edit.length(e.segs); Edit.setWords(e, 0, 2, false); assert.ok(Edit.length(e.segs) < l0 - 1); assert.equal(Edit.kept(e.segs, e.words[1]), false); assert.equal(Edit.kept(e.segs, e.words[3]), true);
+  Edit.setWords(e, 0, 2, true); assert.equal(e.segs.filter(g => g.on).length, 1, 'nach dem Zurückholen wieder ein Stück'); assert.ok([0, 1, 2].every(i => Edit.kept(e.segs, e.words[i])));
+  const r = Edit.direct(e, { remove: [[0, 2], [90, 95]], strong: [5], style: 'kino', graphics: [{ at: 5, tpl: 'zahl', v: { num: '30', unit: 'Tage' } }, { at: 6, tpl: 'hook', v: {} }, { at: 1, tpl: 'zahl', v: {} }, { at: 9, tpl: 'bild', v: {} }, { at: 9, tpl: 'gibtsnicht', v: {} }] }, { GFX, STYLES, id });
+  assert.equal(r.edit.ov.length, 1); assert.equal(r.log.length, 5); assert.equal(r.edit.E.capStyle, 'fein'); assert.equal(e.ov.length, 0, 'Original bleibt unberührt'); assert.match(Edit.transcript(r.edit), /~Ich\[0\] habe,\[1\] äh,\[2\]~ ich\[3\]/);
+  const all = Edit.direct(e, { remove: [[0, e.words.length - 1]] }, { GFX, STYLES, id }); assert.ok(all.edit.segs.some(g => g.on), 'nie alles löschen');
+});
+test('MCP: Schnitt lesen und ändern', async () => {
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'leer', { project: 'p', title: 'L' }); assert.match((await call(s, 'get_edit', { id: 'leer' })).fehler, /noch keinen Schnitt/);
+  const words = 'Das dauert nur fünf Minuten am Tag.'.split(' ').map((w, i) => ({ w, s: 0, a: i, b: i + .8 })); await s.set('posts', 'a', { project: 'p', title: 'A', edit: { files: [['x.mp4', 1]], segs: [{ s: 0, a: 0, b: 8, on: true }], cuts: [], ov: [], words, E: {}, heard: true, rev: '1' } });
+  const g = await call(s, 'get_edit', { id: 'a' }); assert.match(g.transkript, /fünf\[3\]/); assert.ok(g.vorlagen.some(x => x.startsWith('zahl')) && !g.vorlagen.some(x => x.startsWith('bild')));
+  const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
+  const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
+  assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
+});
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);
   assert.equal((await r('initialize', { protocolVersion: '2024-11-05' })).result.protocolVersion, '2024-11-05'); assert.equal((await r('initialize', { protocolVersion: '1999' })).result.protocolVersion, '2025-11-25'); assert.equal((await r('tools/list')).result.resultType, undefined);

@@ -41,10 +41,12 @@ function strong(words){const S=new Set;for(const l of lines(words)){let best=-1,
 const nom=w=>/^prozent$/i.test(w)?"%":/^(Tag|Monat|Jahr|Schritt|Punkt|Post|Kommentar|Euro)en$/.test(w)?w.slice(0,-1):w;
 const ORD={erstens:1,zweitens:2,drittens:3,viertens:4,fünftens:5};
 // Einfache Grafiken aus dem Gesprochenen: Aufzählungen und Zahlen mit Einheit
-function auto(ed){const W=ed.words,out=[];let last=-9;const T=i=>W[i].a+W[i].s*1e4;
- W.forEach((w,i)=>{if(!kept(ed.segs,w)||T(i)-last<3.2)return;const n=norm(w.w),o=ORD[n]||(/^[1-9]\.$/.test(w.w)&&/^\p{Lu}/u.test(W[i+1]?.w||"")&&(i===0||/[.!?:]$/.test(W[i-1].w))?+n:0);
-  if(o){const e=lines(W).find(l=>l.i<=i+1&&l.j>=i+1)?.j??i,t=W.slice(i+1,Math.min(i+8,e+1)).map(x=>x.w).join(" ").replace(/^[\s,:]+/,"").replace(/[.,:;!?]+$/,"");if(t){out.push({tpl:"punkt",at:i,v:{num:String(o),text:t[0].toUpperCase()+t.slice(1)}});last=T(i)}return}
-  const m=w.w.replace(/[.,!?:;]+$/,"").match(/^(\d+(?:\.\d{3})*(?:,\d+)?)(%|€)?$/),nx=W[i+1];if(m&&(m[2]||nx&&/^\p{Lu}|^prozent|^mal\b/u.test(nx.w))){if(/^(19|20)\d\d$/.test(m[1]))return;out.push({tpl:"zahl",at:i,v:{num:m[1],unit:m[2]||nom(nx.w.replace(/[.,!?:;]+$/,"")),text:""}});last=T(i)}});
+function auto(ed){const W=ed.words,L=lines(W),out=[];let last=-9;const T=i=>W[i].a+W[i].s*1e4;
+ // Dicht aufeinander: die vorige Grafik geht etwas früher, damit bei Aufzählungen keine Nummer fehlt
+ const put=(i,tpl,v)=>{const p=out.at(-1);if(p&&T(i)-last<3.2)p.d=+(T(i)-last-.1).toFixed(2);out.push({tpl,at:i,v});last=T(i)};
+ W.forEach((w,i)=>{if(!kept(ed.segs,w))return;const n=norm(w.w),o=ORD[n]||(/^[1-9]\.$/.test(w.w)&&/^\p{Lu}/u.test(W[i+1]?.w||"")&&(i===0||/[.!?:]$/.test(W[i-1].w))?+n:0);
+  if(o){if(T(i)-last<1.6)return;const e=L.find(l=>l.i<=i+1&&l.j>=i+1)?.j??i,t=W.slice(i+1,Math.min(i+8,e+1)).map(x=>x.w).join(" ").replace(/^[\s,:]+/,"").replace(/[.,:;!?]+$/,"");if(t)put(i,"punkt",{num:String(o),text:t[0].toUpperCase()+t.slice(1)});return}
+  if(T(i)-last<3.2)return;const m=w.w.replace(/[.,!?:;]+$/,"").match(/^(\d+(?:\.\d{3})*(?:,\d+)?)(%|€)?$/),nx=W[i+1];if(m&&(m[2]||nx&&/^\p{Lu}|^prozent|^mal\b/u.test(nx.w))&&!/^(19|20)\d\d$/.test(m[1]))put(i,"zahl",{num:m[1],unit:m[2]||nom(nx.w.replace(/[.,!?:;]+$/,"")),text:""})});
  return out}
 /* Grafik prüfen und an ein Wort oder eine Zeit hängen */
 const FIELD=2000;
