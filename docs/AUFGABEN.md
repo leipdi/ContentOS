@@ -60,6 +60,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Schnittvorlage aus einem Beispielvideo, das man hineinzieht
 - [x] Sätze und Clips im Schnitt verschieben, Gesicht im Bild halten, wenn aus quer hoch wird
 - [x] Eigene Clips und Bilder über die Stimme legen, auf Wunsch genau über markierte Wörter
 - [x] Schnitt geprüft und berichtigt: keine einzelnen Bilder mehr nach gelöschten Wörtern, alle Clips gleich laut, Untertitel neben den Knöpfen der Apps, kein doppelter Hook im Video aus Grafiken

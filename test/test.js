@@ -297,6 +297,20 @@ test('Gesicht im Bild halten: ruhig in der Mitte, weiche Fahrt bei Bewegung, Spr
   assert.equal(at(Edit.follow(path(t => t < 5 ? .3 : .7), 7, 9), 7), .7, 'ein neues Stück beginnt gleich richtig'); assert.equal(at(Edit.follow([], 0, 1), .5), .5);
 });
 
+test('Schnittvorlage: Tempo, Zoom, Untertitel und Rand werden richtig gemessen, eigene Vorlagen bleiben in sinnvollen Grenzen', async () => {
+  const { Edit, GFX, STYLES } = await import('../src/shared.js'), V = new Function(await fs.readFile(new URL('../app/vorbild.js', import.meta.url), 'utf8') + ';return Vorbild')(), J = x => JSON.parse(JSON.stringify(x)), w = 108, h = 192;
+  // Ein gemaltes Video: weiche Flecken als Person, alle 2 Sekunden ein Zoomsprung, alle 0,8 Sekunden neue Untertitel, einmal 2 Sekunden ein anderes Bild
+  const F = Array.from({ length: 120 }, (_, i) => { const f = new Uint8Array(w * h), z = (i / 20 | 0) % 2 ? 1.14 : 1, other = i >= 60 && i < 80, c = i / 8 | 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = w / 2 + (x - w / 2) / z, Y = h / 2 + (y - h / 2) / z; f[y * w + x] = other ? 60 + 90 * (Math.sin(y / 5) > 0) : 110 + 60 * Math.sin(X / 9) * Math.cos(Y / 13) + 20 * Math.sin(Y / 31) } for (let y = 126; y < 134; y++) for (let x = 24; x < 84; x++) f[y * w + x] = (x * 7 + c * 13 + (y >> 2) * 5) % 11 < 5 ? 250 : 20; return f });
+  const m = V.measure({ F, w, h, fps: 10, gaps: [.2, .25, .3] }), E = V.look(m); assert.equal(m.cuts, 5); assert.ok(Math.abs(m.shot - 2) < .05 && m.first === 2, JSON.stringify(m)); assert.ok(m.zooms >= 3 && Math.abs(m.zoom - 1.13) < .04, JSON.stringify(m)); assert.equal(m.other, 1); assert.ok(Math.abs(m.text.y - .677) < .03 && Math.abs(m.text.perSec - 1.25) < .35, JSON.stringify(m.text));
+  assert.ok(E.zoom && E.beat === 2 && E.cap && E.turn === 'hart' && E.pause >= .2 && E.pause <= .3); assert.deepEqual(J(Edit.lookE(E)), J(E), 'alles, was gemessen wird, kennt auch der Schnitt'); assert.ok(V.say(m, E).every(t => /\.$/.test(t)));
+  const still = V.measure({ F: F.slice(0, 20), w, h, fps: 10 }); assert.equal(still.cuts, 0); assert.match(V.say(still)[0], /ohne Schnitt/);
+  const rim = F.map(f => { const o = new Uint8Array(w * h).fill(30); for (let y = 40; y < 150; y++) for (let x = 0; x < w; x++) o[y * w + x] = f[y * w + x]; return o }), A = V.area(rim, w, h); assert.ok(Math.abs(A[1] - 40 / h) < .03 && Math.abs(A[3] - 110 / h) < .05, String(A)); assert.deepEqual(V.area(F, w, h), [0, 0, 1, 1]);
+  // Tempo: Sprünge am Satzanfang, nie dichter als gewünscht
+  const words = Array.from({ length: 24 }, (_, i) => ({ w: i % 6 === 5 ? 'Ende.' : 'wort', s: 0, a: i * .5, b: i * .5 + .4 })), B = Edit.beats(words, [{ s: 0, a: 0, b: 12, at: 0, len: 12 }], 3); assert.deepEqual(J(B), [3, 6, 9]); assert.equal(Edit.beats(words, [{ s: 0, a: 0, b: 12, at: 0, len: 12 }], 0).length, 0); assert.equal(Edit.beats(words, [{ s: 0, a: 0, b: 2, at: 0, len: 2 }], 1.5).length, 0);
+  assert.deepEqual(J(Edit.lookE({ beat: 99, capMax: 0, zoom: 'ja', turn: 'x', grade: 'sw', fremd: 1 })), { beat: 12, capMax: 1, grade: 'sw' });
+  const all = Edit.styles(STYLES, [{ id: 'v-1', name: 'Schnell', rules: 'Kurz.', E: { beat: 2, zoom: true } }]), r = Edit.direct({ words, segs: [{ s: 0, a: 0, b: 12, on: true }], E: { bar: true } }, { style: 'v-1' }, { GFX, STYLES: all, id: () => 'n' }); assert.deepEqual([r.log.length, r.edit.E.beat, r.edit.E.style], [0, 2, 'v-1']); assert.equal(Edit.direct(r.edit, { style: 'ruhig' }, { GFX, STYLES: all, id: () => 'n' }).edit.E.beat, 0);
+});
+
 test('Reihenfolge: Sätze nach vorn, Zeilen tauschen, Clips tauschen, Kürzungen und Untertitel wandern mit', async () => {
   const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), txt = 'Hallo zusammen. Heute geht es los. Der Trick ist einfach. Danke dir.'.split(' ');
   const words = txt.map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), ed = () => ({ words, segs: [{ s: 0, a: 0, b: 12.5, on: true }], cuts: [], ov: [], E: {} });
