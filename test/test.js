@@ -93,7 +93,7 @@ test('Sicherung: Bilder sind dabei, beschädigte Dateien werden genannt', async 
 test('Claude: der Arbeitsordner verschwindet nach dem Auftrag', async () => {
   const mine = async () => (await fs.readdir(os.tmpdir())).filter(f => /^contentos-\w{6}$/.test(f)).sort(), vorher = await mine(), s = new Store(await tmp());
   await ask({ prompt: 'x' }); await agent({ prompt: 'Hallo', dir: s.dir }); await assert.rejects(ask({ prompt: 'LIMIT' })); assert.deepEqual(await mine(), vorher);
-  const t = await tmp(), alt = path.join(t, 'contentos-Ab12Cd'), neu = path.join(t, 'contentos-Ef34Gh'), fremd = path.join(t, 'contentos-projekt'); for (const d of [alt, neu, fremd]) await fs.mkdir(d); const z = new Date(Date.now() - 864e5); await fs.utimes(alt, z, z); await fs.utimes(fremd, z, z);
+  const t = await tmp(), alt = path.join(t, 'contentos-Ab12Cd'), video = path.join(t, 'contentos-tiktok-Ab12Cd'), neu = path.join(t, 'contentos-Ef34Gh'), fremd = path.join(t, 'contentos-projekt'); for (const d of [alt, video, neu, fremd]) await fs.mkdir(d); const z = new Date(Date.now() - 864e5); await fs.utimes(alt, z, z); await fs.utimes(video, z, z); await fs.utimes(fremd, z, z);
   await sweep(t); assert.deepEqual((await fs.readdir(t)).sort(), ['contentos-Ef34Gh', 'contentos-projekt']);
 });
 test('Verlauf: Tagesstand und Zurückholen', async () => {

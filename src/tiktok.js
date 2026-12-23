@@ -76,8 +76,10 @@ export class TikTok {
   }
   async leave(project) {
     const { key, secret, konten } = await this.all(), k = konten[project];
-    // Bei TikTok abmelden ist höflich, aber nicht nötig: Der Ausweis hier ist danach in jedem Fall weg
-    if (k?.access) await this.fetch('/v2/oauth/revoke/', { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, token: k.access }) }).catch(() => {});
+    // Bei TikTok abmelden ist höflich, aber nicht nötig: Der Ausweis hier ist danach in jedem Fall weg.
+    // Hängt dasselbe Konto noch an einem anderen Projekt, bleibt die Erlaubnis bei TikTok bestehen, sonst wäre auch das getrennt
+    const shared = k?.id && Object.keys(konten).some(p => p !== project && konten[p].id === k.id && konten[p].refresh);
+    if (k?.access && !shared) await this.fetch('/v2/oauth/revoke/', { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, token: k.access }) }).catch(() => {});
     await this.change(a => { delete a.konten[project] });
   }
 

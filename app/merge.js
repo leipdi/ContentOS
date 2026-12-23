@@ -70,6 +70,8 @@ var Merge = (() => {
   const GROW = ['learn', 'shots', 'series', 'channels', 'pillars', 'off', 'fmtOff'];
   // Nebensachen, für die niemand gefragt werden will. Hier gilt die Fassung aus dem Konto
   const MINOR = ['order', 'created', 'review', 'ext', 'blitz', 'saved', 'coverT'];
+  // Gemessene Zahlen holen zwei Geräte oft kurz nacheinander. Dafür wird niemand gefragt, es gilt die höhere, meist die neuere
+  const COUNT = ['metrics', 'followers', 'entwurf'];
   // Woran man ein Element einer Liste wiedererkennt
   const mark = x => isObj(x) ? String(x.id ?? x.t ?? x.n ?? JSON.stringify(sorted(x))) : JSON.stringify(x);
   const tag = x => isObj(x) ? x.id ?? x.k ?? x.n ?? null : null;
@@ -100,11 +102,18 @@ var Merge = (() => {
     const x = []; for (const k of new Set([...t.keys(), ...h.keys()])) { const r = join(w.get(k), h.get(k), t.get(k)); if (!r) return null; if (r.x !== undefined) x.push(r.x) }
     return { x };
   }
+  function most(was, here, there) {
+    if (typeof here === 'number' && typeof there === 'number') return { x: Math.max(here, there) };
+    if (!isObj(here) || !isObj(there)) return null;
+    const x = {}, old = isObj(was) ? was : {};
+    for (const k of new Set([...Object.keys(there), ...Object.keys(here)])) { const r = join(old[k], here[k], there[k]) || most(old[k], here[k], there[k]); if (!r) return null; if (r.x !== undefined) x[k] = r.x }
+    return { x };
+  }
   // Ganzer Eintrag. Bei Streit behält doc die Fassung von hier, gemeldet werden Feld und beide Fassungen
   function three(was, here, there) {
     const doc = {}, conflicts = [];
     for (const k of fields(there, here)) {
-      const r = join(was?.[k], here[k], there[k], k) || (MINOR.includes(k) ? { x: there[k] } : null), x = r ? r.x : here[k];
+      const r = join(was?.[k], here[k], there[k], k) || (COUNT.includes(k) ? most(was?.[k], here[k], there[k]) : null) || (MINOR.includes(k) ? { x: there[k] } : null), x = r ? r.x : here[k];
       if (!r) conflicts.push({ field: k, here: here[k], there: there[k] });
       if (x !== undefined) doc[k] = x;
     }
