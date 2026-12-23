@@ -275,3 +275,5 @@ button.quiet,button.t,.both button,.item button.t{background:none}.panel,.line,.
  .instudio #toast{bottom:84px}.dc{background:none;min-height:0}.dc .card{background:var(--panel)}.ed,.botopen .ed{display:flex}.edv{order:1}.tx{font-size:17px}.edp .tabs button{padding:0 9px;flex:1 0 auto}.edp .tabs{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.cover:hover canvas{transform:none}}
+/* Motion Design: Grafiken im Vorschaubild verschieben */
+#ev.grab{cursor:move;touch-action:none}.ovpos{display:grid;gap:10px}

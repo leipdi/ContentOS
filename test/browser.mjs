@@ -136,6 +136,15 @@ test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () =>
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
 });
 
+test('Grafik im Vorschaubild verschieben, Größe ändern, zurücksetzen', async () => {
+  const ov = async () => (await read('posts', blitz)).edit.ov.at(-1);
+  await page.click('[data-a="et"][data-id="grafik"]'); await page.click('[data-a="ovadd"][data-id="zeigen"]'); await page.waitForSelector('.ovpos'); await until('Grafik nicht gespeichert', ov, o => o?.tpl === 'zeigen');
+  const b = await page.locator('#ev').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + b.width * .1, y + b.height * .05, { steps: 4 }); await page.mouse.move(x + b.width * .2, y + b.height * .1, { steps: 4 }); await page.mouse.up();
+  let o = await until('Platz nicht gespeichert', ov, o => o.x); assert.ok(Math.abs(o.x - .2) < .02 && Math.abs(o.y - .1) < .02, JSON.stringify(o)); assert.equal(await page.evaluate(() => X.play), false, 'Ziehen darf nicht abspielen');
+  await page.locator('[data-ovs="gr"]').fill('1.4'); await until('Größe nicht gespeichert', ov, o => o.gr === 1.4);
+  await page.click('[data-a="ovpos"]'); await until('Platz nicht zurückgesetzt', ov, o => o.x == null && o.gr == null); await page.keyboard.press('Control+z'); await until('Rückgängig wirkt nicht', ov, o => o.gr === 1.4); await page.click('[data-a="ovdel"]'); await until('Grafik nicht entfernt', async () => (await read('posts', blitz)).edit.ov.length, n => n === 0);
+});
+
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
   const want = await page.evaluate(() => totalAll() / spd());
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);

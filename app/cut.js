@@ -61,7 +61,7 @@ function groups(words,pl,max=3){const o=[];for(const w of words){const mid=(w.a+
 /* ---------- Grafiken auf die geschnittene Zeit legen ---------- */
 // Eine Grafik hängt an einer Stelle im Original. Ist die Stelle weggeschnitten, rutscht sie auf den nächsten behaltenen Moment
 function place(ov,pl,P){const T=total(pl);return(ov||[]).map(o=>{const G=GFX[o.tpl];if(!G)return null;let p=pl.find(p=>p.s===o.s&&o.t>=p.a-.001&&o.t<p.b),at=p?p.at+Math.max(0,o.t-p.a):null;if(at==null){p=pl.filter(p=>p.s===o.s&&p.a>=o.t&&p.a-o.t<2.5).sort((a,b)=>a.a-b.a)[0];if(!p)return null;at=p.at}
- const dur=Math.min(o.d,T-at);if(dur<.5)return null;const voll=o.mode==="voll",spec={...o.v,tpl:o.tpl,dur,bg:voll?o.bg||"main":"none",back:o.back,stay:voll};return{o,at,dur,voll,scrim:voll?0:G.scrim??.5,snd:o.snd??G.snd,spec}}).filter(Boolean).sort((a,b)=>a.at-b.at)}
+ const dur=Math.min(o.d,T-at);if(dur<.5)return null;const voll=o.mode==="voll",spec={...o.v,tpl:o.tpl,dur,bg:voll?o.bg||"main":"none",back:o.back,stay:voll,...(voll?{}:{dx:o.x,dy:o.y,gr:o.gr})};return{o,at,dur,voll,scrim:voll?0:G.scrim??.5,snd:o.snd??G.snd,spec}}).filter(Boolean).sort((a,b)=>a.at-b.at)}
 
 /* ---------- Bild ---------- */
 const GRADES={natur:["Natürlich",""],klar:["Klar","contrast(1.07) saturate(1.14)"],warm:["Warm","sepia(.16) saturate(1.18) contrast(1.03)"],kino:["Kino","contrast(1.13) saturate(.8) brightness(.95)"],sw:["Schwarzweiß","grayscale(1) contrast(1.12)"]};

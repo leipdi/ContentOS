@@ -7,8 +7,11 @@ const TPL=GFX;
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const out=x=>1-Math.pow(1-cl(x),4);
 const io=x=>{x=cl(x);return x<.5?8*x**4:1-Math.pow(-2*x+2,4)/2};
-const spring=x=>{x=cl(x);return x>=1?1:1-Math.exp(-6.2*x)*Math.cos(9.5*x)};
-const prog=(t,s,d)=>cl((t-s)/d);
+// Bewegungsart: wie stark etwas nachfedert (Dämpfung, Schwingung) und wie lange es braucht. Gilt für alle Vorlagen
+const FEELS={federnd:"Federnd",knall:"Knallig",weich:"Weich",hand:"Handgemacht"},FEEL={federnd:[6.2,9.5,1],knall:[5.4,14,.72],weich:[0,0,1.35],hand:[7,9,.8]};
+let feel=FEEL.federnd;
+const spring=x=>{x=cl(x);return x>=1?1:feel[0]?1-Math.exp(-feel[0]*x)*Math.cos(feel[1]*x):out(x)};
+const prog=(t,s,d)=>cl((t-s)/(d*feel[2]));
 const lum=h=>{const n=parseInt(h.slice(1),16),f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)};
 const con=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
 const DARK="#12101a",on=h=>con(h,"#ffffff")>=con(h,DARK)?"#ffffff":DARK;
@@ -29,7 +32,9 @@ function fit(c,text,maxW,maxH,font,wt,start,lh=1.06){const key=[text,maxW|0,maxH
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,Math.max(0,w),Math.max(0,h),Math.max(0,Math.min(r,h/2,w/2)));c.fill()}
 
 /* ---------- Hintergründe ---------- */
-const BACKS={verlauf:"Verlauf, bewegt",flach:"Einfarbig",raster:"Raster",punkte:"Punktwelle",streifen:"Streifen"};
+const BACKS={verlauf:"Verlauf, bewegt",flach:"Einfarbig",raster:"Raster",punkte:"Punktwelle",streifen:"Streifen",strahlen:"Strahlen",wellen:"Wellen",kreise:"Kreise",papier:"Papier"};
+// Körnung für „Papier“: einmal rechnen, danach nur noch verschieben
+let grainPic=null;function grain(){if(grainPic)return grainPic;const c=grainPic=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),d=x.createImageData(256,256);let s=11;for(let i=0;i<d.data.length;i+=4){s=s*16807%2147483647;const v=s%256;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);return c}
 function backdrop(c,W,H,t,bg,hi,ink,kind,u){
  c.fillStyle=bg;c.fillRect(0,0,W,H);
  if(kind==="verlauf"){const L=mixc(bg,"#ffffff",.16),S=mixc(bg,"#000000",.4),R=Math.max(W,H);
@@ -37,6 +42,10 @@ function backdrop(c,W,H,t,bg,hi,ink,kind,u){
  if(kind==="raster"){const s=120*u,o=(t*26*u)%s;c.strokeStyle=rgba(ink,.13);c.lineWidth=2*u;c.beginPath();for(let x=-s+o;x<W+s;x+=s){c.moveTo(x,0);c.lineTo(x,H)}for(let y=-s+o;y<H+s;y+=s){c.moveTo(0,y);c.lineTo(W,y)}c.stroke();const g=c.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.62);g.addColorStop(0,rgba(bg,.9));g.addColorStop(1,rgba(bg,0));c.fillStyle=g;c.fillRect(0,0,W,H)}
  if(kind==="punkte"){const s=72*u;c.fillStyle=rgba(ink,.24);c.beginPath();for(let y=s/2;y<H;y+=s)for(let x=s/2;x<W;x+=s){const r=(3+6*Math.max(0,Math.sin(x/(260*u)+y/(330*u)-t*1.7)))*u;c.moveTo(x+r,y);c.arc(x,y,r,0,7)}c.fill()}
  if(kind==="streifen"){const s=170*u,o=(t*40*u)%(2*s);c.save();c.translate(W/2,H/2);c.rotate(-.5);c.fillStyle=rgba(ink,.055);const R=Math.hypot(W,H);for(let x=-R+o;x<R;x+=2*s)c.fillRect(x,-R,s,2*R);c.restore()}
+ if(kind==="strahlen"){const n=14,R=Math.hypot(W,H);c.save();c.translate(W/2,H*.56);c.rotate(t*.07);c.fillStyle=rgba(ink,.075);c.beginPath();for(let i=0;i<n;i++){const a=i/n*Math.PI*2;c.moveTo(0,0);c.lineTo(Math.cos(a)*R,Math.sin(a)*R);c.lineTo(Math.cos(a+Math.PI/n)*R,Math.sin(a+Math.PI/n)*R)}c.fill();c.restore();const g=c.createRadialGradient(W/2,H*.56,0,W/2,H*.56,R*.5);g.addColorStop(0,rgba(bg,.95));g.addColorStop(1,rgba(bg,0));c.fillStyle=g;c.fillRect(0,0,W,H)}
+ if(kind==="wellen")for(let k=0;k<4;k++){const y0=H*(.66+k*.095),a=(46-k*5)*u;c.fillStyle=k===3?rgba(hi,.3):rgba(k%2?mixc(bg,"#000000",.5):ink,k%2?(lum(bg)>.4?.1:.3):.09);c.beginPath();c.moveTo(0,H);for(let x=0;x<=W+24*u;x+=24*u)c.lineTo(x,y0+Math.sin(x/(230*u)+t*(.55+k*.16)+k*1.7)*a+Math.sin(x/(110*u)-t*.5+k)*a*.3);c.lineTo(W,H);c.fill()}
+ if(kind==="kreise"){const s=190*u,o=(t*46*u)%s,R=Math.hypot(W,H)*.62;c.lineWidth=5*u;for(let r=o;r<R;r+=s){c.strokeStyle=rgba(ink,.17*Math.min(1,r/(s*2)));c.beginPath();c.arc(W/2,H*.5,r,0,7);c.stroke()}}
+ if(kind==="papier"){const G=grain(),k=Math.floor(t*8),z=Math.max(1,u*1.6);c.save();c.globalAlpha=.16;c.globalCompositeOperation="overlay";c.scale(z,z);c.translate(-(k*97%256),-(k*61%256));c.fillStyle=c.createPattern(G,"repeat");c.fillRect(0,0,W/z+256,H/z+256);c.restore();const g=c.createRadialGradient(W/2,H*.45,Math.min(W,H)*.4,W/2,H/2,Math.hypot(W,H)*.62);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.26)");c.fillStyle=g;c.fillRect(0,0,W,H)}
 }
 
 /* ---------- Vorlagen ----------
@@ -113,16 +122,21 @@ const T={
   if(v.sub){const a=s0+.4,q=io(prog(t,a,.45)),S=62*u;F(g,S,700);const w=c.measureText(v.sub).width+S*1.6,yy=y+R.ls.length*R.lh+50*u,pu=1+.025*Math.sin(Math.max(0,t-a-.5)*5);c.save();c.shadowColor="transparent";c.translate(cx,yy+S*.9);c.scale(pu,pu);c.translate(-cx,-yy-S*.9);c.beginPath();c.rect(cx-w/2*q,yy-9,w*q,S*1.8+18);c.clip();c.fillStyle=g.hi;rr(c,cx-w/2,yy,w,S*1.8,S);c.fillStyle=g.hiInk;c.textAlign="center";c.fillText(v.sub,cx,yy+S*1.24);c.restore();c.textAlign="left"}}
 };
 function draw(c,W,H,t,spec,P){
+ // „Handgemacht“ zeigt nur 12 Bilder pro Sekunde und wackelt dabei ganz leicht, wie Papier unter der Kamera
+ const kind=spec.feel||P.feel||"federnd",hand=kind==="hand",step=Math.floor(t*12);feel=FEEL[kind]||FEEL.federnd;const t0=t;if(hand)t=step/12;
  const u=Math.min(W,H)/1080,tall=H>W*1.2,over=spec.bg==="none",key=spec.bg==="green",D=spec.dur||3,bg=key?"#00ff00":spec.bg==="accent"?P.accent:spec.bg==="hell"?"#f4f4f2":P.main;
  const pair=(b,p)=>con(b,p)>=4.5?p:on(b);let hi=spec.bg==="accent"||spec.bg==="hell"?P.main:P.accent;if(con(hi,bg)<1.25&&!over&&!key)hi=on(bg);
  const ink=over||key?"#ffffff":spec.bg==="accent"?pair(bg,P.main):on(bg),hiInk=pair(hi,hi===P.main?P.accent:P.main);
- c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(key){c.fillStyle=bg;c.fillRect(0,0,W,H)}else if(!over)backdrop(c,W,H,t,bg,hi,ink,spec.back||P.back||"verlauf",u);
+ c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(key){c.fillStyle=bg;c.fillRect(0,0,W,H)}else if(!over)backdrop(c,W,H,t0,bg,hi,ink,spec.back||P.back||"verlauf",u);
  const M=90*u,A=over?(tall?{x:M,y:H*.11,w:W-2*M,h:H*.45}:{x:M,y:H*.08,w:W-2*M,h:H*.62}):{x:M,y:tall?H*.14:M,w:W-2*M-(tall&&H>W*1.5?50*u:0),h:0};if(!over)A.h=H-A.y-(tall?H*.2:M);
  const g={c,W,H,t:Math.max(0,t),D,u,A,tall,over,key,ink,hi,hiInk,bg:over?"#1b1b1e":bg,f:`"${P.font}","Schibsted Grotesk",sans-serif`,wt:weight(P.font),v:spec,P};
  // Über Video und auf Greenscreen bleibt Schrift durch Schatten oder Kontur lesbar
  g.txt=(s,x,y,size,col)=>{if(key){c.strokeStyle=DARK;c.lineWidth=size*.14;c.lineJoin="round";c.strokeText(s,x,y)}c.fillStyle=col;c.fillText(s,x,y)};
  c.save();c.textBaseline="alphabetic";c.textAlign="left";c.lineJoin="round";if(over){c.shadowColor="rgba(0,0,0,.5)";c.shadowBlur=26*u;c.shadowOffsetY=5*u}
  const ex=spec.tpl==="ende"||spec.stay?0:io((t-(D-.32))/.32);if(ex>0){c.globalAlpha=1-ex;c.translate(0,-ex*90*u)}
+ if(hand){c.translate(Math.sin(step*12.9)*2.5*u,Math.sin(step*7.3)*2.5*u);c.rotate(Math.sin(step*5.7)*.0035)}
+ // Eigener Platz und eigene Größe, nur über dem Video. dx und dy sind Anteile der Bildgröße
+ if(over&&(spec.dx||spec.dy||spec.gr)){const y=A.y+A.h/2,k=spec.gr||1;c.translate(W/2+(spec.dx||0)*W,y+(spec.dy||0)*H);c.scale(k,k);c.translate(-W/2,-y)}
  T[spec.tpl]?.(g);c.restore();c.globalAlpha=1;
 }
 
@@ -152,5 +166,5 @@ async function render(spec,P,onp=()=>{},stop=()=>false){
 async function fonts(P){try{const L=await Promise.all([400,500,600,700,800].map(w=>document.fonts.load(`${w} 40px "${P.font}"`,"Aäß")));if(!fonts.ok?.has(P.font)&&L.some(x=>x.length)){(fonts.ok??=new Set).add(P.font);memo=new Map}}catch{}}
 // Weitere Vorlagen stehen in szenen.js und benutzen dieselben Bausteine
 const add=o=>Object.assign(T,o),kit={cl,out,io,spring,prog,rgba,mixc,on,split,value,pairs,num,fit,rr,F,rise,card,center,title,tick,cross};
-return{add,kit,FORMATS,TPL,BACKS,draw,slide,guides,render,fonts,on,con,weight,mixc,rgba};
+return{add,kit,FORMATS,TPL,BACKS,FEELS,draw,slide,guides,render,fonts,on,con,weight,mixc,rgba};
 })();

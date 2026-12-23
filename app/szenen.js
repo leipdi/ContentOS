@@ -159,17 +159,17 @@ umfrage(g){
 /* ---------- Szenen ---------- */
 // Von Hand gezeichneter Hinweis auf eine Stelle im Video. Verschieben im Vorschaubild
 zeigen(g){
- const{c,t,D,u,A,v,W,H}=g,cx=W/2,cy=g.over?H*.4:H/2,s=(g.tall?1:.85)*u,q=io(prog(t,.05,.5)),f=v.form||"Pfeil",wob=Math.floor(t*7),j=(i,m)=>(rnd(i+wob*17)-.5)*m*u;
+ const{c,t,D,u,A,v,W,H}=g,cx=W/2,cy=g.over?H*.4:H/2,s=(g.tall?1:.85)*u,q=io(prog(t,.05,.5)),f=v.form||"Pfeil rechts",arrow=!/^(Kreis|Kasten|Unterstrich|Kreuz)$/.test(f),m=f==="Pfeil links"?-1:1,wob=Math.floor(t*7),j=(i,m)=>(rnd(i+wob*17)-.5)*m*u;
  c.save();c.lineCap=c.lineJoin="round";c.lineWidth=20*s;c.strokeStyle=g.over?(g.P.own?g.hi:"#ffe04a"):g.hi;if(!g.over)plain(c);
  let ty=cy+330*s;
  if(f==="Kreis"){const pts=[];for(let i=0;i<=44;i++){const a=-2.2+i/44*Math.PI*2.18,r=1+.05*Math.sin(i*.31)+i*.0022;pts.push([cx+Math.cos(a)*300*s*r+j(i%22>>2,5),cy+Math.sin(a)*205*s*r+j((i%22>>2)+50,5)])}trace(c,pts,q)}
  else if(f==="Kasten"){const w=300*s,h=205*s,P4=[[cx-w-8*s,cy-h],[cx+w+j(1,8),cy-h-6*s],[cx+w-4*s,cy+h+j(2,8)],[cx-w+j(3,8),cy+h],[cx-w+4*s,cy-h-18*s]];trace(c,P4,q)}
  else if(f==="Unterstrich"){trace(c,[[cx-330*s,cy+j(1,8)],[cx+330*s,cy-14*s+j(2,8)]],prog(q,0,.55));trace(c,[[cx+250*s,cy+26*s+j(4,8)],[cx-200*s,cy+44*s+j(3,8)]],prog(q,.55,.45));ty=cy+170*s}
  else if(f==="Kreuz"){const r=190*s;trace(c,[[cx-r,cy-r+j(1,8)],[cx+r+j(2,8),cy+r]],prog(q,0,.5));trace(c,[[cx+r,cy-r+j(3,8)],[cx-r+j(4,8),cy+r]],prog(q,.5,.5))}
- else{const pts=[];for(let i=0;i<=30;i++){const k=i/30;pts.push([cx-280*s+(280*2-60)*s*k-60*s*Math.sin(k*3.1)+j(i>>3,4),cy-210*s+350*s*k*k+70*s*Math.sin(k*3.1)*-1+j((i>>3)+9,4)])}
+ else{const pts=[];for(let i=0;i<=30;i++){const k=i/30;pts.push([cx+m*(-280*s+(280*2-60)*s*k-60*s*Math.sin(k*3.1))+j(i>>3,4),cy-210*s+350*s*k*k+70*s*Math.sin(k*3.1)*-1+j((i>>3)+9,4)])}
   const e=trace(c,pts,q),h=out(prog(t,.45,.22))*110*s;if(e&&h>1){const a=e.a;c.beginPath();c.moveTo(e.x-Math.cos(a-.6)*h,e.y-Math.sin(a-.6)*h);c.lineTo(e.x,e.y);c.lineTo(e.x-Math.cos(a+.6)*h,e.y-Math.sin(a+.6)*h);c.stroke()}ty=cy-290*s}
  c.restore();
- if(v.text){const a=.45,p=spring(prog(t,a,.6)),R=fit(c,v.text,Math.min(A.w,760*u),210*u,g.f,g.wt,92*u,1.12),x=f==="Pfeil"?Math.max(A.x+R.w/2,cx-280*s):cx,y0=f==="Pfeil"?ty-(R.ls.length-1)*R.lh+R.s*.35:ty+R.s*.35;if(t>a){c.save();c.globalAlpha*=cl((t-a)*8);c.translate(x,y0);c.scale(.6+.4*p,.6+.4*p);c.rotate(-.03);c.textAlign="center";F(g,R.s);R.ls.forEach((l,i)=>g.txt(l,0,i*R.lh,R.s,g.ink));c.restore();c.textAlign="left"}}
+ if(v.text){const a=.45,p=spring(prog(t,a,.6)),R=fit(c,v.text,Math.min(A.w,760*u),210*u,g.f,g.wt,92*u,1.12),x=arrow?(m>0?Math.max(A.x+R.w/2,cx-280*s):Math.min(W-A.x-R.w/2,cx+280*s)):cx,y0=arrow?ty-(R.ls.length-1)*R.lh+R.s*.35:ty+R.s*.35;if(t>a){c.save();c.globalAlpha*=cl((t-a)*8);c.translate(x,y0);c.scale(.6+.4*p,.6+.4*p);c.rotate(-.03);c.textAlign="center";F(g,R.s);R.ls.forEach((l,i)=>g.txt(l,0,i*R.lh,R.s,g.ink));c.restore();c.textAlign="left"}}
 },
 // Symbol zeichnet sich Strich für Strich, darunter ein Wort
 symbol(g){
