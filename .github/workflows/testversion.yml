@@ -1,0 +1,58 @@
+name: Testversion
+# Baut einen Installer zum Ausprobieren und prüft den Wechsel von der veröffentlichten Fassung hin und zurück. Veröffentlicht nichts.
+on:
+  push:
+    branches: ['claude/project-thread-5ogsqh']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      APP: C:\Users\runneradmin\AppData\Local\Programs\ContentOS\ContentOS.exe
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run build
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ContentOS-Testversion
+          path: desktop/fertig/ContentOS-Setup.exe
+          if-no-files-found: error
+      - run: npm i --no-save playwright-core@1.63.0
+      - name: 5.0.0 holen und installieren
+        run: |
+          New-Item -ItemType Directory n | Out-Null
+          Invoke-WebRequest https://github.com/leipdi/ContentOS/releases/download/v5.0.0/ContentOS-Setup.exe -OutFile alt.exe
+          if ((Get-FileHash alt.exe).Hash -ne 'bff47b8d49e87199da53b16d7004e537cc4af00b19e0155a970a1da5db9a220f') { throw 'Nicht der veröffentlichte Installer' }
+          Start-Process ./alt.exe -ArgumentList '/S' -Wait
+          node test/umstieg.mjs $env:APP alt n
+      - name: Neue Fassung darüber installieren
+        run: |
+          Start-Process desktop/fertig/ContentOS-Setup.exe -ArgumentList '/S' -Wait
+          node test/umstieg.mjs $env:APP neu n
+      - name: Zurück auf 5.0.0
+        run: |
+          Start-Process ./alt.exe -ArgumentList '/S' -Wait
+          node test/umstieg.mjs $env:APP zurueck n
+      - name: Wieder die neue Fassung
+        run: |
+          Start-Process desktop/fertig/ContentOS-Setup.exe -ArgumentList '/S' -Wait
+          node test/umstieg.mjs $env:APP wieder n
+      - name: Allgemeine Prüfung der installierten App
+        run: node test/desktop.mjs $env:APP
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bilder
+          path: n/
+          if-no-files-found: ignore
