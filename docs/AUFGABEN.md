@@ -63,6 +63,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 - [x] Freie Clips bei Pexels und Pixabay suchen und direkt über die Stimme legen (mit echtem Schlüssel noch nicht geprüft)
 - [x] Claude schlägt Geräusche und Stellen für Clips vor, Farben gleichen sich automatisch an, vier neue Übergänge
 - [x] Schnittvorlage aus einem Beispielvideo, das man hineinzieht
+- [x] Schnitt aufgeräumt: Untertitel mit eigenem Reiter, Pausen und Tempo über dem Text, jede Funktion über die Suche. Videos öffnen und springen schneller, auch über 2 GB mit Ton
 - [x] Sätze und Clips im Schnitt verschieben, Gesicht im Bild halten, wenn aus quer hoch wird
 - [x] Eigene Clips und Bilder über die Stimme legen, auf Wunsch genau über markierte Wörter
 - [x] Schnitt geprüft und berichtigt: keine einzelnen Bilder mehr nach gelöschten Wörtern, alle Clips gleich laut, Untertitel neben den Knöpfen der Apps, kein doppelter Hook im Video aus Grafiken

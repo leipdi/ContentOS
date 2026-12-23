@@ -10,11 +10,12 @@ async function load(file,name,listen=true){
  await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j({code:"format"})});
  // Aufnahmen aus dem Browser melden oft keine Länge, bis man ans Ende springt
  if(!isFinite(v.duration)){v.currentTime=1e7;await new Promise(r=>{v.ondurationchange=()=>isFinite(v.duration)&&r();setTimeout(r,3000)});v.currentTime=0}
- let audio=null;if(listen)try{const c=new OfflineAudioContext(1,1,RATE);audio=await c.decodeAudioData(await file.arrayBuffer())}catch{}
+ const audio=listen?await sound(file):null;
  const dur=Math.min(isFinite(v.duration)?v.duration:1e9,audio&&!isFinite(v.duration)?audio.duration:1e9);
  return{name:name||file.name||"Aufnahme",file,size:file.size,url,video:v,w:v.videoWidth,h:v.videoHeight,dur,audio,db:audio?loud(audio):null,fps:30};
 }
-const sound=async file=>{try{return await new OfflineAudioContext(1,1,RATE).decodeAudioData(await file.arrayBuffer())}catch{return null}};
+// Bei Videos reicht die Tonspur. Die ganze Datei zu laden dauert bei langen Aufnahmen Sekunden und scheitert bei sehr großen
+const sound=async file=>{const pcm=async b=>new OfflineAudioContext(1,1,RATE).decodeAudioData(await b.arrayBuffer());try{const s=await window.Demux?.sound(file);if(s)return await pcm(s)}catch{}try{return await pcm(file)}catch{return null}};
 function loud(buf){
  const n=Math.floor(buf.duration/HOP),step=Math.round(buf.sampleRate*HOP),out=new Float32Array(n),ch=[...Array(Math.min(2,buf.numberOfChannels))].map((_,i)=>buf.getChannelData(i));
  let px=0,py=0;const a=.984;                       // Hochpass gegen Brummen und Trittschall
@@ -224,7 +225,11 @@ async function audioTrack(ch,len){if(!window.AudioEncoder)return null;let cfg=nu
  const samples=[];let desc=null,err=null;const enc=new AudioEncoder({output(c,m){if(m?.decoderConfig?.description){const d=m.decoderConfig.description;desc=new Uint8Array(ArrayBuffer.isView(d)?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d.slice(0))}const b=new Uint8Array(c.byteLength);c.copyTo(b);samples.push({data:b,dur:Math.round((c.duration||(cfg.codec==="opus"?2e4:1024/RATE*1e6))*RATE/1e6)})},error(e){err=e}});enc.configure(cfg);
  const n=ch[0].length,N=4800,skip=cfg.codec==="opus"?0:1024;for(let i=skip,t=0;i<n;i+=N,t+=N){const m=Math.min(N,n-i),d=new Float32Array(m*2);d.set(ch[0].subarray(i,i+m),0);d.set(ch[1].subarray(i,i+m),m);const a=new AudioData({format:"f32-planar",sampleRate:RATE,numberOfFrames:m,numberOfChannels:2,timestamp:Math.round(t/RATE*1e6),data:d});enc.encode(a);a.close();if(enc.encodeQueueSize>40)await new Promise(r=>setTimeout(r,2))}
  await enc.flush();enc.close();if(err)throw err;return desc?{samples,desc,opus:cfg.codec==="opus"}:null}
-const seek=(v,t)=>new Promise(r=>{let d=0;const ok=()=>{if(d)return;d=1;v.removeEventListener("seeked",ok);v.requestVideoFrameCallback?(()=>{const x=setTimeout(r,120);v.requestVideoFrameCallback(()=>{clearTimeout(x);r()})})():r()};if(Math.abs(v.currentTime-t)<.004&&v.readyState>1)return r();v.addEventListener("seeked",ok);v.currentTime=t;setTimeout(ok,4000)});
+// Springen und warten, bis das neue Bild da ist. Das Bild meldet sich oft schon vor dem Ende des Sprungs, deshalb wird von Anfang an darauf gehört
+const seek=(v,t)=>new Promise(r=>{if(Math.abs(v.currentTime-t)<.004&&v.readyState>1)return r();let there=false,shown=!v.requestVideoFrameCallback,id=0;
+ const end=()=>{clearTimeout(x);v.removeEventListener("seeked",ok);if(id)v.cancelVideoFrameCallback(id);r()},ok=()=>{there=true;if(shown)return end();clearTimeout(x);x=setTimeout(end,120)};
+ const hear=()=>id=v.requestVideoFrameCallback((_,m)=>{id=0;if(Math.abs(m.mediaTime-t)>.15)return hear();shown=true;if(there)end()});
+ let x=setTimeout(end,4000);v.addEventListener("seeked",ok);if(!shown)hear();v.currentTime=t});
 const bytes=d=>new Uint8Array(ArrayBuffer.isView(d)?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d.slice(0));
 async function videoConfig(W,H,fps,bitrate){for(const codec of["avc1.640028","avc1.4d0028","avc1.42e028"])for(const hw of["prefer-hardware","no-preference"]){const k={codec,width:W,height:H,bitrate,framerate:fps,hardwareAcceleration:hw,avc:{format:"avc"}};const s=await VideoEncoder.isConfigSupported(k).catch(()=>null);if(s?.supported)return k}return null}
 // Erst der schnelle Weg: Bilder direkt aus der Datei lesen. Klappt das nicht, wird das Video einmal in Echtzeit abgespielt
@@ -260,7 +265,9 @@ const tc=(t,s=",")=>{const m=Math.round(t*1000),p=(n,l=2)=>String(n).padStart(l,
 const srt=g=>g.map((x,i)=>`${i+1}\n${tc(x.a)} --> ${tc(x.b)}\n${x.words.map(w=>w.w).join(" ")}\n`).join("\n");
 function fcpxml(srcs,segs,name,ord){const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),F=srcs[0].fps||30,[num,den]={23.976:[1001,24000],24:[1,24],25:[1,25],29.97:[1001,30000],30:[1,30],50:[1,50],59.94:[1001,60000],60:[1,60]}[F]||[1,30],q=t=>`${Math.round(t*den/num)*num}/${den}s`,pl=plan(segs,ord);
  return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n <resources>\n  <format id="r0" frameDuration="${num}/${den}s" width="${srcs[0].w}" height="${srcs[0].h}"/>\n${srcs.map((s,i)=>`  <asset id="a${i}" name="${X(s.name)}" start="0s" duration="${q(s.dur)}" hasVideo="1" hasAudio="${s.audio?1:0}" format="r0" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="file:///${encodeURIComponent(s.name)}"/></asset>`).join("\n")}\n </resources>\n <library><event name="ContentOS"><project name="${X(name)}"><sequence format="r0" duration="${q(total(pl))}" tcStart="0s" tcFormat="NDF"><spine>\n${pl.map(p=>`  <asset-clip ref="a${p.s}" name="${X(srcs[p.s].name)}" offset="${q(p.at)}" start="${q(p.a)}" duration="${q(p.len)}" format="r0"/>`).join("\n")}\n </spine></sequence></project></event></library>\n</fcpxml>\n`}
-async function measureFps(s){const v=s.video;if(!v.requestVideoFrameCallback)return 30;const d=[];let l=null;await new Promise(r=>{const x=setTimeout(r,1500);const f=(_,m)=>{if(l!=null&&m.mediaTime>l)d.push(m.mediaTime-l);l=m.mediaTime;if(d.length>14){clearTimeout(x);r()}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f);v.play().catch(r)});v.pause();v.currentTime=0;if(d.length<4)return 30;const f=1/pct(d,.3);return[23.976,24,25,29.97,30,50,59.94,60].reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a)}
+const RATES=[23.976,24,25,29.97,30,50,59.94,60],nearest=f=>RATES.reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a);
+// Bilder pro Sekunde: steht in der Datei. Nur wenn sie sich nicht lesen lässt, läuft das Video kurz an
+async function measureFps(s){try{const f=await Demux.fps(s.file);if(f)return nearest(f)}catch{}const v=s.video;if(!v.requestVideoFrameCallback)return 30;const d=[];let l=null;await new Promise(r=>{const x=setTimeout(r,1500);const f=(_,m)=>{if(l!=null&&m.mediaTime>l)d.push(m.mediaTime-l);l=m.mediaTime;if(d.length>14){clearTimeout(x);r()}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f);v.play().catch(r)});v.pause();v.currentTime=0;if(d.length<4)return 30;return nearest(1/pct(d,.3))}
 const sample=(c,W,H,E,t,groups)=>{const g=groups.find(g=>t>=g.a-.02&&t<g.b);if(g){c.save();caption(c,W,H,E,t,g,Math.min(W,H)/1080,`"${E.P.font}","Schibsted Grotesk",sans-serif`,Motion.weight(E.P.font));c.restore()}};
 return{pic,reader,over,sound,lufs,stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
 })();
