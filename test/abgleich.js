@@ -141,6 +141,13 @@ test('Abgleich: Zufallstest mit drei Geräten und schlechter Verbindung', async 
   assert.deepEqual(Object.fromEntries([...S.data.values()].filter(r => r.doc).map(r => [r.id, F.map(f => JSON.parse(r.doc)[f] || '')]).sort()), a, 'Startzahl ' + seed); for (const d of D) assert.equal(d.sync.conflicts.size, 0);
 });
 
+test('Passwort ändern und andere Geräte abmelden: dieses Gerät läuft weiter, das andere muss sich neu anmelden', async t => {
+  const { S, a, b } = await pair(t); const no = (p, code) => assert.rejects(p, e => e.code === code);
+  await no(a.sync.cloud.password('falsch', 'ein langes neues'), 'wrong_login'); await no(a.sync.cloud.password('geheim', 'kurz'), 'weak_password'); await a.go(); await b.go();
+  await a.sync.cloud.password('geheim', 'ein langes neues'); await no(a.sync.cloud.password('ein langes neues', 'ein langes neues'), 'same_password'); S.expire(); await a.go(); await b.go('anmelden');
+  await b.sync.login({ url: S.url, key: S.key, email: 'ich@test.de', password: 'ein langes neues' }); await b.go(); await a.sync.cloud.others(); S.expire(); await a.go(); await b.go('anmelden');
+});
+
 /* ---------- Handyseite ---------- */
 const lade = (...files) => { const c = vm.createContext({ TextEncoder, TextDecoder, atob, btoa, setTimeout }); for (const f of files) vm.runInContext(readFileSync(new URL(f, import.meta.url), 'utf8'), c); return c };
 test('Handy: ändert nur, was angetippt wurde, verliert nichts bei Störungen und legt Gelöschtes nicht wieder an', async t => {

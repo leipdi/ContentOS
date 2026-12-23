@@ -85,6 +85,8 @@ async function konto(sync, M, what, q) {
   if (M === 'POST' && what === 'beginnen') return sync.begin();
   if (M === 'POST' && what === 'jetzt') { sync.tries = 0; sync.scan = true; return sync.run() }
   if (M === 'POST' && what === 'abmelden') return sync.logout();
+  if (M === 'POST' && what === 'andere') { await sync.cloud.others(); return sync.status() }
+  if (M === 'POST' && what === 'passwort') { await sync.alone(() => sync.cloud.password(q.old, q.next)); return sync.status() }
   if (M === 'POST' && what === 'streit') return sync.decide(q);
   throw new DataError('not_found', 'Unbekannt');
 }

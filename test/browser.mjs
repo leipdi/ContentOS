@@ -11,9 +11,11 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { fakeSupabase } from './falsches-supabase.js';
+import { execFileSync } from 'node:child_process';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(work, 'daten'), tone = path.join(work, 'stimme.wav');
@@ -383,9 +385,12 @@ test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geän
   await page.fill('#ko-key', S.key); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg h1:has-text("Abgleich starten")'); assert.equal(S.data.size, 0, 'Vor dem Start darf nichts hochgeladen sein'); await page.click('[data-a="kstart"]');
   await page.waitForSelector('#kontobtn.ok'); const mine = await posts(); assert.equal([...S.data.values()].filter(r => r.col === 'posts').length, mine.length);
   await page.click('#kontop [data-a="kcode"]'); const code = await page.textContent('#dlg .cmdbox code'); await page.click('#dlg [data-a="closedlg"]');
+  // Passwort ändern: falsches altes wird erklärt, danach gilt das neue
+  await page.click('#kontop [data-a="ksicher"]'); await page.fill('#dlg [name="old"]', 'falsch'); await page.fill('#dlg [name="next"]', 'geheim und länger'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#ko-pm:has-text("bisherige Passwort")'); if (process.env.CONTENTOS_BILDER) await page.screenshot({ path: process.env.CONTENTOS_BILDER + '/konto-sicherheit.png' });
+  await page.fill('#dlg [name="old"]', 'geheim'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg', { state: 'hidden' });
   // Zweites Gerät: frisch installiert, Code einfügen, Passwort eingeben
   const two = await ctx.newPage(); two.setDefaultTimeout(15000); two.on('pageerror', e => errors.push(e.message)); await two.goto(`http://localhost:${port2}/`); await two.click('.setin [data-a="konto"]');
-  await two.fill('#ko-url', code); assert.equal(await two.inputValue('#ko-mail'), 'ich@test.de'); await two.fill('#ko-pw', 'geheim'); await two.click('#dlg button.pri.big'); await two.click('[data-a="kstart"]'); await two.waitForSelector('.today-v');
+  await two.fill('#ko-url', code); assert.equal(await two.inputValue('#ko-mail'), 'ich@test.de'); await two.fill('#ko-pw', 'geheim und länger'); await two.click('#dlg button.pri.big'); await two.click('[data-a="kstart"]'); await two.waitForSelector('.today-v');
   const read2 = async id => (await fetch(`http://localhost:${port2}/api/db/posts/${id}`, { headers: { 'X-ContentOS': '1' } })).json(); assert.equal((await read2(id)).title, 'Auf zwei Geräten');
   // Beide ändern den Titel, bevor sie sich abgleichen. meet: nicht auf den nächsten Takt warten
   const meet = async () => { for (const p of [port, port2, port]) await fetch(`http://localhost:${p}/api/konto/jetzt`, { method: 'POST', headers: { 'X-ContentOS': '1' }, body: '{}' }) };
@@ -415,7 +420,7 @@ test('Handy: per QR-Bild anmelden, Idee ohne Internet festhalten, Text kopieren 
   const h = await ctx.newPage(); h.setDefaultTimeout(10000); h.on('pageerror', e => errors.push(e.message)); h.on('console', m => { if (/Content Security/.test(m.text())) errors.push(m.text()) }); await h.goto(home + '#' + hash); assert.equal(new URL(h.url()).hash, '', 'Der Code darf nicht im Verlauf bleiben');
   assert.equal(await h.inputValue('#mail'), 'ich@test.de'); await h.fill('#pw', 'falsch'); await h.click('#login .pri'); await h.waitForSelector('#msg:has-text("stimmt nicht")'); await h.fill('#pw', 'geheim'); await h.click('#login .pri');
   await h.waitForSelector('.row:has-text("Heute dran")'); assert.ok(!(await h.evaluate(() => JSON.stringify(localStorage))).includes('geheim'), 'Passwort darf nicht gespeichert werden'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-plan.png' });
-  await h.click('.row'); assert.equal(await h.textContent('.text >> nth=0'), '<b>Los</b>'); await h.click('.karte:has-text("YouTube") [data-a="copy"]'); assert.equal(await h.evaluate(() => navigator.clipboard.readText()), 'Nur YT\n\n#eins'); await h.click('[data-a="copytitle"]'); assert.equal(await h.evaluate(() => navigator.clipboard.readText()), 'Titel YT'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-post.png', fullPage: true });
+  await h.click('.row'); assert.equal(await h.textContent('.text >> nth=0'), '<b>Los</b>'); await h.click('.karte:has-text("YouTube") [data-a="copy"]'); assert.equal((await h.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', ''), 'Nur YT\n\n#eins'); await h.click('[data-a="copytitle"]'); assert.equal(await h.evaluate(() => navigator.clipboard.readText()), 'Titel YT'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-post.png', fullPage: true });
   await api('db/posts/po', { set: { caption: 'Am Computer geändert' }, from: { caption: 'Für alle' }, drop: [] }, 'PATCH'); await api('konto/jetzt', {});
   await h.check('[data-post="instagram"]'); await h.check('[data-post="youtube"]'); await h.click('[data-a="back"]'); await h.waitForSelector('.leer');
   // Ohne Internet: die Seite geht trotzdem auf, die Idee wartet und kommt später an

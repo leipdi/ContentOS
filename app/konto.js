@@ -12,6 +12,7 @@ window.KONTO = (() => {
     unavailable: 'Supabase antwortet gerade nicht richtig. ContentOS versucht es von selbst weiter.', busy: 'Gerade sind zu viele Anfragen unterwegs. ContentOS versucht es gleich noch einmal.',
     signed_out: 'Deine Anmeldung ist abgelaufen. Melde dich neu an, deine Inhalte sind alle noch da.', wrong_login: 'E-Mail oder Passwort stimmt nicht.', unconfirmed: 'Diese E-Mail ist noch nicht bestätigt. Lösch den Nutzer bei Supabase und leg ihn mit „Auto Confirm User“ neu an.',
     bad_url: 'Diese Adresse passt nicht. Sie sieht so aus: https://abcdefgh.supabase.co', bad_key: 'Dieser Schlüssel passt nicht zu dem Projekt. Du brauchst den „Publishable key“.', secret_key: 'Das ist der geheime Schlüssel, der gehört nirgends hin. Nimm den „Publishable key“.',
+    weak_password: 'Das neue Passwort ist zu einfach. Nimm mindestens zehn Zeichen, am besten mehrere Wörter.', same_password: 'Das ist dein bisheriges Passwort. Such dir ein neues aus.',
     no_schema: 'Die Anmeldung klappt, aber in der Datenbank fehlt noch die Einrichtung. Mach Schritt 2 der Anleitung, dann versuch es noch einmal.', refused: 'Supabase hat die Anfrage abgelehnt. Spiel die Einrichtung (Schritt 2 der Anleitung) noch einmal ein.'
   };
   const asking = () => Date.now() - sure < 10000;
@@ -48,7 +49,7 @@ window.KONTO = (() => {
     const [kind, text] = brief();
     return h + `<p><b>${esc(text)}</b>${k.last && kind !== 'run' ? `, zuletzt ${ago(k.last)}` : ''}</p><p class="small sub">Angemeldet als ${esc(k.email)}</p>${k.problem ? `<p class="note" role="alert">${esc(why(k.problem))}</p>` : ''}
       ${k.stuck ? `<p class="note" role="alert">${n(k.stuck, 'Eintrag lässt', 'Einträge lassen')} sich nicht abgleichen, meist weil etwas zu groß oder eine Datei beschädigt ist. Hier ist alles noch da.</p>` : ''}
-      <div class="row">${k.conflicts ? `<button class="pri" data-a="kstreit">${n(k.conflicts, 'Frage', 'Fragen')} beantworten</button>` : k.state === 'anmelden' ? '<button class="pri" data-a="klogin">Neu anmelden</button>' : k.state === 'bereit' ? '<button class="pri" data-a="konto">Abgleich starten</button>' : '<button data-a="kjetzt">Jetzt abgleichen</button>'}<button data-a="kcode">Weiteres Gerät verbinden</button><button data-a="kaus">${asking() ? 'Wirklich? Deine Inhalte bleiben hier' : 'Abmelden'}</button></div>
+      <div class="row">${k.conflicts ? `<button class="pri" data-a="kstreit">${n(k.conflicts, 'Frage', 'Fragen')} beantworten</button>` : k.state === 'anmelden' ? '<button class="pri" data-a="klogin">Neu anmelden</button>' : k.state === 'bereit' ? '<button class="pri" data-a="konto">Abgleich starten</button>' : '<button data-a="kjetzt">Jetzt abgleichen</button>'}<button data-a="kcode">Weiteres Gerät verbinden</button>${k.state === 'anmelden' ? '' : '<button data-a="ksicher">Passwort und Sicherheit</button>'}<button data-a="kaus">${asking() ? 'Wirklich? Deine Inhalte bleiben hier' : 'Abmelden'}</button></div>
       <p class="small sub">Videos und Aufnahmen bleiben auf dem Gerät, auf dem sie liegen. Den Schnitt siehst du überall, das Video wählst du dort noch einmal aus.</p></section>`;
   }
 
@@ -78,6 +79,16 @@ window.KONTO = (() => {
     b.disabled = true; b.textContent = 'Melde an …'; m.hidden = true;
     try { const s = await api('/anmelden', { url: f.elements.url.value, key: f.elements.key.value, email: f.elements.email.value, password: f.elements.password.value }); got(s); if (s.state === 'bereit') first(); else { DG.close(); toast('Angemeldet. Dein Abgleich läuft wieder.') } }
     catch (x) { m.textContent = why(x?.code); m.hidden = false; b.disabled = false; b.textContent = 'Anmelden' }
+  });
+  function safety() {
+    show('sicher', 'Passwort und Sicherheit', `<section class="stack"><h2>Gerät verloren?</h2><p>Melde alle anderen Geräte ab. Sie bekommen dann spätestens nach einer Stunde nichts Neues mehr. Was schon darauf liegt, bleibt dort.</p><button data-a="kandere">Andere Geräte abmelden</button></section>
+      <form data-konto="passwort" class="stack"><h2>Passwort ändern</h2><p>Danach meldest du dich auf deinen anderen Geräten einmal neu an.</p><input type="email" autocomplete="username" value="${esc(k.email)}" hidden>
+      <label class="f">Bisheriges Passwort<input name="old" type="password" required autocomplete="current-password"></label><label class="f">Neues Passwort, mindestens zehn Zeichen<input name="next" type="password" required minlength="10" autocomplete="new-password"></label><p id="ko-pm" class="note" role="alert" hidden></p><button class="pri big">Passwort ändern</button></form>`);
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (f.dataset.konto !== 'passwort') return; const b = $('button.pri', f), m = $('#ko-pm'); if (b.disabled) return; b.disabled = true; m.hidden = true;
+    try { got(await api('/passwort', { old: f.elements.old.value, next: f.elements.next.value })); DG.close(); toast('Neues Passwort gilt. Die anderen Geräte sind abgemeldet.') }
+    catch (x) { m.textContent = x?.code === 'konto_wrong_login' ? 'Das bisherige Passwort stimmt nicht.' : why(x?.code); m.hidden = false; b.disabled = false }
   });
   const amount = c => `${n(c.projects, 'Projekt', 'Projekte')}, ${n(c.posts, 'Post', 'Posts')}`;
   function first() {
@@ -122,9 +133,10 @@ window.KONTO = (() => {
     kaus: async (_, b) => { if (k.state !== 'bereit' && !asking()) { sure = Date.now(); b.textContent = 'Wirklich? Deine Inhalte bleiben hier'; return } sure = 0; lock(b); try { got(await api('/abmelden', {})); if (DG.open) DG.close(); toast('Abgemeldet. Deine Inhalte liegen weiter auf diesem Computer.') } catch (x) { b.disabled = false; toast(why(x?.code)) } },
     kcode: async () => {
       const [{ code }, { url }] = await Promise.all([api('/code').catch(() => ({})), api('/handy').catch(() => ({}))]); if (!code) return toast(why());
-      const phone = url ? `<section><h2>Handy</h2><p>Scann das Bild mit der Kamera, öffne die Seite und gib dein Passwort ein. Du siehst deinen Plan, hältst Ideen fest und kopierst fertige Texte.</p>${QR.svg(url + '#' + code, 'QR-Bild mit dem Verbindungscode für dein Handy')}</section>` : '';
-      show('code', 'Weiteres Gerät verbinden', `${phone}<section><h2>Computer</h2><p>Öffne ContentOS dort und wähl „Mit Konto anmelden“. Beim ersten Start steht es unten, später in den Einstellungen. Füg diesen Code ein und gib dein Passwort ein.</p><div class="cmdbox"><code>${esc(code)}</code><button data-a="lcmd" data-id="${esc(code)}">Kopieren</button></div></section><p class="small sub">Der Code enthält Adresse, öffentlichen Schlüssel und deine E-Mail, aber kein Passwort.</p>`)
+      const phone = url ? `<section class="stack"><h2>Handy</h2><p>Scann das Bild mit der Kamera, öffne die Seite und gib dein Passwort ein. Du siehst deinen Plan, hältst Ideen fest und kopierst fertige Texte.</p>${QR.svg(url + '#' + code, 'QR-Bild mit dem Verbindungscode für dein Handy')}</section>` : '';
+      show('code', 'Weiteres Gerät verbinden', `${phone}<section class="stack"><h2>Computer</h2><p>Öffne ContentOS dort und wähl „Mit Konto anmelden“. Beim ersten Start steht es unten, später in den Einstellungen. Füg diesen Code ein und gib dein Passwort ein.</p><div class="cmdbox"><code>${esc(code)}</code><button data-a="lcmd" data-id="${esc(code)}">Kopieren</button></div></section><p class="small sub">Der Code enthält Adresse, öffentlichen Schlüssel und deine E-Mail, aber kein Passwort.</p>`)
     },
+    ksicher: safety, kandere: async (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich alle anderen abmelden?'; return } lock(b); try { got(await api('/andere', {})); b.textContent = 'Erledigt' } catch (x) { delete b.dataset.sure; b.disabled = false; b.textContent = 'Andere Geräte abmelden'; toast(why(x?.code)) } },
     kwahl: async (id, b) => { const [i, field, choice] = id.split('|'); lock(b); await choose(list[+i], field, choice); disputes() },
     kalle: async (choice, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich überall?'; return } $$('button', DG).forEach(x => lock(x)); for (const c of list) if (!await choose(c, null, choice)) break; disputes() }
   });

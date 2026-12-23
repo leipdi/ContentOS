@@ -4,13 +4,13 @@ import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 
 export async function fakeSupabase() {
-  const users = new Map(), access = new Map(), refresh = new Map(), used = new Map(), data = new Map(), counters = new Map(), files = new Map();
+  const users = new Map(), access = new Map(), refresh = new Map(), sessions = new Map(), data = new Map(), counters = new Map(), files = new Map();
   const S = { users, data, files, counters, log: [], down: null, before: null, expire: () => access.clear(), schema: true, max: 1000 };
   const KEY = S.key = 'sb_publishable_test';
   S.user = (email, password) => { const id = randomUUID(); users.set(email, { id, email, password }); return id };
   // Alles weg, wie bei einem neu angelegten Projekt
   S.wipe = () => { data.clear(); counters.clear(); files.clear() };
-  const grant = u => { const a = randomUUID(), r = randomUUID(); access.set(a, u.id); refresh.set(r, u); return { access_token: a, refresh_token: r, expires_in: 3600, user: { id: u.id, email: u.email } } };
+  const grant = (u, sid = randomUUID()) => { const a = randomUUID(), r = randomUUID(); access.set(a, u.id); sessions.set(a, sid); sessions.set(r, sid); refresh.set(r, u); return { access_token: a, refresh_token: r, expires_in: 3600, user: { id: u.id, email: u.email } } };
   const stamp = (uid, row) => { const c = counters.get(uid) || { user_id: uid, seq: 0, epoch: randomUUID() }; c.seq++; counters.set(uid, c); row.seq = c.seq; row.updated_at = new Date().toISOString(); row.deleted_at = row.doc === null ? row.updated_at : null };
   const srv = http.createServer(async (req, res) => {
     const b = []; for await (const d of req) b.push(d); const raw = Buffer.concat(b), url = new URL(req.url, 'http://x'), P = url.searchParams, M = req.method;
@@ -23,10 +23,12 @@ export async function fakeSupabase() {
     if (url.pathname === '/auth/v1/token') {
       const q = JSON.parse(raw);
       if (P.get('grant_type') === 'password') { const u = users.get(q.email); return u && u.password === q.password ? send(200, grant(u)) : send(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' }) }
-      const u = refresh.get(q.refresh_token); if (!u) return send(400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }); refresh.delete(q.refresh_token); return send(200, grant(u));
+      const u = refresh.get(q.refresh_token); if (!u) return send(400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }); refresh.delete(q.refresh_token); return send(200, grant(u, sessions.get(q.refresh_token)));
     }
-    if (url.pathname === '/auth/v1/logout') return send(204);
+    const sid = sessions.get((req.headers.authorization || '').replace('Bearer ', '')), others = () => { for (const [r, u] of refresh) if (u.id === uid && sessions.get(r) !== sid) refresh.delete(r) };
+    if (url.pathname === '/auth/v1/logout') { if (P.get('scope') === 'others') others(); else for (const r of refresh.keys()) if (sessions.get(r) === sid) refresh.delete(r); return send(204) }
     if (!uid) return send(401, { code: 'PGRST301', message: 'JWT expired' });
+    if (url.pathname === '/auth/v1/user' && M === 'PUT') { const u = [...users.values()].find(u => u.id === uid), { password } = JSON.parse(raw); if (password === u.password) return send(422, { error_code: 'same_password', msg: 'New password should be different' }); u.password = password; others(); return send(200, { id: uid }) }
     if (!S.schema) return send(404, { code: 'PGRST205', message: 'Could not find the table' });
     const mine = r => r.user_id === uid, cond = r => [...P].every(([k, v]) => ['select', 'order', 'limit', 'columns'].includes(k) || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('gt.') ? r[k] > Number(v.slice(3)) : v === 'is.null' ? r[k] === null : v.startsWith('in.(') ? v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, '')).includes(String(r[k])) : false));
     const view = r => Object.fromEntries((P.get('select') || Object.keys(r).join(',')).split(',').map(k => [k, r[k]]));
