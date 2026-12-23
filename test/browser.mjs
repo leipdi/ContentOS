@@ -186,9 +186,12 @@ test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geän
   await page.fill('#ko-key', S.key); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg h1:has-text("Abgleich starten")'); assert.equal(S.data.size, 0, 'Vor dem Start darf nichts hochgeladen sein'); await page.click('[data-a="kstart"]');
   await page.waitForSelector('#kontobtn.ok'); const mine = await posts(); assert.equal([...S.data.values()].filter(r => r.col === 'posts').length, mine.length);
   await page.click('#kontop [data-a="kcode"]'); const code = await page.textContent('#dlg .cmdbox code'); await page.click('#dlg [data-a="closedlg"]');
+  // Passwort ändern: falsches altes wird erklärt, danach gilt das neue
+  await page.click('#kontop [data-a="ksicher"]'); await page.fill('#dlg [name="old"]', 'falsch'); await page.fill('#dlg [name="next"]', 'geheim und länger'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#ko-pm:has-text("bisherige Passwort")'); if (process.env.CONTENTOS_BILDER) await page.screenshot({ path: process.env.CONTENTOS_BILDER + '/konto-sicherheit.png' });
+  await page.fill('#dlg [name="old"]', 'geheim'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg', { state: 'hidden' });
   // Zweites Gerät: frisch installiert, Code einfügen, Passwort eingeben
   const two = await ctx.newPage(); two.setDefaultTimeout(15000); two.on('pageerror', e => errors.push(e.message)); await two.goto(`http://localhost:${port2}/`); await two.click('.setin [data-a="konto"]');
-  await two.fill('#ko-url', code); assert.equal(await two.inputValue('#ko-mail'), 'ich@test.de'); await two.fill('#ko-pw', 'geheim'); await two.click('#dlg button.pri.big'); await two.click('[data-a="kstart"]'); await two.waitForSelector('.today-v');
+  await two.fill('#ko-url', code); assert.equal(await two.inputValue('#ko-mail'), 'ich@test.de'); await two.fill('#ko-pw', 'geheim und länger'); await two.click('#dlg button.pri.big'); await two.click('[data-a="kstart"]'); await two.waitForSelector('.today-v');
   const read2 = async id => (await fetch(`http://localhost:${port2}/api/db/posts/${id}`, { headers: { 'X-ContentOS': '1' } })).json(); assert.equal((await read2(id)).title, 'Auf zwei Geräten');
   // Beide ändern den Titel, bevor sie sich abgleichen. meet: nicht auf den nächsten Takt warten
   const meet = async () => { for (const p of [port, port2, port]) await fetch(`http://localhost:${p}/api/konto/jetzt`, { method: 'POST', headers: { 'X-ContentOS': '1' }, body: '{}' }) };

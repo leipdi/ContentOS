@@ -59,6 +59,7 @@ export class Cloud {
     const c = String(d?.error_code || d?.code || d?.error || ''), m = String(d?.message || d?.msg || '');
     if (/invalid api key|no api key/i.test(m) || /^UNAUTHORIZED_.*API_?KEY/i.test(c)) return 'bad_key';
     if (c === 'invalid_credentials' || c === 'invalid_grant') return 'wrong_login';
+    if (c === 'same_password' || /different from the old password/i.test(m)) return 'same_password'; if (c === 'weak_password' || /^password should/i.test(m)) return 'weak_password';
     if (c === 'email_not_confirmed') return 'unconfirmed';
     if (status === 540 || /project.*paused/i.test(m)) return 'paused';
     if (status === 429) return 'busy';
@@ -93,6 +94,13 @@ export class Cloud {
     })().finally(() => { this.renewing = null });
   }
   async logout() { const a = await this.account(); await this.forget(); if (a) await this.send(a, '/auth/v1/logout?scope=local', { method: 'POST', token: a.access }).catch(() => {}) }
+  // Alle anderen Geräte können ihren Ausweis nicht mehr verlängern. Ein schon ausgestellter gilt noch höchstens eine Stunde
+  async others() { await this.call('/auth/v1/logout?scope=others', { method: 'POST' }) }
+  // Erst mit dem alten Passwort neu anmelden. So kann niemand, der nur kurz am offenen Computer sitzt, das Konto übernehmen
+  async password(old, next) {
+    const a = await this.account(); if (!a) throw new CloudError('signed_out'); if (String(next || '').length < 10) throw new CloudError('weak_password');
+    await this.save(await this.login({ ...a, password: old })); await this.call('/auth/v1/user', { method: 'PUT', body: { password: String(next), current_password: String(old) } }); await this.others();
+  }
 
   /* ---- Einträge ---- */
   async state() { return (await this.call('/rest/v1/sync_state?select=seq,epoch'))[0] || null }

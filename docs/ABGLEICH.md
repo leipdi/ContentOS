@@ -29,6 +29,7 @@ Gelöschtes hinterlässt im Konto eine leere Zeile, damit die anderen Geräte da
 
 - Die Daten liegen in deinem eigenen Supabase-Projekt. Die Datenbank selbst prüft bei jeder Zeile, ob sie dir gehört. Die Regeln stehen in `supabase/schema.sql`.
 - Der „Publishable key“ ist öffentlich und öffnet allein nichts. Entscheidend ist dein Passwort. ContentOS speichert es nicht, nur einen Ausweis, der sich erneuert. Er liegt in `.contentos` in deinem Benutzerordner. Wer Zugriff auf dein Benutzerkonto am Computer hat, kommt auch an diesen Ausweis.
+- Gerät verloren? In den Einstellungen unter „Passwort und Sicherheit“ meldest du alle anderen Geräte ab oder änderst dein Passwort. Ein Ausweis, der schon ausgestellt ist, gilt noch höchstens eine Stunde.
 - Die Inhalte sind auf dem Weg verschlüsselt. In der Datenbank kann sie lesen, wer Zugang zu deinem Supabase-Konto hat, also du und technisch auch Supabase.
 - Neben dem Inhalt wird nur der Name deines Computers gespeichert, damit du bei einer Frage weißt, woher die andere Fassung kommt.
 

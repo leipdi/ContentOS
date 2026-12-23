@@ -64,3 +64,10 @@ test('Handyseite: das echte Supabase lässt Anfragen von einer fremden Webseite 
   H.change('posts', 'handy1', { ...H.get('posts', 'handy1'), status: 'live' }); H.change('posts', 'handy2', { title: 'Vom Handy' }); await H.running; assert.equal(H.problem, ''); assert.equal(H.offen.length, 0);
   await a.sync.run(); const p = await a.store.get('posts', 'handy1'); assert.deepEqual([p.status, p.edit.segs[0], (await a.store.get('posts', 'handy2')).title], ['live', 1, 'Vom Handy']);
 });
+
+test('Passwort ändern: altes gilt nicht mehr, dieses Gerät bleibt angemeldet, andere fliegen raus', async () => {
+  const a = await device(other), b = await device(other), next = password + '-neu', no = (p, code) => assert.rejects(p, e => e.code === code), renew = async d => d.sync.cloud.renew(await d.sync.cloud.account());
+  await no(a.sync.cloud.password('falsch-falsch', next), 'wrong_login'); await a.sync.cloud.password(password, next); await renew(a); await no(renew(b), 'signed_out');
+  await no(a.sync.cloud.login({ url, key, email: other, password }), 'wrong_login'); await no(a.sync.cloud.password(next, next), 'same_password');
+  const c = new Cloud('test-c'); await c.save(await c.login({ url, key, email: other, password: next })); await a.sync.cloud.others(); await no(c.renew(await c.account()), 'signed_out'); await renew(a);
+});
