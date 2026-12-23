@@ -60,6 +60,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Logos der Plattformen neben jedem Kanal und das Claude-Zeichen dort, wo Claude mitarbeitet
 - [x] Dashboards unter „Zahlen“: alle Kanäle im Vergleich, jeder Kanal einzeln, mit wählbarem Zeitraum
 - [x] Oberfläche verfeinert: Menü zu jedem Post, Ablage „Ohne Termin“ über dem Monat, Wochenziel neben dem nächsten Post, Einstellungen mit Abschnitten, Hell und Dunkel zum Umschalten, Skriptteile verschieben, einklappbare Leiste, Schutz vor versehentlichem Schließen
 - [x] Zahlen aus den Dateien von Instagram, Facebook, TikTok und YouTube einlesen, mit Vorschau und Rückgängig

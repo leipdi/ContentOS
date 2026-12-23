@@ -22,7 +22,7 @@ window.TIKTOK = (() => {
 
   /* ---- Einrichten ---- */
   function panel() {
-    const s = known(), h = '<section class="panel" id="ttp"><h2>TikTok</h2>'; if (!s) return h + '<p>Lade …</p></section>';
+    const s = known(), h = '<section class="panel" id="ttp"><h2 class="chn">' + logo('tiktok', 20) + 'TikTok</h2>'; if (!s) return h + '<p>Lade …</p></section>';
     const p = esc(P().name);
     if (s.state === 'verbunden') return h + `<p><b>Verbunden${s.name ? ` mit ${esc(s.name)}` : ''}</b></p><p class="small sub">Gilt für das Projekt „${p}“. ContentOS liest Zahlen und schickt Entwürfe. Gepostet wird nur von dir in der TikTok-App.</p>${twice(s) ? `<p class="note" role="alert">${esc(twice(s))}</p>` : ''}${s.numbers && s.drafts ? '' : `<p class="note" role="alert">${WHY.scope}</p>`}<div class="row"><button data-a="ttget">Zahlen holen</button><button data-a="ttconnect">Neu verbinden</button><button data-a="ttleave">Trennen</button></div></section>`;
     return h + `<p class="small sub">Zahlen direkt von TikTok holen und fertige Videos als Entwurf aufs Handy schicken. Freiwillig, gilt für das Projekt „${p}“.</p>${s.state === 'anmelden' ? `<p class="note" role="alert">${WHY.signed_out}</p>` : ''}<div class="row"><button class="pri" data-a="${s.state === 'aus' ? 'ttsetup' : 'ttconnect'}">${s.state === 'aus' ? 'Einrichten' : 'Bei TikTok anmelden'}</button>${s.state === 'aus' ? '' : '<button data-a="ttsetup">Anleitung und Schlüssel</button>'}</div></section>`;
