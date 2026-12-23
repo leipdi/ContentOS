@@ -26,13 +26,14 @@ export class Store {
   // broken sammelt auf Wunsch die Dateien, die sich nicht lesen lassen
   async all(col, broken) {
     if (!COLS.includes(col)) throw new DataError('invalid_argument', `Unbekannter Bereich: ${col}`);
-    const out = {};
-    for (const f of await fs.readdir(path.join(this.dir, col))) {
-      if (!f.endsWith('.json')) continue;
-      const id = f.slice(0, -5);
+    const names = (await fs.readdir(path.join(this.dir, col))).filter(f => f.endsWith('.json')), docs = new Array(names.length);
+    const read = async (f, n) => {
       // Eine Datei, die gerade geschrieben wird oder von Hand kaputtging, darf den Rest nicht blockieren
-      for (let i = 0; i < 3; i++) try { out[id] = { ...JSON.parse(await fs.readFile(path.join(this.dir, col, f), 'utf8')), id }; break } catch (e) { if (e.code === 'ENOENT') break; if (i === 2) { broken ? broken.push(`${col}/${f}`) : console.error(`Übersprungen, nicht lesbar: ${col}/${f}`) } else await wait(40) }
-    }
+      for (let i = 0; i < 3; i++) try { docs[n] = { ...JSON.parse(await fs.readFile(path.join(this.dir, col, f), 'utf8')), id: f.slice(0, -5) }; break } catch (e) { if (e.code === 'ENOENT') break; if (i === 2) { broken ? broken.push(`${col}/${f}`) : console.error(`Übersprungen, nicht lesbar: ${col}/${f}`) } else await wait(40) }
+    };
+    // Mehrere Dateien zugleich, aber nicht alle: Virenscanner und Netzlaufwerke brauchen pro Datei einen Moment
+    let next = 0; await Promise.all(Array.from({ length: 16 }, async () => { while (next < names.length) { const n = next++; await read(names[n], n) } }));
+    const out = {}; for (const d of docs) if (d) out[d.id] = d;
     return out;
   }
   async list(col) { return Object.values(await this.all(col)) }
