@@ -62,7 +62,7 @@ export async function agent({ prompt, history = [], context = '', dir, signal, o
   const cwd = mkdtempSync(path.join(os.tmpdir(), 'contentos-')), log = path.join(cwd, 'protokoll.jsonl');
   writeFileSync(path.join(cwd, 'mcp.json'), JSON.stringify({ mcpServers: { contentos: { type: 'stdio', command: process.execPath, args: [fileURLToPath(new URL('./mcp.js', import.meta.url))], env: { ...asNode(), CONTENTOS_DATA: dir, CONTENTOS_LOG: log } } } }));
   // Zu jeder Änderung der Stand davor. Wurde derselbe Eintrag mehrmals geändert, zählt der erste
-  const changes = () => { const m = new Map(); try { for (const l of readFileSync(log, 'utf8').split('\n')) if (l) { const d = JSON.parse(l), k = d.c + '/' + d.id; if (!m.has(k)) m.set(k, d) } } catch {} return [...m.values()] };
+  const changes = () => { const m = new Map(); try { for (const l of readFileSync(log, 'utf8').split('\n')) if (l) { const d = JSON.parse(l), k = d.c + '/' + d.id; if (m.has(k)) m.get(k).after = d.after; else m.set(k, d) } } catch {} return [...m.values()] };
   const past = history.slice(-10).map(h => `${h.me ? 'Person' : 'Du'}: ${String(h.t).slice(0, 3000)}`).join('\n');
   const text = `${context ? `Gerade offen in ContentOS:\n${String(context).slice(0, 3000)}\n\n` : ''}${past ? `Bisheriges Gespräch:\n${past}\n\n` : ''}Auftrag der Person:\n${prompt}`;
   const ev = d => { if (d.type === 'assistant') for (const c of d.message?.content || []) if (c.type === 'tool_use') on({ type: 'step', name: c.name.replace('mcp__contentos__', ''), n: c.input?.posts?.length || 0 }) };

@@ -5,5 +5,5 @@
   "type": "module",
   "private": true,
   "engines": { "node": ">=20" },
-  "scripts": { "start": "node src/server.js --open", "mcp": "node src/mcp.js", "test": "node --test test/test.js", "test:browser": "node --test test/browser.mjs" }
+  "scripts": { "start": "node src/server.js --open", "mcp": "node src/mcp.js", "test": "node --test test/test.js test/abgleich.js", "test:konto": "node --test test/konto.mjs", "test:browser": "node --test test/browser.mjs" }
 }

@@ -53,7 +53,7 @@ const FIELD=2000;
 function graphic(o,words,GFX,id){const t=GFX[o.tpl];if(!t)throw Error(`Grafik "${o.tpl}" gibt es nicht. Möglich: ${Object.keys(GFX).join(", ")}`);
  const w=o.at!=null?words[o.at]:null;if(o.at!=null&&!w)throw Error(`Wort ${o.at} gibt es nicht, es sind ${words.length}`);
  const v={};for(const[k,,ty,df]of t.fields)v[k]=String(o.v?.[k]??(ty.startsWith("select")?df:"")).slice(0,FIELD);
- return{id:o.id||id(),tpl:o.tpl,s:w?w.s:o.s||0,t:r3(Math.max(0,w?w.a-.1:o.t||0)),d:Math.min(15,Math.max(1,Number(o.d)||(o.tpl==="countdown"?Number(v.num)||3:t.dur))),mode:["voll","ueber"].includes(o.mode)?o.mode:t.mode,v}}
+ return{id:o.id||id(),tpl:o.tpl,s:w?w.s:o.s||0,t:r3(Math.max(0,w?w.a-.1:o.t||0)),d:Math.min(15,Math.max(1,o.tpl==="countdown"?0:readMin(t,v),Number(o.d)||(o.tpl==="countdown"?Number(v.num)||3:t.dur))),mode:["voll","ueber"].includes(o.mode)?o.mode:t.mode,v}}
 /* Anweisungen von Claude (Knopf oder MCP) auf einen Schnitt anwenden. Fehlerhafte Teile werden übersprungen und gemeldet */
 function direct(ed,d,{GFX,STYLES,id}){
  const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
@@ -64,18 +64,89 @@ function direct(ed,d,{GFX,STYLES,id}){
  if(d.strong){e.words.forEach(w=>delete w.k);for(const x of d.strong)span(x,(i,j)=>{for(let k=i;k<=j;k++)e.words[k].k=1})}
  for(const x of d.fix||[])if(Number.isInteger(x.i)&&e.words[x.i]&&String(x.w||"").trim())e.words[x.i].w=String(x.w).trim().slice(0,60);
  if(d.clearGraphics)e.ov=[];
- for(const g of d.graphics||[])try{const o=graphic(g,e.words,GFX,id);if(o.tpl==="bild"&&!o.v.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}
+ const fresh=new Set; // in diesem Durchgang gesetzt, nur die dürfen für ihre Nachbarn kürzer werden
+ for(const g of d.graphics||[])try{const o=graphic(g,e.words,GFX,id);if(needsPic(GFX[o.tpl])&&!o.v.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}
   const w=g.at!=null?e.words[g.at]:null;if(w&&!kept(e.segs,w)){log.push(`Grafik bei Wort ${g.at} übersprungen: die Stelle ist rausgeschnitten`);continue}
-  const hit=e.ov.find(x=>x.s===o.s&&x.t<o.t+o.d&&o.t<x.t+x.d);if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o)}catch(x){log.push(x.message)}
+  const near=()=>e.ov.find(x=>x.s===o.s&&x.t<o.t+o.d&&o.t<x.t+x.d);let hit;
+  while((hit=near())&&fresh.has(hit)&&Math.abs(hit.t-o.t)>=1.6){const a=hit.t<o.t?hit:o,b=a===o?hit:o;a.d=r3(b.t-a.t-.1)}
+  if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o);fresh.add(o)}catch(x){log.push(x.message)}
  e.ov.sort((a,b)=>a.s-b.s||a.t-b.t);
+ if(d.turn)TURNS[d.turn]?e.E.turn=d.turn:log.push(`Übergang "${d.turn}" gibt es nicht. Möglich: ${Object.keys(TURNS).join(", ")}`);
  if(Number(d.speed))e.E.speed=Math.min(1.5,Math.max(.8,Number(d.speed)));
  if(typeof d.hook==="string"){e.E.hookText=d.hook.slice(0,200);e.E.hook=!!d.hook.trim()}
  if(!e.segs.some(g=>g.on)){log.push("Es wäre nichts übrig geblieben, die Kürzungen wurden nicht übernommen");e.segs=ed.segs;e.cuts=ed.cuts}
  return{edit:e,log}}
 // Kurzanleitung für Claude, aus der Liste der Vorlagen erzeugt
-const help=GFX=>Object.entries(GFX).filter(([k])=>k!=="bild").map(([k,t])=>`${k}: ${t.use}. Felder: ${t.fields.map(([f,l])=>`${f} (${l})`).join(", ")}`).join("\n");
+const help=GFX=>Object.entries(GFX).filter(([,t])=>!needsPic(t)).map(([k,t])=>`${k}: ${t.use}. Felder: ${t.fields.map(([f,l])=>`${f} (${l})`).join(", ")}`).join("\n");
 /* Transkript mit Wortnummern, wie Claude es liest. Rausgeschnittenes steht in ~Tilden~ */
 function transcript(ed){return lines(ed.words).map(l=>{let o="",off=false;for(let i=l.i;i<=l.j;i++){const w=ed.words[i],k=kept(ed.segs,w);if(!k&&!off){o+=" ~";off=true}else if(k&&off){o+="~ ";off=false}else o+=" ";o+=`${w.w}[${i}]`}return`${l.a.toFixed(1)}s${l.s?` (Clip ${l.s+1})`:""}:${o}${off?"~":""}`}).join("\n")}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
-return{help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+/* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
+// Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
+function units(words, segs) {
+  const out = [];
+  for (const l of lines(words)) {
+    const p = out.at(-1), w = words[l.i - 1];
+    if (p && p.s === l.s && !/[.!?…]["“”]?$/.test(w.w) && l.a - w.b <= .8) { p.j = l.j; p.b = l.b } else out.push({ ...l });
+  }
+  return out.filter(u => words.slice(u.i, u.j + 1).some(w => kept(segs, w)));
+}
+const between = (segs, s, a, b) => segs.reduce((n, g) => g.on && g.s === s ? n + Math.max(0, Math.min(g.b, b) - Math.max(g.a, a)) : n, 0);
+const clipInfo = (words, segs, c) => ({ a: words[c.i].a, b: words[c.j].b, sec: between(segs, words[c.i].s, words[c.i].a, words[c.j].b) });
+// Wer so anfängt, setzt etwas voraus, das davor gesagt wurde
+const TIED = /^(und|aber|oder|denn|weil|also|dann|deshalb|deswegen|darum|außerdem|danach|trotzdem|dadurch|damit|dabei|dazu|davon|dafür|dagegen|sondern|er|sie|es|der|die|das|dies|diese|dieser|dieses|genau|ja|nein|okay|ähm?)$/i;
+// „Der größte Fehler …“ und „Das Problem …“ sind trotzdem gute Anfänge: Artikel mit Hauptwort
+const tied = (words, u) => { const [a, b, c] = [0, 1, 2].map(k => words[u.i + k]?.w || ''), up = /^[„“"]?\p{Lu}/u; return TIED.test(norm(a)) && !(/^(der|die|das|dies\w*)$/i.test(norm(a)) && (up.test(b) || up.test(c))) };
+function clips(words, segs, { min = 20, max = 60, best = 35, count = 6 } = {}) {
+  const U = units(words, segs), text = u => words.slice(u.i, u.j + 1).map(w => w.w), all = [];
+  U.forEach((u, x) => {
+    if (tied(words, u)) return;
+    const T = text(u), gap = x && U[x - 1].s === u.s ? u.a - U[x - 1].b : 2, why = [];
+    let score = 0;
+    if (/\?["“”]?$/.test(T.at(-1))) { score += 2; why.push('Beginnt mit einer Frage') }
+    if (/\b(fehler|problem|niemand|keiner|nie|geheimnis|trick|warum|wichtigste|größte|schlimmste|beste|einfachste|stell dir|wenn du)\b/i.test(T.join(' '))) { score += 2; why.push('Der erste Satz macht neugierig') }
+    if (T.some(w => /\d/.test(w))) { score += 1; why.push('Beginnt mit einer Zahl') }
+    if (gap >= 1) { score += 1; if (x && !why.length) why.push('Davor ist eine Pause, hier fängt etwas Neues an') }
+    if (T.length > 20) score -= 1;
+    let jumps = 0;
+    for (let y = x; y < U.length && U[y].s === u.s; y++) {
+      // Eine lange Pause mittendrin heißt meist: danach kommt ein anderes Thema oder der Abschied
+      if (y > x && U[y].a - U[y - 1].b >= 1.5) jumps++;
+      const e = U[y], sec = between(segs, u.s, u.a, e.b), next = U[y + 1]; if (sec > max) break; if (sec < min || !/[.!?…]["“”]?$/.test(words[e.j].w)) continue;
+      // Geht der Gedanke danach weiter, fehlt am Ende vermutlich die Pointe
+      const open = next && next.s === e.s && tied(words, next), rest = next && next.s === e.s ? next.a - e.b : 2;
+      all.push({ i: u.i, j: e.j, why: why[0] || '', score: score - jumps * 2 - (open ? 2 : 0) + (rest >= 1 ? 1 : 0) - (/\?["“”]?$/.test(words[e.j].w) ? 1 : 0) - Math.abs(sec - best) / 15 });
+    }
+  });
+  const out = [];
+  for (const c of all.sort((a, b) => b.score - a.score || a.i - b.i)) if (out.length < count && out.every(o => c.j < o.i || c.i > o.j)) out.push(c);
+  return out.sort((a, b) => a.i - b.i).map(({ i, j, why }) => ({ i, j, why }));
+}
+// Anfang (a) oder Ende (b) um einen Satz verschieben. Ohne Ergebnis, wenn es nicht weitergeht
+function moveClip(U, words, c, side, d) {
+  const x = U.findIndex(u => c.i >= u.i && c.i <= u.j), y = U.findIndex(u => c.j >= u.i && c.j <= u.j), nx = side === 'a' ? x + d : x, ny = side === 'b' ? y + d : y;
+  return U[nx] && U[ny] && nx <= ny && U[nx].s === U[ny].s ? { i: U[nx].i, j: U[ny].j } : null;
+}
+// Eigener Schnitt für die Wörter i bis j: alles andere ist rausgeschnitten, lässt sich aber zurückholen
+function clip(ed, i, j, { id, from, hook }) {
+  const W = ed.words, s = W[i].s, prev = W[i - 1]?.s === s ? W[i - 1].b : 0, next = W[j + 1]?.s === s ? W[j + 1].a : Infinity;
+  const a = r3(Math.max(prev, W[i].a - .15, 0)), b = r3(Math.min(next, W[j].b + .35)), END = 1e5, ends = ed.segs.reduce((m, g) => Math.max(m, g.s), 0), cuts = [...(ed.cuts || [])];
+  for (let k = 0; k <= ends; k++) if (k !== s) cuts.push({ s: k, a: 0, b: END, on: false });
+  if (a > 0) cuts.push({ s, a: 0, b: a, on: false }); cuts.push({ s, a: b, b: END, on: false });
+  // Ein paar Wörter davor und danach bleiben im Text, damit sich die Ränder noch verschieben lassen
+  const near = W.slice(Math.max(0, i - 60), j + 61).filter(w => w.s === s).map(w => ({ ...w }));
+  return { ...ed, from: ed.from || from, cuts: cuts.slice(-600), segs: applyCuts(ed.segs, cuts.slice(-ends - 2)), words: near, ov: (ed.ov || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, v: { ...o.v }, id: id() })), E: { ...ed.E, hook: false, hookText: hook || '' }, text: W.slice(i, j + 1).map(w => w.w).join(' '), heard: true, rev: id() };
+}
+// Der erste Satz einer Stelle, gekürzt auf eine Zeile
+const firstLine = t => { const s = (t.match(/^.*?[.!?…](?=\s|$)/)?.[0] || t).replace(/[.…]+$/, ''); return s.length > 80 ? s.slice(0, 78).replace(/\s+\S*$/, '') + ' …' : s };
+/* Schreibweisen: Namen und Fachwörter, die sich die Spracherkennung falsch merkt. Regeln: [[gehört, richtig]]. Satzzeichen am Wort bleiben stehen */
+const EDGE = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su, bare = w => String(w || '').match(EDGE)[2];
+function spell(words, rules) {
+  const map = new Map((rules || []).map(([a, b]) => [norm(a), b])); let n = 0;
+  for (const w of words) { const to = map.get(norm(w.w)); if (!to) continue; const [, a, , z] = w.w.match(EDGE), neu = a + to + z; if (neu !== w.w) { w.w = neu; n++ } }
+  return n;
+}
+// Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
+const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
+return{units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

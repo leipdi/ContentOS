@@ -39,6 +39,8 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `app/` ist die Oberfläche: normale Skripte mit gemeinsamem globalem Bereich. Die Reihenfolge in `index.html` zählt. `local.js` bindet der Server selbst vor `main.js` ein und stellt Speicher, Claude und Dateien bereit.
 - `app/shared.js`, `app/edit.js` und `app/merge.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
 - Ein Schnitt ist Text und Zahlen, nie ein verändertes Video. Neue Schnittfunktionen gehören zuerst in `edit.js`, dann in Oberfläche und MCP.
+- `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
+- `handy/` ist die Handyseite: statisch, ohne Server, spricht direkt mit Supabase. `handy/bauen.mjs` stellt sie zusammen und nimmt `app/shared.js` und `app/merge.js` mit. Sie wird nur von Hand über den Ablauf „Handyseite“ veröffentlicht.
 - `desktop/main.js` ist die Hülle für die Windows-App: Fenster, Menü, Rechte, Downloads. Sie startet denselben Server aus `src/`. `bauen.mjs` beschreibt den Installer, `test/desktop.mjs` prüft ihn auf GitHub („Desktop-App“).
 
 ## Stolperfallen
@@ -48,6 +50,9 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - Oberfläche und MCP-Server sind getrennte Prozesse auf demselben Ordner. Im Server nichts zwischenspeichern. Vorhandene Einträge nur mit `store.change` oder `store.merge` ändern, nie mit `get` und danach `set`, sonst geht verloren, was der andere Prozess gerade schreibt.
 - Die Oberfläche schickt nur geänderte Felder (`Merge.diff` gegen `base` in `core.js`). Jeder Eintrag hat eine Versionsnummer `v`, die nur `store.js` hochzählt.
 - `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
+- Ein neuer Bereich in `store.js` (`COLS`) muss auch in `supabase/schema.sql` erlaubt werden, sonst weist die Datenbank ihn ab.
+- Neue Listen, an die zwei Geräte etwas anhängen dürfen, gehören in `GROW` in `app/merge.js`. Sonst fragt der Abgleich nach.
+- Die Anmeldung liegt in `~/.contentos` und darf weder in den Datenordner noch in die Oberfläche gelangen.
 - Der Server hört nur auf `127.0.0.1` und prüft Host, Origin und `X-ContentOS: 1`. Das nicht lockern.
 - Die Köpfe `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` braucht die Spracherkennung. Fremde Skripte laden damit nur eingeschränkt.
 - Claude-Knöpfe laufen mit `--safe-mode`. Die Claude-Leiste nicht, weil `--safe-mode` MCP abschaltet. Ihre Schutzschalter stehen in `src/claude.js` in `agent()`.

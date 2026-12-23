@@ -46,7 +46,7 @@ export class Store {
       const cur = await this.get(col, id); if (!cur && !create) throw new DataError('not_found', 'Diesen Eintrag gibt es nicht mehr');
       const { doc, conflicts } = Merge.apply(cur || {}, c, gentle), out = Array.from(conflicts, x => ({ field: x.field, other: x.other }));
       if (cur && Merge.empty(Merge.diff(cur, doc))) return { doc: cur, conflicts: out };
-      if (cur && out.length && !gentle) await write(path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`), JSON.stringify(cur, null, 1));
+      if (cur && out.length && !gentle) await write(path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.fassung.json`), JSON.stringify(cur, null, 1));
       return { doc: await this.put(col, id, doc, cur), conflicts: out };
     });
   }
@@ -55,8 +55,8 @@ export class Store {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new DataError('invalid_argument', 'Ein Eintrag muss ein Objekt sein');
     const next = { ...doc, id, v: Math.max(Number(cur?.v) || 0, Number(doc.v) || 0) + 1 }, text = JSON.stringify(next, null, 1);
     if (text.length > 1024 * 1024) throw new DataError('invalid_argument', 'Der Eintrag ist zu groß');
-    if (this.log) await this.note(col, id, cur);
-    await write(this.file(col, id), text); return next;
+    if (this.log) await this.note(col, id, cur, next);
+    await write(this.file(col, id), text); if (!cur) await this.undrop(col, id); return next;
   }
   // Sperre pro Eintrag, gilt auch zwischen Oberfläche und MCP-Server. Eine liegengebliebene Sperre verfällt nach 10 Sekunden
   async lock(col, id, fn) {
@@ -70,12 +70,19 @@ export class Store {
     try { return await fn() } finally { await retry(() => fs.rm(f, { force: true })).catch(() => {}) }
   }
   // Arbeitet Claude in der App, merkt sich das Protokoll den Stand davor. Daraus wird „Rückgängig“
-  async note(c, id, before) { await fs.appendFile(this.log, JSON.stringify({ c, id, before: before || null }) + '\n') }
+  async note(c, id, before, after) { await fs.appendFile(this.log, JSON.stringify({ c, id, before: before || null, after }) + '\n') }
   // Gelöschtes landet im Papierkorb und wird nach 30 Tagen beim Start entfernt
   async del(col, id) {
-    const f = this.file(col, id);
-    await this.lock(col, id, async () => { try { await retry(() => fs.rename(f, path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e } });
+    await this.lock(col, id, () => this.drop(col, id));
   }
+  // Nur innerhalb von lock aufrufen
+  async drop(col, id) { try { await retry(() => fs.rename(this.file(col, id), path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e } }
+  // Hat jemand den Eintrag gelöscht, oder fehlt nur die Datei? Der Abgleich gibt nur echtes Löschen an andere Geräte weiter
+  async dropped(col, id) { return !!await this.trash(col, id) }
+  // Der Eintrag ist wieder da: das frühere Löschen gilt nicht mehr. Die Kopien bleiben als alte Fassungen liegen
+  async undrop(col, id) { const dir = path.join(this.dir, 'papierkorb'), end = `_${col}_${id}`; for (const f of await fs.readdir(dir)) if (/^\d+_/.test(f) && f.slice(f.indexOf('_')) === end + '.json') await retry(() => fs.rename(path.join(dir, f), path.join(dir, f.slice(0, -5) + '.fassung.json'))).catch(() => {}) }
+  // Die jüngste gelöschte Fassung aus dem Papierkorb
+  async trash(col, id) { const f = (await fs.readdir(path.join(this.dir, 'papierkorb'))).filter(f => /^\d+_/.test(f) && f.slice(f.indexOf('_') + 1) === `${col}_${id}.json`).sort().at(-1); return f ? { at: Number(f.split('_')[0]), file: path.join(this.dir, 'papierkorb', f) } : null }
   async dump() { const d = { contentos: 2, am: new Date().toISOString() }; const broken = []; for (const c of COLS) d[c] = Object.values(await this.all(c, broken)); if (broken.length) d.fehlt = broken; return d }
   async broken() { return (await this.dump()).fehlt || [] }
 
@@ -96,7 +103,7 @@ export class Store {
     const old = Date.now() - 30 * 864e5; for (const f of await fs.readdir(path.join(this.dir, 'papierkorb'))) if (Number(f.split('_')[0]) < old) await fs.rm(path.join(this.dir, 'papierkorb', f)).catch(() => {});
   }
   async history() {
-    const out = []; for (const f of (await fs.readdir(path.join(this.dir, 'verlauf'))).filter(f => f.endsWith('.json')).sort().reverse()) try { const d = JSON.parse(await fs.readFile(path.join(this.dir, 'verlauf', f), 'utf8')); out.push({ file: f, label: new Date(d.am).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + (f.includes('_') ? ' (vor dem Zurückholen)' : ''), posts: d.posts.length, fehlt: d.fehlt?.length || 0 }) } catch {}
+    const out = []; for (const f of (await fs.readdir(path.join(this.dir, 'verlauf'))).filter(f => f.endsWith('.json')).sort().reverse()) try { const d = JSON.parse(await fs.readFile(path.join(this.dir, 'verlauf', f), 'utf8')); out.push({ file: f, label: new Date(d.am).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + (f.includes('_konto') ? ' (vor dem Verbinden mit dem Konto)' : f.includes('_') ? ' (vor dem Zurückholen)' : ''), posts: d.posts.length, fehlt: d.fehlt?.length || 0 }) } catch {}
     return out;
   }
   async restore(file) {
@@ -122,7 +129,7 @@ export class Store {
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
 // Unter Windows sperren Virenscanner, Editoren oder Obsidian Dateien oft für einen Moment (EPERM, EBUSY). Dann kurz warten und noch einmal.
 async function retry(fn) { for (let i = 0; ; i++) try { return await fn() } catch (e) { if (i >= 6 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; await wait(40 * 2 ** i) } }
-async function write(file, text) {
+export async function write(file, text) {
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`; await fs.writeFile(tmp, text);
   try { await retry(() => fs.rename(tmp, file)) } catch (e) { try { await fs.writeFile(file, text) } finally { await fs.rm(tmp, { force: true }).catch(() => {}) } }
 }

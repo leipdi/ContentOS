@@ -61,26 +61,43 @@ function groups(words,pl,max=3){const o=[];for(const w of words){const mid=(w.a+
 /* ---------- Grafiken auf die geschnittene Zeit legen ---------- */
 // Eine Grafik hängt an einer Stelle im Original. Ist die Stelle weggeschnitten, rutscht sie auf den nächsten behaltenen Moment
 function place(ov,pl,P){const T=total(pl);return(ov||[]).map(o=>{const G=GFX[o.tpl];if(!G)return null;let p=pl.find(p=>p.s===o.s&&o.t>=p.a-.001&&o.t<p.b),at=p?p.at+Math.max(0,o.t-p.a):null;if(at==null){p=pl.filter(p=>p.s===o.s&&p.a>=o.t&&p.a-o.t<2.5).sort((a,b)=>a.a-b.a)[0];if(!p)return null;at=p.at}
- const dur=Math.min(o.d,T-at);if(dur<.5)return null;const voll=o.mode==="voll",spec={...o.v,tpl:o.tpl,dur,bg:voll?o.bg||"main":"none",back:o.back,stay:voll};return{o,at,dur,voll,scrim:voll?0:G.scrim??.5,snd:o.snd??G.snd,spec}}).filter(Boolean).sort((a,b)=>a.at-b.at)}
+ const dur=Math.min(o.d,T-at);if(dur<.5)return null;const voll=o.mode==="voll",spec={...o.v,tpl:o.tpl,dur,bg:voll?o.bg||"main":"none",back:o.back,stay:voll,...(voll?{}:{dx:o.x,dy:o.y,gr:o.gr})};return{o,at,dur,voll,scrim:voll?0:G.scrim??.5,snd:o.snd??G.snd,spec}}).filter(Boolean).sort((a,b)=>a.at-b.at)}
 
 /* ---------- Bild ---------- */
 const GRADES={natur:["Natürlich",""],klar:["Klar","contrast(1.07) saturate(1.14)"],warm:["Warm","sepia(.16) saturate(1.18) contrast(1.03)"],kino:["Kino","contrast(1.13) saturate(.8) brightness(.95)"],sw:["Schwarzweiß","grayscale(1) contrast(1.12)"]};
-const CAPS={mark:"Markiert",karaoke:"Mitlesen",color:"Farbwort",pop:"Aufpoppen",gross:"Ein Wort",tippen:"Getippt",box:"Kasten",plain:"Schlicht",fein:"Fein"};
+const CAPS={mark:"Markiert",karaoke:"Mitlesen",color:"Farbwort",pop:"Aufpoppen",gross:"Ein Wort",tippen:"Getippt",box:"Kasten",plain:"Schlicht",fein:"Fein",strich:"Unterstrichen",etikett:"Etikett",steigen:"Aufsteigen"};
 const asPic=v=>!v?null:v.src&&v.w?v:{src:v,w:v.videoWidth,h:v.videoHeight,rot:0};
 function pic(c,m,x,y,w,h){if(!m.rot)return c.drawImage(m.src,x,y,w,h);const q=m.rot%180;c.save();c.translate(x+w/2,y+h/2);c.rotate(m.rot*Math.PI/180);c.drawImage(m.src,q?-h/2:-w/2,q?-w/2:-h/2,q?h:w,q?w:h);c.restore()}
 // Unscharfer Hintergrund: klein weichzeichnen und groß ziehen, das ist um ein Vielfaches schneller als ein Weichzeichner in voller Größe
 const SB=[0,1].map(()=>document.createElement("canvas"));
 function soft_(c,m,W,H,kx,ky){const w=Math.round(W/12),h=Math.round(H/12),[a,b]=SB;for(const q of SB)if(q.width!==w||q.height!==h){q.width=w;q.height=h}const x=a.getContext("2d"),y=b.getContext("2d");x.imageSmoothingQuality="high";pic(x,m,(w-w*kx)/2,(h-h*ky)/2,w*kx,h*ky);y.filter=`blur(${Math.max(2,w*.035)}px)`;y.drawImage(a,-w*.06,-h*.06,w*1.12,h*1.12);c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.drawImage(b,0,0,W,H)}
+/* ---------- Übergänge zwischen Clips ---------- */
+// Beim Export liegt immer nur ein Bild vor. Deshalb besteht jeder Übergang aus zwei Hälften: eine am Ende des alten Clips, eine am Anfang des neuen
+const isTurn=(pl,i)=>i>0&&i<pl.length&&pl[i].s!==pl[i-1].s;
+const half=(pl,i)=>Math.min(.26,pl[i-1].len*.45,pl[i].len*.45);
+const turns=(E,pl)=>TURNS[E.turn]&&E.turn!=="hart"&&E.turn!=="blende"?pl.flatMap((p,i)=>isTurn(pl,i)?[{at:Math.max(0,p.at-(E.turn==="blitz"?.05:.22)),dur:.5,snd:E.turn==="blitz"?"tick":"wusch",spec:{}}]:[]):[];
+// q läuft von -1 über 0 (der Schnitt) bis 1, k ist die Stärke
+function turn(E,t,pl,i){if(!TURNS[E.turn]||E.turn==="hart")return null;for(const j of[i,i+1])if(isTurn(pl,j)){const h=half(pl,j),q=(t-pl[j].at)/h;if(h>.05&&q>-1&&q<1)return{q,k:1-Math.abs(q)}}return null}
+function turnOver(c,W,H,E,{q,k}){const P=E.P;
+ if(E.turn==="blitz"){c.fillStyle=`rgba(255,255,255,${(q<0?k**5:k**1.6).toFixed(3)})`;c.fillRect(0,0,W,H)}
+ else if(E.turn==="blende"){c.fillStyle=`rgba(0,0,0,${(k**1.4).toFixed(3)})`;c.fillRect(0,0,W,H)}
+ else if(E.turn==="kreis"){const R=Math.hypot(W,H)/2,r=R*(1-k)**.8;c.fillStyle=P.main;c.beginPath();c.rect(0,0,W,H);if(r>1){c.moveTo(W/2+r,H/2);c.arc(W/2,H/2,r,0,Math.PI*2,true)}c.fill()}
+ else if(E.turn==="flaeche"){const s=H*.12,x=v=>-s+(W+s*2)*clamp(v,0,1),band=(col,d)=>{const a=x(smooth(q-d)),b=x(smooth(1+q+d));if(b<=a)return;c.fillStyle=col;c.beginPath();c.moveTo(a+s,0);c.lineTo(b+s,0);c.lineTo(b-s,H);c.lineTo(a-s,H);c.closePath();c.fill()};band(P.main,.22);band(P.accent,0)}}
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder ausgelesenes Bild der aktuellen Quelle auf der richtigen Zeit
  const P=E.P,T=total(pl);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";
- if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);return}
+ if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);badge(c,W,H,E,t);return}
  const G=E.gfx||[],g=G.find(g=>t>=g.at&&t<g.at+g.dur),gt=g?t-g.at:0,cover=g?.voll?smooth(gt/.28)*(1-smooth((gt-g.dur+.24)/.24)):0,u=Math.min(W,H)/1080;
  if(cover<1){c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
   if(vw&&p){let z=(E.zoom&&i%2?1.12:1)*(E.scale||1);if(E.push)z*=1+.07*(t-p.at)/Math.max(2.5,p.len);if(E.hit&&E.hits)for(const h of E.hits)if(t>h.a-.05&&t<h.b+.7){z*=1+.09*smooth((t-h.a+.05)/.14)*(1-smooth((t-h.b-.3)/.4));break}
-   const gr=GRADES[E.grade]?.[1]||"";
+   const gr=GRADES[E.grade]?.[1]||"",U=turn(E,t,pl,i);if(U&&E.turn==="zoom")z*=1+(U.q<0?.7:.4)*U.k**3;
+   const shot=()=>{
    if(E.fit==="fit"&&Math.abs(vw/vh-W/H)>.02){const s=Math.max(W/vw,H/vh)*1.15;c.save();c.filter=gr||"none";soft_(c,m,W,H,vw*s/W,vh*s/H);c.restore();c.fillStyle="rgba(0,0,0,.42)";c.fillRect(0,0,W,H);const f=Math.min(W/vw,H/vh)*z;c.filter=gr||"none";pic(c,m,(W-vw*f)/2,(H-vh*f)/2,vw*f,vh*f)}
-   else{const s=Math.max(W/vw,H/vh)*z,w=vw*s,h=vh*s;c.filter=gr||"none";pic(c,m,(W-w)*(E.fx??.5),(H-h)*(E.fy??.5),w,h)}c.filter="none";
+   else{const s=Math.max(W/vw,H/vh)*z,w=vw*s,h=vh*s;c.filter=gr||"none";pic(c,m,(W-w)*(E.fx??.5),(H-h)*(E.fy??.5),w,h)}c.filter="none"};
+   // Schwenk: das Bild rast zur Seite, daneben steht es gespiegelt, mehrere Lagen verwischen die Bewegung
+   if(U&&E.turn==="schwenk"){const x=(U.q<0?-1:1)*W*.8*U.k**3,b=W*.16*U.k**2;for(let n=0;n<5;n++){const d=x+(n-2)*b*.4;c.save();c.globalAlpha=1/(n+1);c.translate(d,0);shot();c.translate(d<0?W*2:0,0);c.scale(-1,1);shot();c.restore()}}
+   else shot();
+   if(U)turnOver(c,W,H,E,U);
    if(E.grade==="kino"){const b=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,b);c.fillRect(0,H-b,W,b)}}}
  const f=`"${P.font}","Schibsted Grotesk",sans-serif`,wt=Motion.weight(P.font),tall=H>W*1.3;
  // Ganz bedeckende Grafik schiebt sich von unten ins Bild und nach oben wieder hinaus
@@ -90,14 +107,17 @@ function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder a
   const lh=S*1.42,y0=(tall?H*.16:H*.08);c.save();c.globalAlpha=e*o;c.translate(0,(1-e)*-60*u);c.textAlign="center";c.textBaseline="alphabetic";L.forEach((s,k)=>{const w=c.measureText(s).width+S*.8;c.fillStyle=P.accent;c.beginPath();c.roundRect((W-w)/2,y0+k*lh,w,lh+1,S*.2);c.fill()});c.fillStyle=Motion.con(P.accent,P.main)>=4.5?P.main:Motion.on(P.accent);L.forEach((s,k)=>c.fillText(s,W/2,y0+k*lh+S*1.05));c.restore()}
  if(E.cap&&E.groups&&cover<.5){const g=E.groups.find(g=>t>=g.a-.02&&t<g.b);if(g)caption(c,W,H,E,t,g,u,f,wt)}
  if(E.bar&&T){c.fillStyle="rgba(255,255,255,.35)";c.fillRect(0,H-10*u,W,10*u);c.fillStyle=capColor(E);c.fillRect(0,H-10*u,W*clamp(t/T,0,1),10*u)}
+ badge(c,W,H,E,t);
 }
+// Werbekennzeichnung oben links, unter der Leiste der Apps. ad: {text, sec}, ohne sec bleibt sie das ganze Video stehen (siehe kooperationen.js)
+function badge(c,W,H,E,t){if(!E.ad||E.ad.sec&&t>=E.ad.sec)return;const u=Math.min(W,H)/1080,S=38*u,x=W*.055,y=H*(H>W*1.3?.1:.045);c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";c.font=`700 ${S}px "Schibsted Grotesk",sans-serif`;c.textAlign="left";c.textBaseline="middle";const w=c.measureText(E.ad.text).width;c.fillStyle="rgba(0,0,0,.78)";c.beginPath();c.roundRect(x,y,w+S*1.1,S*1.7,S*.35);c.fill();c.fillStyle="#fff";c.fillText(E.ad.text,x+S*.55,y+S*.9);c.restore()}
 // Ohne Projektfarbe wäre Weiß auf Weiß keine Hervorhebung, dann leuchtet sie gelb
 const capColor=E=>/^#[0-9a-f]{6}$/i.test(E.capCol||"")?E.capCol:E.P.own?E.P.accent:"#ffe04a";
 function caption(c,W,H,E,t,g,u,f,wt0){
  const P=E.P,st=E.capStyle,hi=capColor(E),hiInk=Motion.con(hi,P.main)>=4.5?P.main:Motion.on(hi),big=st==="gross",thin=st==="fein",wt=thin?600:wt0,S0=(E.capSize||78)*u*(big?1.75:1),mx=W*(big?.86:.84),cur=g.words.findLastIndex(w=>t>=w.a-.02);
- const it=g.words.map(w=>({w,s:E.capUp?w.w.toUpperCase():big?w.w.replace(/[.,;:]+$/,""):w.w,k:!!w.ref?.k})),M=S=>{c.font=`${wt} ${S}px ${f}`;const sp=c.measureText(" ").width*(st==="mark"?1.25:1);it.forEach(x=>{x.m=x.k&&!big&&st!=="box"&&!thin?1.14:1;if(x.m!==1)c.font=`${wt} ${S*x.m}px ${f}`;x.W=c.measureText(x.s).width;if(x.m!==1)c.font=`${wt} ${S}px ${f}`});return sp},len=(L,sp)=>L.reduce((a,x)=>a+x.W+sp,-sp);
+ const it=g.words.map(w=>({w,s:E.capUp?w.w.toUpperCase():big?w.w.replace(/[.,;:]+$/,""):w.w,k:!!w.ref?.k})),M=S=>{c.font=`${wt} ${S}px ${f}`;const sp=c.measureText(" ").width*(st==="mark"?1.25:st==="etikett"?1.75:1);it.forEach(x=>{x.m=x.k&&!big&&st!=="box"&&st!=="etikett"&&!thin?1.14:1;if(x.m!==1)c.font=`${wt} ${S*x.m}px ${f}`;x.W=c.measureText(x.s).width;if(x.m!==1)c.font=`${wt} ${S}px ${f}`});return sp},len=(L,sp)=>L.reduce((a,x)=>a+x.W+sp,-sp);
  let S=S0,sp=M(S),L=[it];if(len(it,sp)>mx&&it.length>2){let b=1,d=1e9;for(let i=1;i<it.length;i++){const q=Math.abs(len(it.slice(0,i),sp)-len(it.slice(i),sp));if(q<d){d=q;b=i}}L=[it.slice(0,b),it.slice(b)]}const mw=Math.max(...L.map(l=>len(l,sp)));if(mw>mx){S*=mx/mw;sp=M(S)}
- const lh=S*1.32,y=H*(E.capY??.68)-(L.length-1)*lh*.5,e=1-(1-clamp((t-g.a)/.14,0,1))**3,ov=big?1+.12*Math.sin(Math.PI*clamp((t-g.a)/.22,0,1)):1,z=(big?.6+.4*e:st==="tippen"||thin?1:.9+.1*e)*ov;
+ const lh=S*1.32,y=H*(E.capY??.68)-(L.length-1)*lh*.5,e=1-(1-clamp((t-g.a)/.14,0,1))**3,ov=big?1+.12*Math.sin(Math.PI*clamp((t-g.a)/.22,0,1)):1,z=(big?.6+.4*e:["tippen","etikett","steigen"].includes(st)||thin?1:.9+.1*e)*ov;
  c.save();c.translate(W/2,y);c.scale(z,z);c.textAlign="left";c.textBaseline="alphabetic";c.lineJoin="round";if(thin)c.globalAlpha=e;
  if(st==="box"){const w=Math.max(...L.map(l=>len(l,sp)));c.fillStyle=P.own?P.main:"rgba(16,15,20,.86)";c.beginPath();c.roundRect(-w/2-S*.4,-S*1.06,w+S*.8,S*1.5+(L.length-1)*lh,S*.26);c.fill()}
  const base=st==="box"?Motion.on(P.own?P.main:"#101014"):"#ffffff";
@@ -107,6 +127,12 @@ function caption(c,W,H,E,t,g,u,f,wt0){
   else if(st==="karaoke"){put(base);const p=clamp((t-q.w.a)/Math.max(.05,q.w.b-q.w.a),0,1);if(p>0){c.save();c.beginPath();c.rect(x-s*.05,yy-s*1.1,(q.W+s*.1)*p,s*1.5);c.clip();c.fillStyle=hi;c.fillText(q.s,x,yy);c.restore()}}
   else if(st==="pop"){if(past){const p=clamp((t-q.w.a+.02)/.2,0,1),k=p<1?1-Math.exp(-6*p)*Math.cos(9*p):1;c.save();c.translate(x+q.W/2,yy-s*.33);c.scale(.5+.5*k,.5+.5*k);c.translate(-x-q.W/2,-yy+s*.33);put(q.k||now?hi:base);c.restore()}}
   else if(st==="tippen"){if(past){const n=Math.ceil(q.s.length*clamp((t-q.w.a+.03)/Math.max(.06,(q.w.b-q.w.a)*.6),0,1)),all=q.s;q.s=all.slice(0,n);put(q.k?hi:base);if(now){const w=c.measureText(q.s).width;c.fillStyle=hi;c.fillRect(x+w+s*.06,yy-s*.82,s*.09,s*1)}q.s=all}}
+  // Ein Strich wie von Hand zieht sich unter dem gesprochenen Wort entlang
+  else if(st==="strich"){put(q.k?hi:base);const p=clamp((t-q.w.a+.02)/.18,0,1),o=now?1:past?1-clamp((t-q.w.b)/.2,0,1):0;if(p>0&&o>0){c.save();c.globalAlpha*=o;c.lineCap="round";for(const[col,w]of[["rgba(0,0,0,.9)",.22],[hi,.12]]){c.strokeStyle=col;c.lineWidth=s*w;c.beginPath();c.moveTo(x,yy+s*.25);c.quadraticCurveTo(x+q.W*p*.5,yy+s*.14,x+q.W*p,yy+s*.22);c.stroke()}c.restore()}}
+  // Jedes Wort klebt als eigener Streifen im Bild, leicht versetzt
+  else if(st==="etikett"){if(past){const p=1-(1-clamp((t-q.w.a+.03)/.16,0,1))**3,m=q.k||now;c.save();c.translate(x+q.W/2,yy-s*.33);c.rotate((i%2?1:-1)*.022);c.scale(1.25-.25*p,1.25-.25*p);c.globalAlpha*=p;c.fillStyle=m?hi:"#ffffff";c.beginPath();c.roundRect(-q.W/2-s*.15,-s*.6,q.W+s*.3,s*1.2,s*.08);c.fill();c.fillStyle=m?hiInk:"#16131f";c.fillText(q.s,-q.W/2,s*.33);c.restore()}}
+  // Wörter steigen hinter einer unsichtbaren Kante hoch
+  else if(st==="steigen"){if(past){const p=1-(1-clamp((t-q.w.a+.03)/.24,0,1))**4;c.save();c.beginPath();c.rect(x-s*.2,yy-s*1.15,q.W+s*.4,s*1.5);c.clip();c.translate(0,(1-p)*s*1.4);put(q.k||now?hi:base);c.restore()}}
   else if(st==="gross")put(q.k?hi:base);
   else if(st==="color")put(now||q.k?hi:base);
   else put(q.k?hi:base);
@@ -126,7 +152,7 @@ function mix(srcs,pl,E,len,music){
  if(E.level!==false){let s=0,k=0;for(let i=0;i<n;i+=1){const v=L[i]*L[i];if(v>1e-5){s+=v;k++}}if(k){const g=clamp(.13/Math.sqrt(s/k),.3,8);for(let i=0;i<n;i++){L[i]*=g;R[i]*=g}}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
  if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=E.musicVol??.12;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
- if(E.sfx!==false&&E.gfx?.length)Sfx.add(L,R,E.gfx,E.sfxVol??.4,sp);
+ if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...turns(E,pl)],E.sfxVol??.4,sp);
  for(let i=0;i<n;i++){L[i]=soft(L[i]);R[i]=soft(R[i])}return[L,R]}
 const soft=x=>Math.abs(x)<.8?x:Math.sign(x)*(.8+.19*Math.tanh((Math.abs(x)-.8)/.19));
 
@@ -183,5 +209,5 @@ function fcpxml(srcs,segs,name){const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":
  return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n <resources>\n  <format id="r0" frameDuration="${num}/${den}s" width="${srcs[0].w}" height="${srcs[0].h}"/>\n${srcs.map((s,i)=>`  <asset id="a${i}" name="${X(s.name)}" start="0s" duration="${q(s.dur)}" hasVideo="1" hasAudio="${s.audio?1:0}" format="r0" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="file:///${encodeURIComponent(s.name)}"/></asset>`).join("\n")}\n </resources>\n <library><event name="ContentOS"><project name="${X(name)}"><sequence format="r0" duration="${q(total(pl))}" tcStart="0s" tcFormat="NDF"><spine>\n${pl.map(p=>`  <asset-clip ref="a${p.s}" name="${X(srcs[p.s].name)}" offset="${q(p.at)}" start="${q(p.a)}" duration="${q(p.len)}" format="r0"/>`).join("\n")}\n </spine></sequence></project></event></library>\n</fcpxml>\n`}
 async function measureFps(s){const v=s.video;if(!v.requestVideoFrameCallback)return 30;const d=[];let l=null;await new Promise(r=>{const x=setTimeout(r,1500);const f=(_,m)=>{if(l!=null&&m.mediaTime>l)d.push(m.mediaTime-l);l=m.mediaTime;if(d.length>14){clearTimeout(x);r()}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f);v.play().catch(r)});v.pause();v.currentTime=0;if(d.length<4)return 30;const f=1/pct(d,.3);return[23.976,24,25,29.97,30,50,59.94,60].reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a)}
 const sample=(c,W,H,E,t,groups)=>{const g=groups.find(g=>t>=g.a-.02&&t<g.b);if(g){c.save();caption(c,W,H,E,t,g,Math.min(W,H)/1080,`"${E.P.font}","Schibsted Grotesk",sans-serif`,Motion.weight(E.P.font));c.restore()}};
-return{stretch,sample,place,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
+return{stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
 })();

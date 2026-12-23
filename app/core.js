@@ -1,5 +1,5 @@
 // Kern: Hilfen, Datenmodell, Speicherung (projects, posts, stats, formats, inspo), Claude-Anfragen
-// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → blitz → bot → numbers → start → main
+// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → blitz → bot → numbers → start → menu → main
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -15,6 +15,9 @@ const plain=o=>JSON.parse(JSON.stringify(o)),clampN=(x,a,b)=>Math.min(b,Math.max
 const icon=(d,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const arrow=d=>icon(d<0?"M15 5l-7 7 7 7":"M9 5l7 7-7 7",20);
 
+// Hell, dunkel oder wie das System. Gilt nur für diesen Computer
+const setMode=m=>{ls.set("mode",m);const r=document.documentElement;m?r.dataset.theme=m:delete r.dataset.theme};setMode(ls.get("mode",""));
+
 const COLOR=["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s6)","var(--s7)","var(--s8)"];
 let CH={};
 function channels(){const c=S.config.main||{},own=c.channels||[];CH={};[...Object.entries(CATALOG).map(([k,[n,up,upn]])=>({k,n,up,upn})),...own.map(o=>({k:o.id,n:o.n,up:/^https:/.test(o.up||"")?o.up:"",upn:o.n}))].forEach(x=>CH[x.k]={...x,s:x.n.slice(0,2).toUpperCase()});Object.assign(CH.instagram,{s:"IG"});Object.assign(CH.youtube,{s:"YT"});Object.assign(CH.tiktok,{s:"TT"});Object.assign(CH.linkedin,{s:"in"});const p=P(),mine=(p?.channels||[]).filter(k=>CH[k]);[...mine,...Object.keys(CH).filter(k=>!mine.includes(k))].forEach((k,i)=>CH[k].c=COLOR[Math.min(i,7)])}
@@ -29,7 +32,10 @@ const TODO={idee:["Schreib nur den ersten Satz","Schreib Hook und Skript","Schre
 const STAGE={idee:"skript",skript:"aufnahme",dreh:"schnitt",schnitt:"posten",bereit:"posten",live:"ergebnis"};
 
 
-const S={projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{},blitz:null};
+// Neue Funktionen in eigenen Dateien tragen hier ein, was beim Klick auf data-a und beim Absenden von data-s passiert
+const MORE={click:{},submit:{}};
+
+const S={tray:ls.get("tray",true),slim:ls.get("slim",false),projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{},blitz:null};
 let db=null,assets=null,sample=null,dl=null,limits=null,mcp=null,dict=null,desk=null;const dirty=new Map();
 
 /* ---------- Speichern: nur geänderte Felder, pro Eintrag immer nur ein Schreibvorgang gleichzeitig ---------- */
@@ -43,6 +49,13 @@ function save(col,o){
   e.v=o;
   e.t=setTimeout(()=>flush(k),500);
   dirty.set(k,e);
+  saved(col,o.id);
+}
+// Kleine Rückmeldung im offenen Post: wird gespeichert, ist gespeichert
+function saved(col,id){
+  const el=$("#sav");if(!el||col!=="posts"||id!==S.id)return;
+  const t=dirty.has("posts/"+id)?"Speichert …":"Gespeichert";
+  if(el.textContent!==t)el.textContent=t;
 }
 async function flush(k,leaving){
   const e=dirty.get(k);
@@ -50,7 +63,7 @@ async function flush(k,leaving){
   clearTimeout(e.t);
   if(!db){dirty.delete(k);return}
   const[col,id]=keyParts(k),sent=plain(e.v),known=base.get(k),c=Merge.diff(known,sent);
-  if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);return}
+  if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync();return}
   e.busy=true;
   try{
     const r=await db.doc(k).merge({...c,create:!known},leaving);
@@ -59,7 +72,7 @@ async function flush(k,leaving){
     const got=Merge.adopt(e.v,[sent,base.get(k)||sent],r.doc);
     base.set(k,r.doc);
     if(r.conflicts.length)clash(col,id,r.conflicts);
-    if(Merge.empty(Merge.diff(r.doc,e.v))){dirty.delete(k);unstash(k);if(col==="posts"&&id===X.id)edSync()}else flush(k);
+    if(Merge.empty(Merge.diff(r.doc,e.v))){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync()}else flush(k);
     if(got.length)refresh(col,id);
   }catch(x){
     e.busy=false;
@@ -80,7 +93,7 @@ async function del(col,id){
 const FIELD={title:"den Titel",hook:"den ersten Satz",beats:"das Skript",caption:"den Text",caps:"die Texte pro Kanal",tags:"die Hashtags",date:"das Datum",status:"den Status",edit:"den Schnitt",shots:"die Aufnahmeliste",metrics:"die Zahlen",learn:"die Erkenntnisse"};
 function clash(col,id,list){
   const what=[...new Set(list.map(x=>FIELD[x.field]||"einen Eintrag"))].join(" und ");
-  toast(`Claude oder ein anderes Fenster hat gleichzeitig ${what} geändert. Deine Fassung gilt.`,"Andere nehmen",()=>{
+  toast(`An anderer Stelle wurde gleichzeitig ${what} geändert. Deine Fassung gilt.`,"Andere nehmen",()=>{
     const o=S[col][id];if(!o)return;
     for(const x of list)if(x.other===null)delete o[x.field];else o[x.field]=plain(x.other);
     save(col,o);refresh(col,id);
@@ -129,7 +142,20 @@ async function catchUp(){
 addEventListener("visibilitychange",()=>{if(document.hidden)leave()});
 addEventListener("pagehide",leave);
 function note(t){const n=$("#note");n.hidden=!t;n.textContent=t||""}
-function toast(t,label,fn){const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{fn();d.remove()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);setTimeout(()=>d.remove(),label?7000:3500)}
+// Die letzte Änderung mit „Rückgängig“ bleibt eine Minute lang mit Strg+Z erreichbar, auch wenn die Meldung schon weg ist
+let UNDO=null;
+const LATER="Daran wurde inzwischen weitergearbeitet. Das bleibt, wie es ist.";
+// Einen Eintrag von now auf old zurückdrehen, aber nur die Felder, die seitdem niemand geändert hat. Liefert einen Hinweis, wenn etwas stehen blieb
+function unwind(col,id,old,now){
+  const q=S[col][id];if(!q)return"Den Eintrag gibt es nicht mehr.";
+  const c=Merge.diff(now,old),r=Merge.apply(plain(q),c,true);
+  for(const k of Object.keys(q))if(!(k in r.doc))delete q[k];
+  Object.assign(q,plain(r.doc));save(col,q);
+  return r.conflicts.length?LATER:"";
+}
+// Für „Rückgängig“: old ist die Kopie von vor der Änderung, der Stand danach ist der jetzige. then zeichnet neu
+function backTo(col,old,then){const now=plain(S[col][old.id]);return()=>{const t=unwind(col,old.id,old,now);then?.();return t}}
+function toast(t,label,fn){if(label==="Rückgängig"){const f=fn,me=UNDO={t,at:Date.now(),fn:()=>{if(UNDO===me)UNDO=null;return f()}};fn=()=>Promise.resolve(me.fn()).then(x=>{if(typeof x==="string"&&x)toast(x)})}const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{d.remove();fn()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);const bye=()=>d.matches(":hover,:focus-within")?setTimeout(bye,1500):d.remove();setTimeout(bye,label?7000:3500)}
 
 /* ---------- Ableitungen ---------- */
 const P=()=>S.projects[S.pid],projs=()=>Object.values(S.projects).sort((a,b)=>(a.order??9)-(b.order??9));

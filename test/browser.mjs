@@ -5,12 +5,15 @@
 import test, { before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import zlib from 'node:zlib';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { fakeSupabase } from './falsches-supabase.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(work, 'daten'), tone = path.join(work, 'stimme.wav');
@@ -29,9 +32,12 @@ async function until(what, get, right, ms = 8000) {
   assert.fail(`${what}. Zuletzt: ${JSON.stringify(v)?.slice(0, 400)}`);
 }
 const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
-const start = async () => {
-  server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js') }, stdio: ['ignore', 'pipe', 'inherit'] });
+const free = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
+const start = async () => { server = await launch(data, port) };
+const launch = async (data, port, env) => {
+  const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
+  return server;
 };
 const visit = async (context, hash = '') => {
   const p = await context.newPage(); p.setDefaultTimeout(15000);
@@ -46,9 +52,22 @@ function voice(file) {
   fs.writeFileSync(file, b);
 }
 
+// ZIP-Datei wie von YouTube Studio, mit gepackten Einträgen
+function zipOf(files) {
+  const out = [], dir = []; let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const n = Buffer.from(name), raw = Buffer.from(text), z = zlib.deflateRawSync(raw), l = Buffer.alloc(30), c = Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt32LE(z.length, 18); l.writeUInt32LE(raw.length, 22); l.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    out.push(l, n, z); dir.push(c, n); at += 30 + n.length + z.length;
+  }
+  const d = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(files).length, 10); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...out, d, e]);
+}
+
 before(async () => {
   voice(tone);
-  port = await new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
+  port = await free();
   await start();
   browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
   page = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', acceptDownloads: true }));
@@ -83,14 +102,30 @@ test('Idee festhalten, öffnen, Skript schreiben', async () => {
   await page.reload(); assert.equal(await page.inputValue('#p-hook'), 'Das glaubt dir keiner');
 });
 
+test('Lücken: leeres Feld antippen, Antwort wird zur Idee mit Thema und Format', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="itab"][data-id="luecken"]'); await page.click('.gaps [data-id="mythos|Mein Thema"]');
+  assert.match(await page.textContent('#dlg form'), /Irrtum über „Mein Thema“/); await page.fill('#gapt', 'Viel hilft viel'); await page.click('#dlg form .pri');
+  const p = await until('Idee nicht angelegt', () => post('Viel hilft viel'), Boolean); assert.deepEqual([p.format, p.pillar, p.status, p.beats.length], ['mythos', 'Mein Thema', 'idee', 5]);
+  await page.waitForSelector('.gaps [data-id="mythos|Mein Thema"]:has-text("1")');
+  const { id } = await post('Mein erster Post'); await page.goto(`http://localhost:${port}/#p-${id}`);
+});
+
 test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemeldet', async () => {
   const { id } = await post('Mein erster Post'); await stage('posten');
   await page.fill('#p-title', 'Neuer Titel'); await claude('update_post', { id, caption: 'Text von Claude' });
   const p = await until('Titel nicht gespeichert', () => read('posts', id), p => p.title === 'Neuer Titel'); assert.equal(p.caption, 'Text von Claude');
   await until('Text von Claude nicht im Feld', () => page.inputValue('#p-caption'), v => v === 'Text von Claude');
+  // Zwei Abschnitte desselben Skripts
+  await stage('skript'); const beats = (await read('posts', id)).beats.map(b => ({ name: b.k, text: b.x })); beats[2].text = 'Abschnitt von Claude'; await page.fill('#b-1', 'Abschnitt von mir'); await claude('update_post', { id, beats });
+  await until('Skript nicht zusammengeführt', () => read('posts', id), p => p.beats[1].x === 'Abschnitt von mir' && p.beats[2].x === 'Abschnitt von Claude'); await until('Abschnitt von Claude nicht im Feld', () => page.inputValue('#b-2'), v => v === 'Abschnitt von Claude'); await stage('posten');
   await page.fill('#p-caption', 'Meine Fassung'); await claude('update_post', { id, caption: 'Andere Fassung' });
   await page.click('#toast button:has-text("Andere nehmen")');
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
+});
+
+test('Skript-Check: Hinweis antippen markiert die Stelle, Überschreiben räumt ihn weg', async () => {
+  await stage('skript'); await page.fill('#b-1', 'Das ist eigentlich ganz leicht und klappt bei jedem Brett sofort'); await page.click('#skc [data-a="skgo"]:has-text("eigentlich")');
+  await page.keyboard.type('wirklich'); assert.match(await page.inputValue('#b-1'), /^Das ist wirklich ganz/); await page.waitForSelector('#skc p:has-text("Nichts aufgefallen")');
 });
 
 test('Tippen und sofort schließen: nichts geht verloren', async () => {
@@ -105,6 +140,17 @@ test('Löschen und zurückholen', async () => {
   await page.goto(`http://localhost:${port}/#p-${id}`); await page.click('.sthead details.menu summary'); await page.click('[data-a="delpost"]');
   await until('Post nicht gelöscht', () => post('Kann weg'), p => !p);
   await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', () => post('Kann weg'), Boolean);
+});
+
+test('Zahlen aus einer Datei: ZIP von YouTube zuordnen, übernehmen, zurücknehmen', async () => {
+  const { id } = await post('Kann weg'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.click('[data-a="import"] >> nth=0');
+  const csv = 'Content,Video title,Video publish time,Views,Average view duration\nTotal,,,1500,0:00:20\nabc,Kann weg,"Sep 3, 2026","1,200",0:00:21\nxyz,Altes Video,"Aug 1, 2026",300,0:00:12\n';
+  await page.setInputFiles('#imfile', { name: 'Export.zip', mimeType: 'application/zip', buffer: zipOf({ 'Totals.csv': 'Date,Views\n2026-09-01,5\n', 'Table data.csv': csv }) });
+  await page.waitForSelector('.imrow >> nth=1'); assert.equal(await page.inputValue('#imch'), 'youtube'); assert.equal(await page.inputValue('[data-impick="0"]'), id); assert.equal(await page.inputValue('[data-impick="1"]'), 'neu');
+  await page.click('[data-a="imapply"]');
+  const p = await until('Zahlen nicht eingetragen', () => read('posts', id), p => p.metrics?.youtube); assert.deepEqual([p.metrics.youtube, p.status, p.date, p.ext.youtube], [{ views: 1200, watch: 21 }, 'live', '2026-09-03', 'abc']);
+  await until('Altes Video nicht angelegt', () => post('Altes Video'), q => q?.metrics.youtube.views === 300);
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurückgenommen', async () => [(await read('posts', id)).status, await post('Altes Video')], ([s, q]) => s === 'idee' && !q);
 });
 
 let blitz;
@@ -132,8 +178,48 @@ test('Schneiden: Wort löschen, Rückgängig, Schnitt übersteht das Neuladen', 
 });
 
 test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () => {
-  await claude('edit_video', { id: blitz, remove: [[8, 8]], strong: [6] });
+  // Auch dann, wenn die App den Post gerade selbst speichern wollte, ohne dass sich etwas geändert hat
+  await page.evaluate(() => save('posts', S.posts[X.id])); await claude('edit_video', { id: blitz, remove: [[8, 8]], strong: [6] });
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
+});
+
+test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
+  const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
+  const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');
+  await page.goto(`http://localhost:${port}/#p-${blitz}`); await page.click('.sthead details.menu summary'); await page.selectOption('#p-deal', { label: 'Leimfabrik' }); await page.keyboard.press('Escape'); await stage('posten');
+  await page.fill('#p-caption', 'Mein Test'); await page.click('[data-a="admark"]'); await until('Text nicht gekennzeichnet', () => read('posts', blitz), p => p.caption === 'Werbung | Mein Test' && p.deal); await page.waitForSelector('.adn:has-text("Als Werbung gekennzeichnet")');
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length); assert.ok(await pixel() > ohne + 50, 'Kennzeichnung fehlt im Bild');
+});
+
+test('Grafik im Vorschaubild verschieben, Größe ändern, zurücksetzen', async () => {
+  const ov = async () => (await read('posts', blitz)).edit.ov.at(-1);
+  await page.click('[data-a="et"][data-id="grafik"]'); await page.click('[data-a="ovadd"][data-id="zeigen"]'); await page.waitForSelector('.ovpos'); await until('Grafik nicht gespeichert', ov, o => o?.tpl === 'zeigen');
+  const b = await page.locator('#ev').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + b.width * .1, y + b.height * .05, { steps: 4 }); await page.mouse.move(x + b.width * .2, y + b.height * .1, { steps: 4 }); await page.mouse.up();
+  let o = await until('Platz nicht gespeichert', ov, o => o.x); assert.ok(Math.abs(o.x - .2) < .02 && Math.abs(o.y - .1) < .02, JSON.stringify(o)); assert.equal(await page.evaluate(() => X.play), false, 'Ziehen darf nicht abspielen');
+  await page.locator('[data-ovs="gr"]').fill('1.4'); await until('Größe nicht gespeichert', ov, o => o.gr === 1.4);
+  await page.click('[data-a="ovpos"]'); await until('Platz nicht zurückgesetzt', ov, o => o.x == null && o.gr == null); await page.keyboard.press('Control+z'); await until('Rückgängig wirkt nicht', ov, o => o.gr === 1.4); await page.click('[data-a="ovdel"]'); await until('Grafik nicht entfernt', async () => (await read('posts', blitz)).edit.ov.length, n => n === 0);
+});
+
+test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {
+  // Acht Sekunden Testaufnahme sind kein langes Video. Deshalb hier mit kleineren Grenzen und eigenem Text
+  await page.evaluate(() => { X.heard = true; const d = X.srcs[0].dur, t = 'Warum hält das nicht? Weil es trocken ist. Der Trick ist ganz einfach. Nimm weniger davon.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); MORE.click.clips(); X.clips.list = withTitles([{ i: 0, j: 7 }, { i: 8, j: 12 }]); clipSheet() });
+  await page.click('[data-a="clipedge"][data-id="1,b,1"]'); assert.match(await page.textContent('.clipc:nth-of-type(2) blockquote'), /einfach\. Nimm weniger davon\.$/); await page.uncheck('#clip-on-0'); await page.fill('#clip-t-1', 'Der kurze Trick'); await page.click('[data-a="clipgo"]');
+  const p = await until('Kurzes Video nicht angelegt', () => post('Der kurze Trick'), Boolean), len = e => e.segs.filter(s => s.on).reduce((a, s) => a + s.b - s.a, 0); assert.equal(p.edit.from, blitz); assert.ok(len(p.edit) < p.edit.durs[0] * .7);
+  await page.click('[data-a="clipopen"]'); await page.waitForFunction(id => X.id === id && document.querySelector('#ev'), p.id, { timeout: 30000 }); await page.click('[data-a="et"][data-id="text"]'); assert.equal(await page.locator('#tx [data-w="0"].off').count(), 1);
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); assert.deepEqual(await page.evaluate(() => [X.id, X.srcs.length]), [p.id, 1]);
+  await until('Schnitt verändert', () => read('posts', p.id), q => q.edit.from === blitz && Math.abs(len(q.edit) - len(p.edit)) < .01);
+  await page.goto(`http://localhost:${port}/#p-${blitz}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && document.querySelector('#ev'), blitz, { timeout: 30000 });
+  // Wird das Original neu gedreht, behält das kurze Video die alte Aufnahme
+  const alt = await page.evaluate(async ([from, id]) => { await loadTakes(S.posts[from]); const n = Object.values(R.takes)[0].blob.size; passTakes(from); R.takes[7] = { blob: new Blob(['neu']) }; await new Promise(r => setTimeout(r, 300)); const t = await idb.get(id); delete R.takes[7]; return [Object.keys(t).length, Object.values(t)[0].blob.size === n] }, [blitz, p.id]);
+  assert.deepEqual(alt, [1, true]); await until('Kurzes Video hängt noch am Original', () => read('posts', p.id), q => !q.edit.from);
+});
+
+test('Schreibweise merken: ein Wort berichtigen, überall übernehmen, wieder entfernen', async () => {
+  await page.evaluate(() => { change(() => { X.words[1].w = 'Leimkraft,'; X.words[4].w = 'leimkraft.' }); edDraw() });
+  await page.dblclick('#tx [data-w="1"]'); await page.fill('.wed', 'LeimKraft,'); await page.keyboard.press('Enter'); await page.click('#toast button:has-text("Immer so schreiben")');
+  assert.deepEqual(await page.evaluate(() => [X.words[1].w, X.words[4].w]), ['LeimKraft,', 'LeimKraft.']);
+  const pid = await page.evaluate(() => S.posts[X.id].project); await until('Schreibweise nicht gespeichert', () => read('projects', pid), p => p.spell?.length === 1 && p.spell[0][1] === 'LeimKraft');
+  await page.click('summary:has-text("Schreibweisen (1)")'); await page.click('[data-a="spelldel"]'); await until('Schreibweise noch da', () => read('projects', pid), p => !p.spell.length);
 });
 
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
@@ -151,6 +237,107 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
   assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
 });
 
+test('Grafiken: jede Vorlage zeichnet in jedem Format, mit Beispiel, leer und mit zu viel Text', async () => {
+  const bad = await page.evaluate(async () => {
+    const P = { main: '#1d2b53', accent: '#ffd166', font: 'Schibsted Grotesk', own: true, logo: null, pic: () => null }, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), out = [];
+    for (const [k, G] of Object.entries(GFX)) for (const [W, H] of Object.values(Motion.FORMATS)) for (const kind of ['beispiel', 'leer', 'viel']) {
+      const v = Object.fromEntries(G.fields.map(([f, , ty, d]) => [f, ty.startsWith('select') ? d : kind === 'leer' ? '' : kind === 'viel' ? Array(12).fill('Donaudampfschifffahrt 123.456').join('\n') : d])); c.width = W / 8; c.height = H / 8;
+      try { for (const t of [0, .4, G.dur * .66, G.dur - .01]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); Motion.draw(x, c.width, c.height, t, { ...v, tpl: k, dur: G.dur, bg: 'none' }, P); if (kind === 'beispiel' && t > 1 && t < G.dur - .1 && !x.getImageData(0, 0, c.width, c.height).data.some(a => a)) out.push(`${k}: Bild ist leer`) } } catch (e) { out.push(`${k} (${kind}): ${e.message}`) }
+    }
+    // Lange Texte dürfen nirgends seitlich aus dem Bild laufen. Nur das Laufband soll das
+    const W0 = 'Geschäftsführerin für Öffentlichkeitsarbeit in Süddeutschland', real = x.fillText.bind(x); let who = '';
+    x.fillText = (s, a, b) => { const m = x.measureText(s), T = x.getTransform(), l = T.transformPoint({ x: a - m.actualBoundingBoxLeft, y: b }).x, r = T.transformPoint({ x: a + m.actualBoundingBoxRight, y: b }).x; if (String(s).trim() && (l < -c.width * .01 || r > c.width * 1.01)) out.push(`${who}: „${s}“ ragt hinaus`); real(s, a, b) };
+    for (const [k, G] of Object.entries(GFX)) if (k !== 'laufband') for (const [fm, [W, H]] of Object.entries(Motion.FORMATS)) { c.width = W / 4; c.height = H / 4; who = k + ' ' + fm; const v = Object.fromEntries(G.fields.map(([f, , ty, d]) => [f, ty.startsWith('select') ? d : ty === 'image' ? '' : f === 'num' ? '1.234.567' : ty === 'textarea' && f !== 'text' ? [W0 + ' 1250', 'Aufmerksamkeitsspanne 900', 'Ton 80'].join('\n') : W0])); Motion.draw(x, c.width, c.height, G.dur - .01, { ...v, tpl: k, dur: G.dur, bg: 'main', stay: true }, P) }
+    return [...new Set(out)];
+  });
+  assert.deepEqual(bad, []);
+});
+
+test('Übergänge: wirken nur am Wechsel zwischen zwei Clips, davor und danach bleibt das Bild unberührt', async () => {
+  const bad = await page.evaluate(() => {
+    const mk = col => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 90, 160); x.fillStyle = '#222'; x.fillRect(30, 40, 20, 60); return { src: c, w: 90, h: 160, rot: 0 } };
+    const V = [mk('#558866'), mk('#aa6644')], L = [{ s: 0, a: 0, b: 1, len: 1, at: 0 }, { s: 0, a: 2, b: 3, len: 1, at: 1 }, { s: 1, a: 0, b: 1, len: 1, at: 2 }], c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), out = []; c.width = 90; c.height = 160;
+    const shot = (turn, t) => { Cut.frame(x, 90, 160, { P: mp(), turn, fit: 'fill' }, t, L, V[t < 2 ? 0 : 1]); return x.getImageData(0, 0, 90, 160).data.join() };
+    for (const k of Object.keys(TURNS)) { for (const t of [.5, .99, 1.01, 1.5, 2.5]) if (shot(k, t) !== shot('hart', t)) out.push(`${k} ändert das Bild bei ${t}`); if (k !== 'hart') for (const t of [1.95, 2.05]) if (shot(k, t) === shot('hart', t)) out.push(`${k} fehlt bei ${t}`); if (Cut.turns({ turn: k }, L).length !== (k === 'hart' || k === 'blende' ? 0 : 1)) out.push(`${k}: falsche Geräusche`) }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+});
+
+test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speichern', async () => {
+  const f = async () => (await read('posts', film)).film; let film;
+  await claude('create_posts', { posts: [{ title: 'Ohne Kamera', beats: [{ name: 'Hook', text: 'Das geht ohne Kamera' }, { name: 'Erstens', text: 'Kein Licht nötig.' }, { name: 'Ende', text: 'Probierst du es aus?' }] }] });
+  await page.evaluate(() => document.querySelector('dialog[open]')?.close());
+  film = (await until('Post fehlt', () => post('Ohne Kamera'), Boolean)).id; await page.goto(`http://localhost:${port}/#p-${film}`); await stage('schnitt'); await page.click('[data-a="fopen"]');
+  await until('Film nicht gebaut', f, x => x?.scenes.length === 4); assert.equal(await page.locator('#fstrip [data-id]').count(), 4);
+  await page.fill('#fv-text', 'Ganz ohne Kamera'); await until('Text nicht gespeichert', f, x => x.scenes[0].v.text === 'Ganz ohne Kamera');
+  await page.click('#fstrip [data-id] >> nth=1'); await page.click('[data-a="fmove"][data-id="1"]'); await until('Szene nicht verschoben', f, x => x.scenes[2].tpl === 'punkt'); await page.click('[data-a="fundo"]'); await until('Rückgängig wirkt nicht', f, x => x.scenes[1].tpl === 'punkt');
+  await page.click('.fplus'); await page.click('[data-a="fnew"][data-id="symbol"]'); await until('Szene fehlt', f, x => x.scenes.length === 5 && x.scenes[2].tpl === 'symbol');
+  // Vorlage mit zwei Bildern: jedes landet in seinem Feld
+  await page.selectOption('[data-fs="tpl"]', 'schieber'); const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').fillRect(0, 0, 40, 40); return c.toDataURL('image/png').split(',')[1] });
+  for (const k of ['src', 'src2']) { await page.setInputFiles(`#fv-${k}`, { name: k + '.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await until('Bild fehlt: ' + k, f, x => x.scenes[2].v[k]) } await page.click('[data-a="fundo"]'); await page.click('[data-a="fundo"]'); await page.click('[data-a="fundo"]'); await until('Rückgängig bei Bildern', f, x => x.scenes[2].tpl === 'symbol');
+  // Stimme aus drei Tönen mit Pausen: Danach beginnt jede Szene mit ihrem Satz
+  await page.evaluate(() => { const r = 48000, b = new AudioBuffer({ length: r * 9, sampleRate: r }), d = b.getChannelData(0); for (const [a, e] of [[.3, 1.5], [3, 4.2], [6, 7.8]]) for (let i = a * r; i < e * r; i++) d[i] = Math.sin(i * .06) * .3; for (let i = 0; i < d.length; i++) d[i] += (Math.random() - .5) * .001; F.voice = { buf: b } });
+  await page.click('[data-a="ftab"][data-id="ton"]'); await page.click('[data-a="ffit"]'); await until('Szenen folgen der Stimme nicht', f, x => { const at = x.scenes.reduce((a, s) => [...a, a.at(-1) + s.d], [0]); return x.scenes.length === 5 && Math.abs(at[1] - 2.8) < .4 && at[3] > 5 && at[3] < 6.5 });
+  await page.evaluate(() => { F.voice = null }); await page.click('[data-a="ftab"][data-id="szene"]');
+  await claude('graphics_video', { id: film, trans: 'wischen', scenes: [{ tpl: 'plakat', v: { text: 'Hallo' }, d: 1.5 }, { tpl: 'liste', v: { text: 'Zwei', items: 'Eins\nZwei' }, d: 1.5, bg: 'accent' }] });
+  await until('Änderung von Claude nicht zu sehen', () => page.locator('#fstrip [data-id]').count(), n => n === 2); await page.waitForSelector('#toast:has-text("Claude hat das Video geändert")');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#frb')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer)).getChannelData(0).some(x => Math.abs(x) > .02)] }, raw.toString('base64'));
+  assert.ok(Math.abs(got[0] - 3.2) < .15, `${got[0]} s statt 3,2 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
+});
+
+test('Rückgängig trifft nur den richtigen Post und lässt spätere Änderungen stehen', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await page.waitForSelector('#view .wrap');
+  // Zwei Posts mit je einer Aufnahme
+  const [a, b] = await page.evaluate(async () => { const L = []; for (const n of [1, 2]) { const p = newPost({ title: 'Zurück ' + n, status: 'dreh', beats: [{ k: 'Hook', s: 3, x: 'Eins' }, { k: 'Ende', s: 3, x: 'Zwei' }] }); save('posts', p); await idb.set(p.id, { 0: { blob: new Blob(['x'.repeat(n)]), len: 1 } }); L.push(p.id) } return L });
+  for (const id of [a, b]) await until('Post fehlt', () => read('posts', id), Boolean);
+  const open = async (id, s) => { await page.evaluate(([id, s]) => openPost(id, s), [id, s]); await page.waitForFunction(([id, s]) => S.id === id && S.stage === s, [id, s]) };
+  const takes = id => page.evaluate(async id => Object.entries(await idb.get(id) || {}).map(([k, t]) => k + ':' + t.blob.size).join(), id), undo = () => page.keyboard.press('Control+z'), says = t => page.waitForSelector(`#toast:has-text("${t}")`);
+  // Aufnahmen verwerfen, Post wechseln, Strg+Z
+  await open(a, 'aufnahme'); await page.waitForFunction(id => R.pid === id && R.takes[0], a); await page.evaluate(() => A.deltakes()); await until('Aufnahme nicht verworfen', () => takes(a), x => !x);
+  await open(b, 'posten'); await page.evaluate(() => loadTakes(cur())); await undo(); await until('Aufnahme nicht zurück', () => takes(a), x => x === '0:1'); assert.equal(await takes(b), '0:2'); assert.equal(await page.evaluate(() => R.takes[0].blob.size), 2);
+  // Inzwischen neu aufgenommen: das Neue bleibt
+  await open(a, 'aufnahme'); await page.waitForFunction(id => R.pid === id && R.takes[0], a); await page.evaluate(() => A.deltakes()); await until('Aufnahme nicht verworfen', () => takes(a), x => !x);
+  await page.evaluate(async id => { R.takes = { 0: { blob: new Blob(['neu']), len: 1 } }; await idb.set(id, R.takes) }, a); await undo(); await says('neu aufgenommen'); assert.equal(await takes(a), '0:3');
+  // Film in einem Post bauen, zum anderen wechseln, Strg+Z
+  await page.evaluate(async ids => { for (const id of ids) { const p = S.posts[id]; p.film = { on: true, format: '9:16', scenes: [{ id: 'f' + id, tpl: 'plakat', d: 2, v: { text: id } }] }; save('posts', p) } }, [a, b]); await until('Film fehlt', () => read('posts', b), p => !!p.film);
+  await open(a, 'schnitt'); await page.waitForSelector('#fstrip'); await page.evaluate(() => FA.fauto()); await open(b, 'posten'); await undo(); await says('an derselben Stelle'); assert.equal((await read('posts', b)).film.scenes[0].id, 'f' + b);
+  await open(b, 'schnitt'); await page.waitForSelector('#fstrip'); await page.evaluate(() => UNDO?.fn()); assert.equal((await read('posts', b)).film.scenes[0].id, 'f' + b);
+  // Teil entfernen, danach weiterschreiben: das Geschriebene bleibt
+  await open(b, 'skript'); await page.evaluate(() => TA.beatdel(1)); await until('Teil noch da', () => read('posts', b), p => p.beats.length === 1); await page.evaluate(() => { cur().beats[0].x = 'Später'; up() }); await undo(); await says('weitergearbeitet'); assert.equal(await page.evaluate(() => cur().beats[0].x), 'Später');
+  // Ein ganzer Eintrag dreht nur zurück, was die Änderung selbst betraf
+  await page.evaluate(id => { const p = S.posts[id], old = plain(p); p.caption = 'Von Claude'; save('posts', p); toast('Texte geschrieben', 'Rückgängig', backTo('posts', old, redraw)); p.title = 'Neuer Titel'; save('posts', p) }, b);
+  await undo(); const p = await until('Text nicht zurückgenommen', () => read('posts', b), p => p.title === 'Neuer Titel' && !p.caption); assert.equal(p.title, 'Neuer Titel');
+  // Serie entfernen, Claude ändert die Zielgruppe, Strg+Z
+  const pid = await page.evaluate(() => { P().series = [{ id: 'weg', n: 'Weg', d: 1 }, ...(P().series || [])]; save('projects', P()); return S.pid }); await until('Serie fehlt', () => read('projects', pid), p => p.series?.[0]?.id === 'weg');
+  await page.evaluate(() => { A.serdel(0); DG.close() }); await until('Serie noch da', () => read('projects', pid), p => p.series?.[0]?.id !== 'weg');
+  await claude('save_project', { project: pid, audience: 'Neue Leute' }); await page.waitForFunction(() => P().audience === 'Neue Leute'); await undo(); const q = await until('Serie nicht zurück', () => read('projects', pid), p => p.series?.some(s => s.id === 'weg')); assert.equal(q.audience, 'Neue Leute');
+  await page.evaluate(ids => { P().series = P().series.filter(s => s.id !== 'weg'); save('projects', P()); ids.forEach(id => del('posts', id)) }, [a, b]);
+});
+
+test('Karussell als Video speichern', async () => {
+  await claude('create_posts', { posts: [{ title: 'Zum Wischen', format: 'karussell', beats: [{ name: 'Titelfolie', text: 'Drei Dinge' }, { name: 'Punkt 1', text: 'Erstens Licht' }, { name: 'Ende', text: 'Merk es dir' }] }] });
+  const id = (await until('Post fehlt', () => post('Zum Wischen'), Boolean)).id; await page.goto(`http://localhost:${port}/#p-${id}`); await stage('folien');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#kv')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, v.videoHeight] }, raw.toString('base64'));
+  assert.ok(Math.abs(got[0] - 6.6) < .15, `${got[0]} s statt 6,6 s`); assert.deepEqual(got.slice(1), [1080, 1350]); await page.waitForSelector('#kv:has-text("Als Video speichern")');
+});
+
+test('Muster: klarer Unterschied lässt sich als Erkenntnis merken', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.waitForSelector('#numf');
+  const made = await page.evaluate(() => { const ids = []; for (let i = 0; i < 14; i++) { const p = newPost({ title: 'Muster ' + i, hook: i % 2 ? 'Warum hält das nicht?' : 'So mache ich das in meiner Werkstatt immer', status: 'live', date: iso(add(new Date(), -5 - i)), metrics: { instagram: { views: (i % 2 ? 4000 : 900) + i * 10 } } }); save('posts', p); ids.push(p.id) } render(); return ids });
+  await page.click('[data-a="patlearn"][data-id="frage"]'); await until('Erkenntnis nicht gemerkt', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => L.some(l => /Frage als erster Satz bringt bei mir mehr/.test(l.t)));
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Erkenntnis nicht zurückgenommen', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => !L.length);
+  await page.evaluate(ids => Promise.all(ids.map(id => del('posts', id))), made); await until('Testposts nicht entfernt', posts, L => !L.some(p => p.title.startsWith('Muster')));
+});
+
+test('Mediakit: ausfüllen und als PDF speichern', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.fill('#n-followers', '1234'); await page.click('#numf .pri'); await page.click('[data-a="kit"]'); await page.fill('#kit-mail', 'post@example.org');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#kitf .pri')]); assert.match(file.suggestedFilename(), /Mediakit\.pdf$/); const raw = fs.readFileSync(await file.path()); assert.equal(raw.subarray(0, 5).toString(), '%PDF-'); assert.ok(raw.length > 20000);
+  await until('Angaben nicht gespeichert', async () => Object.values(await read('projects')), L => L.some(p => p.kit?.mail === 'post@example.org')); await page.click('[data-a="closedlg"]');
+});
+
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
   const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);
@@ -161,9 +348,125 @@ test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus un
   assert.deepEqual([p.name, p.channels, p.days, p.goal, p.font], ['Von Claude', ['youtube'], [3], 1, 'Anton']); assert.equal(q.hook, 'Schau dir das an'); assert.equal(q.pillar, 'Fragen'); assert.equal(q.beats[0].x, q.hook);
 });
 
+test('Aus Kommentaren werden Ideen: einfügen, anlegen, Kommentar steht im Post', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="asks"]');
+  await page.fill('#akt', '@anna\nvor 2 Tagen\nWie lange muss das trocknen?\nAntworten\n@ben\nToll gemacht!'); await page.click('[data-a="askmake"]:has-text("1 Idee anlegen")');
+  const p = await until('Idee nicht angelegt', () => post('Wie lange muss das trocknen?'), Boolean); assert.deepEqual([p.format, p.ask.by, p.beats[0].x, p.status], ['antwort', '@anna', p.title, 'idee']);
+  await page.click(`#ideas [data-id="${p.id}"]`); assert.match(await page.textContent('.askc'), /@anna.*trocknen/s);
+});
+
+test('Menü zu einem Post: Termin und Arbeitsstand ändern, alles lässt sich zurücknehmen', async () => {
+  const idea = 'Post aus dem Menü'; await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.waitForSelector('.ideas,.idea,#view .wrap');
+  await page.keyboard.press('n'); await page.fill('#qd', idea); await page.keyboard.press('Control+Enter'); const { id } = await until('Idee nicht gespeichert', () => post(idea), Boolean);
+  const row = `.idea[data-post="${id}"]`, now = () => read('posts', id);
+  await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); const { date } = await until('Kein Termin gesetzt', now, p => !!p.date);
+  await page.keyboard.press('Control+z'); await until('Strg+Z wirkt nicht', now, p => !p.date);
+  await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); await until('Kein Termin gesetzt', now, p => !!p.date); await page.click('#toast button'); await until('Rückgängig wirkt nicht', now, p => !p.date);
+  await page.click(row, { button: 'right' }); await page.focus('#pmenu [data-k="skript"]'); await page.keyboard.press('Enter'); await until('Arbeitsstand nicht geändert', now, p => p.status === 'skript');
+  await page.click('[data-a="nav"][data-id="plan"]'); await page.click('[data-a="pm"][data-id="monat"]');
+  await page.dragAndDrop(`.tray [data-post="${id}"]`, '.dc.today'); await until('Ziehen auf einen Tag plant nicht ein', now, p => p.date && p.date !== date);
+  await page.click(`.dc [data-post="${id}"]`, { button: 'right' }); await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#pmenu'));
+  await page.click(`.dc [data-post="${id}"]`, { button: 'right' }); await page.click('#pmenu [data-m="del"]'); await until('Post nicht gelöscht', posts, all => !all.some(p => p.id === id));
+});
+
+test('Skript: Teile umsortieren und entfernen, die Aufnahme wandert mit', async () => {
+  const id = await page.evaluate(() => { const p = newPost({ title: 'Teile ordnen', format: 'drei', beats: mkBeats(fmtOf('drei')) }); p.beats.forEach((b, i) => b.x = 'Text ' + i); save('posts', p); return p.id });
+  const text = async () => (await read('posts', id)).beats?.map(b => b.x.at(-1)).join(''); await until('Post nicht gespeichert', text, t => t === '01234');
+  await page.evaluate(id => idb.set(id, { 1: { blob: new Blob(['a']), len: 1 } }), id); const takes = () => page.evaluate(async id => Object.keys(await idb.get(id)).join(), id);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('skript'); await page.hover('.beat:has(#b-1)'); await page.click('[data-a="beatdown"][data-id="1"]');
+  await until('Reihenfolge nicht geändert', text, t => t === '02134'); await until('Aufnahme nicht mitgewandert', takes, k => k === '2');
+  await page.hover('.beat:has(#b-2)'); await page.click('[data-a="beatdel"][data-id="2"]'); await until('Teil nicht entfernt', text, t => t === '0234'); await until('Aufnahme bleibt übrig', takes, k => k === '');
+  await page.click('#toast button'); await until('Rückgängig wirkt nicht', text, t => t === '02134'); await until('Aufnahme kommt nicht zurück', takes, k => k === '2');
+  assert.equal(await page.textContent('#sav'), 'Gespeichert');
+});
+
+test('Darstellung: dunkel bleibt nach dem Neuladen', async () => {
+  await page.goto(`http://localhost:${port}/#mehr`); await page.check('[data-mode="dark"]'); await page.reload(); await page.waitForSelector('.sets');
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'); await page.check('[data-mode=""]'); assert.equal(await page.getAttribute('html', 'data-theme'), null);
+  await page.click('#setn button:has-text("Tastenkürzel")'); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")');
+  // Auch wenn die Seite beim Scrollen neu gezeichnet wird, bleibt der Abschnitt gewählt und zu sehen
+  await page.click('#setn button:has-text("Darstellung")'); await page.click('#setn button:has-text("Tastenkürzel")'); await page.evaluate(() => render()); await page.waitForTimeout(300); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")'); await page.waitForFunction(() => { const r = [...document.querySelectorAll('.sets>.panel h2')].find(h => h.textContent === 'Tastenkürzel').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight });
+});
+
+test('Aus Versehen geschlossen: Getipptes lässt sich zurückholen', async () => {
+  await page.goto(`http://localhost:${port}/#ideen`); await page.click('#quickbtn'); await page.fill('#qd', 'Fast verloren'); await page.keyboard.press('Escape');
+  await page.click('#toast button:has-text("Wieder öffnen")'); assert.equal(await page.inputValue('#qd'), 'Fast verloren'); await page.click('#dlg form button.pri');
+  const { id } = await until('Idee nicht gespeichert', () => post('Fast verloren'), Boolean); assert.ok(id);
+  await page.click('#quickbtn'); await page.keyboard.press('Escape'); assert.equal(await page.locator('#toast button:has-text("Wieder öffnen")').count(), 0);
+});
+
+test('Claude-Leiste: das Gespräch bleibt nach dem Neuladen, „Neu anfangen“ leert es', async () => {
+  await page.goto(`http://localhost:${port}/#heute`); await page.waitForSelector('.today-v'); await page.evaluate(() => { BOT.L = [{ me: 1, t: 'Frage' }, { t: 'Antwort' }]; keepBot() });
+  await page.reload(); await page.waitForSelector('.today-v'); await page.evaluate(() => botToggle(true)); assert.match(await page.textContent('#botl'), /Frage.*Antwort/s);
+  await page.click('[data-a="botnew"]'); assert.doesNotMatch(await page.textContent('#botl'), /Antwort/); await page.reload(); await page.waitForSelector('.today-v'); assert.equal(await page.evaluate(() => BOT.L.length), 0);
+});
+
+test('Schmale Leiste und Pfeiltasten', async () => {
+  const wide = () => page.evaluate(() => document.querySelector('#side').offsetWidth); await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="pm"][data-id="monat"]'); const full = await wide(), month = () => page.textContent('#view .head h2');
+  const now = await month(); await page.keyboard.press('ArrowRight'); assert.notEqual(await month(), now); await page.keyboard.press('ArrowLeft'); assert.equal(await month(), now);
+  await page.keyboard.press('Control+b'); assert.ok(await wide() < 80); await page.reload(); await page.waitForSelector('#slimbtn'); assert.ok(await wide() < 80);
+  await page.click('#slimbtn'); assert.equal(await wide(), full);
+});
+
 test('Claude ist da, aber nicht angemeldet: Anleitung statt Fehlermeldung, nach dem Anmelden geht es weiter', async () => {
   const reset = async login => { const end = new Promise(r => server.once('exit', r)); server.kill(); await end; process.env.FAKE_LOGIN = login; await start() };
   await reset('0'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('.sets [data-a="lsetup"]');
   assert.match(await page.textContent('#dlg .lead'), /fehlt nur noch die Anmeldung/); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg .note');
   await reset('1'); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg h1:has-text("Claude ist bereit")');
+});
+
+test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geändert führt zu einer Frage', async t => {
+  const S = await fakeSupabase(), port2 = await free(), other = await launch(path.join(work, 'geraet2'), port2), ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'de-DE' });
+  t.after(async () => { await ctx.close(); const end = new Promise(r => other.once('exit', r)); other.kill(); await end; S.close() }); S.user('ich@test.de', 'geheim');
+  const { gespeichert } = await claude('save_project', { name: 'Unterwegs' }), [{ id }] = (await claude('create_posts', { project: gespeichert, posts: [{ title: 'Auf zwei Geräten' }] })).angelegt;
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('#kontop [data-a="klogin"]');
+  await page.fill('#ko-url', S.url); await page.fill('#ko-key', 'sb_secret_nein'); await page.fill('#ko-mail', 'ich@test.de'); await page.fill('#ko-pw', 'geheim'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#ko-msg:has-text("geheime Schlüssel")');
+  await page.fill('#ko-key', S.key); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg h1:has-text("Abgleich starten")'); assert.equal(S.data.size, 0, 'Vor dem Start darf nichts hochgeladen sein'); await page.click('[data-a="kstart"]');
+  await page.waitForSelector('#kontobtn.ok'); const mine = await posts(); assert.equal([...S.data.values()].filter(r => r.col === 'posts').length, mine.length);
+  await page.click('#kontop [data-a="kcode"]'); const code = await page.textContent('#dlg .cmdbox code'); await page.click('#dlg [data-a="closedlg"]');
+  // Passwort ändern: falsches altes wird erklärt, danach gilt das neue
+  await page.click('#kontop [data-a="ksicher"]'); await page.fill('#dlg [name="old"]', 'falsch'); await page.fill('#dlg [name="next"]', 'geheim und länger'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#ko-pm:has-text("bisherige Passwort")'); if (process.env.CONTENTOS_BILDER) await page.screenshot({ path: process.env.CONTENTOS_BILDER + '/konto-sicherheit.png' });
+  await page.fill('#dlg [name="old"]', 'geheim'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg', { state: 'hidden' });
+  // Zweites Gerät: frisch installiert, Code einfügen, Passwort eingeben
+  const two = await ctx.newPage(); two.setDefaultTimeout(15000); two.on('pageerror', e => errors.push(e.message)); await two.goto(`http://localhost:${port2}/`); await two.click('.setin [data-a="konto"]');
+  await two.fill('#ko-url', code); assert.equal(await two.inputValue('#ko-mail'), 'ich@test.de'); await two.fill('#ko-pw', 'geheim und länger'); await two.click('#dlg button.pri.big'); await two.click('[data-a="kstart"]'); await two.waitForSelector('.today-v');
+  const read2 = async id => (await fetch(`http://localhost:${port2}/api/db/posts/${id}`, { headers: { 'X-ContentOS': '1' } })).json(); assert.equal((await read2(id)).title, 'Auf zwei Geräten');
+  // Beide ändern den Titel, bevor sie sich abgleichen. meet: nicht auf den nächsten Takt warten
+  const meet = async () => { for (const p of [port, port2, port]) await fetch(`http://localhost:${p}/api/konto/jetzt`, { method: 'POST', headers: { 'X-ContentOS': '1' }, body: '{}' }) };
+  await until('Zweites Gerät nicht fertig', () => two.getAttribute('#kontobtn', 'class'), c => c === 'ok'); await until('Alles hochgeladen', () => page.getAttribute('#kontobtn', 'class'), c => c === 'ok');
+  await two.goto(`http://localhost:${port2}/#p-${id}`); await two.click('[data-a="stage"][data-id="posten"]:visible >> nth=0'); await two.fill('#p-title', 'Vom zweiten Gerät'); await until('Titel nicht gespeichert', () => read2(id), p => p.title === 'Vom zweiten Gerät');
+  await claude('update_post', { id, title: 'Vom ersten Gerät', caption: 'Nebenbei' }); await meet(); await until('Frage erscheint nicht', async () => [await page.getAttribute('#kontobtn', 'class'), await two.getAttribute('#kontobtn', 'class')], l => l.includes('warn'), 40000);
+  const asks = (await page.getAttribute('#kontobtn', 'class')) === 'warn' ? page : two; await asks.click('#kontobtn'); await asks.waitForSelector('.kstreit'); assert.match(await asks.textContent('.kstreit'), /Vom ersten Gerät/); await asks.click('.kstreit .kduo > div:has-text("Vom zweiten Gerät") button'); await until('Frage noch offen', () => asks.locator('#kontobtn.warn').count(), c => !c); await meet();
+  for (const f of [() => read('posts', id), () => read2(id)]) { const p = await until('Wahl nicht übernommen', f, p => p.title === 'Vom zweiten Gerät' && p.caption === 'Nebenbei', 40000); assert.ok(p) }
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('[data-a="kaus"]'); await page.click('[data-a="kaus"]'); await page.waitForSelector('#kontop [data-a="ksetup"]'); assert.equal((await posts()).length, mine.length);
+});
+
+test('Handy: per QR-Bild anmelden, Idee ohne Internet festhalten, Text kopieren und abhaken, am Computer kommt es an', async t => {
+  // Die Handyseite liegt sonst im Netz. Hier liefert sie ein kleiner Server aus, der auch Supabase durchreicht, denn die Nachbildung kennt keine fremden Seiten
+  const S = await fakeSupabase(), dir = path.join(work, 'handy'), port2 = await free(), web = await free(), TYPE = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
+  execFileSync(process.execPath, ['handy/bauen.mjs', dir]); const site = http.createServer(async (q, s) => {
+    const p = q.url.split('?')[0]; if (/^\/(auth|rest)\//.test(p)) { const b = []; for await (const d of q) b.push(d); const { host, connection, 'content-length': _, ...headers } = q.headers; try { const r = await fetch(S.url + q.url, { method: q.method, headers, body: b.length ? Buffer.concat(b) : undefined }); s.writeHead(r.status, { 'Content-Type': 'application/json' }); return s.end(r.status === 204 ? '' : await r.text()) } catch { return s.destroy() } }
+    try { const f = p === '/' ? 'index.html' : path.basename(p); const d = fs.readFileSync(path.join(dir, f)); s.writeHead(200, { 'Content-Type': TYPE[f.split('.').pop()] || 'text/html; charset=utf-8' }); s.end(d) } catch { s.writeHead(404); s.end() }
+  }); await new Promise(r => site.listen(web, '127.0.0.1', r));
+  const home = `http://localhost:${web}/`, pc = await launch(path.join(work, 'pc'), port2, { CONTENTOS_HANDY: home }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', permissions: ['clipboard-read', 'clipboard-write'] });
+  t.after(async () => { await ctx.close(); const end = new Promise(r => pc.once('exit', r)); pc.kill(); await end; site.closeAllConnections(); site.close(); S.close() }); S.user('ich@test.de', 'geheim');
+  const api = async (p, body, method = body ? 'POST' : 'GET') => fetch(`http://localhost:${port2}/api/${p}`, { method, headers: { 'X-ContentOS': '1' }, body: body && JSON.stringify(body) }).then(r => r.status === 204 ? null : r.json()), heute = new Date().toLocaleDateString('sv');
+  await api('konto/anmelden', { url: S.url, key: S.key, email: 'ich@test.de', password: 'geheim' }); await api('konto/beginnen', {});
+  await api('db/projects/pr', { name: 'Mobil', channels: ['instagram', 'youtube'], order: 0 }, 'PUT'); await api('db/posts/po', { project: 'pr', title: 'Heute dran', status: 'bereit', date: heute, time: '18:00', channels: ['instagram', 'youtube'], caption: 'Für alle', tags: '#eins', caps: { youtube: { title: 'Titel YT', text: 'Nur YT' } }, beats: [{ k: 'Hook', s: 3, x: '<b>Los</b>' }], edit: { segs: [] } }, 'PUT'); await api('konto/jetzt', {});
+  const desk = await ctx.newPage(); desk.on('pageerror', e => errors.push(e.message)); await desk.goto(`http://localhost:${port2}/#mehr`); await desk.click('#kontop [data-a="kcode"]'); await desk.waitForSelector('#dlg svg.qr'); if (process.env.CONTENTOS_BILDER) await desk.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-qr.png' }); const code = await desk.textContent('#dlg .cmdbox code'); await desk.close();
+  // Die Testadresse von Supabase ist hier die Seite selbst
+  const [, key, mail] = JSON.parse(Buffer.from(code.slice(10), 'base64url')), hash = 'contentos-' + Buffer.from(JSON.stringify([home.slice(0, -1), key, mail])).toString('base64url');
+  const h = await ctx.newPage(); h.setDefaultTimeout(10000); h.on('pageerror', e => errors.push(e.message)); h.on('console', m => { if (/Content Security/.test(m.text())) errors.push(m.text()) }); await h.goto(home + '#' + hash); assert.equal(new URL(h.url()).hash, '', 'Der Code darf nicht im Verlauf bleiben');
+  assert.equal(await h.inputValue('#mail'), 'ich@test.de'); await h.fill('#pw', 'falsch'); await h.click('#login .pri'); await h.waitForSelector('#msg:has-text("stimmt nicht")'); await h.fill('#pw', 'geheim'); await h.click('#login .pri');
+  await h.waitForSelector('.row:has-text("Heute dran")'); assert.ok(!(await h.evaluate(() => JSON.stringify(localStorage))).includes('geheim'), 'Passwort darf nicht gespeichert werden'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-plan.png' });
+  await h.click('.row'); assert.equal(await h.textContent('.text >> nth=0'), '<b>Los</b>'); await h.click('.karte:has-text("YouTube") [data-a="copy"]'); assert.equal((await h.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', ''), 'Nur YT\n\n#eins'); await h.click('[data-a="copytitle"]'); assert.equal(await h.evaluate(() => navigator.clipboard.readText()), 'Titel YT'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-post.png', fullPage: true });
+  await api('db/posts/po', { set: { caption: 'Am Computer geändert' }, from: { caption: 'Für alle' }, drop: [] }, 'PATCH'); await api('konto/jetzt', {});
+  await h.check('[data-post="instagram"]'); await h.check('[data-post="youtube"]'); await h.click('[data-a="back"]'); await h.waitForSelector('.leer');
+  // Ohne Internet: die Seite geht trotzdem auf, die Idee wartet und kommt später an
+  await h.evaluate(() => navigator.serviceWorker.ready); await ctx.setOffline(true); S.down = 'weg'; await h.reload(); await h.click('nav [data-id="ideen"]'); await h.fill('#text', 'Unterwegs eingefallen\nMit zweiter Zeile'); await h.click('#idee .pri'); await h.waitForSelector('.row:has-text("Unterwegs eingefallen")'); await h.waitForSelector('#info:has-text("Eine Änderung wartet")'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-ideen.png' });
+  S.down = null; await ctx.setOffline(false); await until('Idee nicht übertragen', () => h.locator('#info').isHidden(), x => x); await api('konto/jetzt', {});
+  const L = await until('Am Computer fehlt etwas', async () => Object.values(await api('db/posts')), l => l.some(p => p.title === 'Unterwegs eingefallen') && l.some(p => p.status === 'live')), po = L.find(p => p.title === 'Heute dran'), idee = L.find(p => p.title === 'Unterwegs eingefallen');
+  assert.deepEqual([po.posted, po.date, po.caption], [{ instagram: true, youtube: true }, heute, 'Am Computer geändert']); assert.ok(po.edit, 'Der Schnitt muss erhalten bleiben'); assert.deepEqual([idee.project, idee.status, idee.beats[0].x], ['pr', 'idee', 'Unterwegs eingefallen\nMit zweiter Zeile']);
+  await h.click('#aus'); await h.click('#aus'); await h.waitForSelector('#login'); assert.equal(await h.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('handy.') && k !== 'handy.projekt').length), 0);
 });

@@ -55,17 +55,45 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Claude arbeitet mit.** Der Knopf „Claude fragen“ (⌘ J oder Strg J) öffnet eine Leiste: „Plan mir die nächsten zwei Wochen“, „Kürze das Skript auf 25 Sekunden“, „Schneide es knackiger“. Claude erledigt es in der App, du siehst jeden Schritt und nimmst es mit einem Klick zurück. Er kommt dabei nur an ContentOS, nicht an andere Dateien.
 
+**Planen ohne Umwege.** Über dem Monat liegt alles, was noch keinen Termin hat: auf einen Tag ziehen, fertig. Ein Rechtsklick auf einen Post ändert Termin und Arbeitsstand, dupliziert oder löscht ihn, jeweils mit „Rückgängig“. Pfeiltasten blättern durch Wochen und Monate, Strg+B klappt die Leiste ein, Strg+Z nimmt die letzte Änderung zurück.
+
+**Skripte umbauen.** Teile lassen sich verschieben, ergänzen und entfernen, schon aufgenommene Stücke wandern mit.
+
+**Lücken finden.** „Ideen“, „Lücken“ kreuzt deine Themen mit den Formaten: was du oft machst, was gut läuft und was du noch nie probiert hast. Zu jeder Lücke gibt es eine Frage, aus deren Antwort die Idee wird. Darunter stehen alte Posts, die gut liefen und sich noch einmal lohnen.
+
 **Serien.** Feste Wochentage für wiederkehrende Formate. Im Plan steht der Platz schon bereit, ein Klick legt die nächste Folge an.
+
+**Skript-Check.** Beim Schreiben zeigt ContentOS, was sich schlecht sprechen lässt: lange Sätze, Füllwörter, Schriftdeutsch, Werbesprache und Teile, die länger dauern als geplant. Ein Klick markiert die Stelle. Das Tempo misst es an deinen geschnittenen Videos.
 
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
 
-**21 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Zahl, Balken, Kurve, Vergleich, Chat, Kommentar, Benachrichtigung, Ort, Screenshot im Handyrahmen und mehr.
+**Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 
-**Sechs Looks**, neun Arten Untertitel, Farbstimmungen, Zooms und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
+**Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
+
+**Was den Unterschied macht.** Unter „Zahlen“ vergleicht ContentOS deine Posts: Frage am Anfang oder nicht, kurz oder lang, abends oder früher. Es sagt dazu, ob das ein echter Unterschied ist oder Zufall sein kann. Was feststeht, merkst du dir mit einem Klick, und Claude richtet sich danach.
+
+**Mediakit.** Eine Seite für Anfragen bei Firmen, mit Followern, mittleren Aufrufen und deinen besten Posts, in deinen Farben. Speichern als PDF oder Bild.
+
+**34 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen, Vorher und Nachher mit Schieber und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
+
+**Video ohne Kamera.** Im Schritt „Schnitt“ baut ContentOS aus deinem Skript ein ganzes Video nur aus Grafiken, jede Szene passend zum Satz: Aus „7 von 10“ werden Figuren, aus einer Aufzählung eine Liste. Du sortierst die Szenen, änderst Texte und Übergänge, sprichst auf Wunsch eine Stimme dazu, nach der sich die Szenen richten, und legst Musik darunter. Claude baut es auf Zuruf um.
+
+**Karussells, die sich bewegen.** Aus deinen Folien wird auf Wunsch ein Video, das von selbst weiterwischt, mit Balken oben wie bei einer Story.
+
+**Sieben Looks**, zwölf Arten Untertitel, Farbstimmungen, Zooms, sechs Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
+**Merkt sich deine Namen.** Hat die Spracherkennung einen Namen oder ein Fachwort falsch verstanden, berichtigst du es einmal per Doppelklick und tippst auf „Immer so schreiben“. Ab dann stimmt es in jedem Video des Projekts.
+
 
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
 
+**Zahlen ohne Abtippen.** Instagram, Facebook, TikTok und YouTube geben dir deine Zahlen als Datei. Zieh sie unter „Zahlen“ in „Datei einlesen“: ContentOS erkennt die Spalten, findet die passenden Posts und zeigt dir die Zuordnung, bevor es etwas einträgt. Die Datei bleibt auf deinem Computer.
+
+**Aus Kommentaren werden Ideen.** Kopier die Kommentare unter einem Post und füg sie in ContentOS ein. Es sucht die Fragen und Wünsche heraus, zählt gleiche zusammen und macht daraus Ideen mit fertiger Gliederung. Im Schnitt steht der Kommentar schon in der Sprechblase.
+
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
+
+**Auf mehreren Geräten.** Mit einem eigenen, kostenlosen Supabase-Projekt siehst du dieselben Projekte, Posts und Schnitte auf all deinen Computern. Ohne Internet arbeitest du weiter, später wird nachgeholt. Haben zwei Geräte dasselbe geändert, fragt ContentOS dich.
 
 ### Spracherkennung
 
@@ -81,6 +109,7 @@ Dann kannst du im Chat zum Beispiel sagen:
 - „Schreib das Skript für den Post am Donnerstag.“
 - „Leg aus dieser Idee drei Posts für mein Projekt an.“
 - „Schneide mein aktuelles Video knackiger und blende die Zahlen ein.“
+- „Mach aus dem Skript ein Video nur aus Grafiken.“
 
 Änderungen erscheinen sofort in der Oberfläche. ContentOS muss dafür nicht laufen. Claude kann nichts löschen und nichts veröffentlichen.
 
@@ -91,6 +120,14 @@ claude mcp add contentos --scope user -- node /Pfad/zu/ContentOS/src/mcp.js
 ```
 
 Andere Programme mit MCP erreichen ContentOS unter `http://localhost:4870/mcp`, solange es läuft.
+
+## Mehrere Geräte verbinden
+
+Freiwillig. In ContentOS: **Einstellungen**, **Konto und Geräte**, **Einrichten**. Die Anleitung führt dich einmal durch die Einrichtung bei [Supabase](https://supabase.com). Auf jedem weiteren Computer fügst du nur den Verbindungscode ein und gibst dein Passwort ein.
+
+**Handy.** Eine kleine Seite fürs Handy zeigt deinen Plan, hält Ideen fest, kopiert fertige Texte und hakt Gepostetes ab, auch ohne Internet. Sie ist gebaut, aber noch nicht veröffentlicht. Sobald sie im Netz steht, erscheint in ContentOS unter **Weiteres Gerät verbinden** ein QR-Bild zum Scannen. Geschnitten und geschrieben wird weiter am Computer.
+
+Jeder verwaltet sein eigenes Supabase-Projekt, es gibt keinen gemeinsamen Dienst. Das kostenlose Projekt schläft nach einer Woche ohne Nutzung ein, ContentOS sagt dir dann, was zu tun ist. Wie der Abgleich arbeitet und wer was sehen kann, steht in [docs/ABGLEICH.md](docs/ABGLEICH.md).
 
 ## Wo liegen meine Inhalte?
 
@@ -111,14 +148,24 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
 | `app/merge.js` | Führt gleichzeitige Änderungen zusammen, gemeinsam für Oberfläche und Server |
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
-| `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
+| `app/luecken.js` | Themen und Formate gekreuzt, alte Posts wieder aufgreifen |
+| `app/kooperationen.js` | Absprachen und Werbekennzeichnung |
+| `app/kurzvideos.js` | Aus einem langen Video mehrere kurze |
+| `app/muster.js` | Vergleicht Posts miteinander und prüft auf Zufall |
+| `app/mediakit.js` | Eine Seite für Firmen als PDF oder Bild |
+| `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
+| `app/motion.js`, `app/szenen.js`, `app/sfx.js` | Grafiken, weitere Vorlagen und Geräusche |
+| `app/film.js`, `app/filmui.js` | Video nur aus Grafiken: Regeln (gemeinsam mit dem Server) und Oberfläche |
 | `app/ears.js` | Spracherkennung |
+| `app/skriptcheck.js` | Skript-Check und eigenes Sprechtempo |
 | `app/bot.js` | Claude-Leiste in der App |
+| `app/kommentare.js` | Aus Kommentaren werden Ideen |
 | `app/start.js` | Geführter Start und „Erste Schritte“ |
 | `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
+| `src/sync.js`, `src/cloud.js`, `app/konto.js`, `supabase` | Konto und Abgleich zwischen Geräten |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
 | `test` | `npm test` für Server und Regeln, `browser.mjs` für die wichtigsten Wege in einem echten Chrome, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
 | `test/desktop.mjs` | Prüft die installierte Windows-App |

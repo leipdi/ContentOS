@@ -4,11 +4,19 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
-const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const { Store } = await import('../src/store.js'), { Merge, Edit } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Import = vm.runInNewContext(await fs.readFile(path.join(here, '../app/import.js'), 'utf8') + ';Import');
+const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kommentare.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Asks');
+const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
+const Check = vm.runInNewContext((await fs.readFile(path.join(here, '../app/skriptcheck.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Check');
+const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kooperationen.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Deals');
+const Patterns = vm.runInNewContext((await fs.readFile(path.join(here, '../app/muster.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Patterns');
+const Kit = vm.runInNewContext((await fs.readFile(path.join(here, '../app/mediakit.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Kit', { TextEncoder, Uint8Array });
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -28,7 +36,33 @@ test('Zusammenführen: nur geänderte Felder, Konflikte werden gemeldet', () => 
   const streit = { ...alt, title: 'Claude' };
   assert.deepEqual(J(Merge.apply(streit, c)).conflicts, [{ field: 'title', other: 'Claude' }]); assert.equal(Merge.apply(streit, c).doc.title, 'Neu'); assert.equal(Merge.apply(streit, c, true).doc.title, 'Claude');
   assert.equal(Merge.apply({ ...alt, title: 'Neu' }, c).conflicts.length, 0, 'zweimal dieselbe Änderung ist kein Konflikt');
+  const B = (a, b) => ({ beats: [{ k: 'Hook', x: a }, { k: 'Ende', x: b }] }), skript = J(Merge.apply(B('von Claude', ''), J(Merge.diff(B('', ''), B('', 'von mir'))))); assert.deepEqual(skript, { doc: B('von Claude', 'von mir'), conflicts: [] }, 'zwei Abschnitte desselben Skripts sind kein Konflikt');
+  const tippt = B('', 'von mir und mehr'); assert.deepEqual(J(Merge.adopt(tippt, [B('', 'von mir')], B('von Claude', 'von mir'))), ['beats']); assert.deepEqual(J(tippt), B('von Claude', 'von mir und mehr'));
   const offen = { ...alt, title: 'getippt' }; assert.deepEqual(J(Merge.adopt(offen, [alt], { ...alt, v: 5, title: 'X', caption: 'Y' })), ['caption']); assert.deepEqual(offen, { ...alt, v: 5, title: 'getippt', caption: 'Y' });
+});
+test('Zahlen aus Dateien: Exporte lesen, Spalten erkennen, Posts zuordnen', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), today = new Date(2026, 11, 20), lies = (text, ch) => { const t = Import.table(text); return J(Import.entries(t, Import.columns(t.head), ch || Import.channel(t.head, t.rows), today)) };
+  assert.deepEqual(['1.234', '1,234', '1.234.567', '12,5 %', '1.2K', '3,4 Tsd.', '0:01:05', '', '--', 'n/a', '1,234.5'].map(Import.number), [1234, 1234, 1234567, 12.5, 1200, 3400, 65, null, null, null, 1234.5]);
+  const tag = (v, o) => { const w = Import.when(v, { today, ...o }); return w && `${w.date} ${w.time}`.trim() };
+  assert.deepEqual(['2026-09-03 18:05', '03.09.2026', '09/03/2026 6:05 PM', 'Sep 3, 2026', '3. März 2026', 'December 24', 'Quatsch', '31.02.2026'].map(v => tag(v)), ['2026-09-03 18:05', '2026-09-03', '2026-09-03 18:05', '2026-09-03', '2026-03-03', '2025-12-24', null, null]);
+  assert.equal(tag('03/09/2026', { dayFirst: true }), '2026-09-03');
+  // Meta: kalifornische Zeit, Zeilenumbruch in der Caption, Zeitraum-Spalte „Date“ ist nicht das Datum des Posts
+  const [ig] = lies('\uFEFF"Post ID","Account username","Description","Duration (sec)","Publish time","Permalink","Post type","Date","Views","Reach","Likes","Shares","Follows","Comments","Saves"\n"178","ich","Das macht jeder falsch,\n""wirklich"" #tipp","31","09/03/2026 10:30","https://www.instagram.com/reel/AbC/","IG reel","Lifetime","12,345","9000","300","41","5","12","77"\n');
+  assert.deepEqual([ig.ext, ig.title, ig.m], ['178', 'Das macht jeder falsch,', { views: 12345, reach: 9000, likes: 300, comments: 12, shares: 41, saves: 77 }]);
+  assert.equal(new Date(`${ig.date}T${ig.time}`).toISOString(), '2026-09-03T17:30:00.000Z');
+  // TikTok: „Time“ ist der Zeitpunkt des Downloads. YouTube: Summenzeile fällt weg, ein Video ohne Aufrufe bleibt
+  assert.deepEqual(lies('Time,Video title,Video link,Post time,Total likes,Total comments,Total shares,Total views\n2026-12-20,Mein Clip,https://www.tiktok.com/@ich/video/99?x=1,2026-12-01,5,1,0,800'), [{ ext: '99', title: 'Mein Clip', text: 'Mein Clip', date: '2026-12-01', time: '', m: { views: 800, likes: 5, comments: 1, shares: 0 } }]);
+  assert.deepEqual(lies('Inhalte;Videotitel;Veröffentlichungszeitpunkt des Videos;Aufrufe;Durchschnittliche Wiedergabedauer\nGesamt;;;1.500;0:00:20\nabc;Kurz;03.09.2026;1.500;0:00:21\ndef;Neu;04.09.2026;0;').map(e => [e.ext, e.date, e.m]), [['def', '2026-09-04', { views: 0 }], ['abc', '2026-09-03', { views: 1500, watch: 21 }]]);
+  assert.equal(lies('Video title,Video views,Average watch time\nA,900,12.345')[0].m.watch, 12.3);
+  // Zuordnen: bekannte Kennung vor Text und Datum, Unsicheres markiert, kein Post doppelt
+  const posts = [{ id: 'a', title: 'Alt', ext: { tiktok: '1' }, date: '2026-01-01', channels: ['tiktok'] }, { id: 'b', title: 'Drei Fehler beim Schleifen', status: 'bereit', date: '2026-05-04', channels: ['tiktok'] }, { id: 'c', title: 'Ganz anders', status: 'live', date: '2026-06-01', channels: ['tiktok'] }];
+  const e = (ext, title, date) => ({ ext, title, text: title, date, m: { views: 1 } });
+  assert.deepEqual(J(Import.match([e('1', 'x', '2026-12-01'), e('2', 'Diese drei Fehler beim Schleifen macht jeder', '2026-05-05'), e('3', 'Drei Fehler beim Schleifen', '2026-05-05'), e('4', 'Etwas Neues hier', '2026-06-01'), e('5', 'Unbekannt', '2026-08-01')], posts, 'tiktok')).map(x => [x.post, x.sure]), [['a', true], [null, true], ['b', true], [null, false], [null, true]]);
+});
+test('Schreibweisen: berichtigte Wörter gelten auch beim nächsten Mal', async () => {
+  const { Edit } = await import('../src/shared.js'), W = 'Die Holzleimer. sagen, (holzleimer) und Holz'.split(' ').map(w => ({ w }));
+  assert.equal(Edit.spell(W, [['Holzleimer', 'HolzLeimer GmbH']]), 2); assert.equal(W.map(w => w.w).join(' '), 'Die HolzLeimer GmbH. sagen, (HolzLeimer GmbH) und Holz');
+  assert.deepEqual([Edit.spellRule('Lein.', 'Leim.'), Edit.spellRule('Leim', 'Leim,'), Edit.spellRule('Leim', '…')].map(x => JSON.stringify(x)), ['["Lein","Leim"]', 'null', 'null']); assert.equal(Edit.spell(W, undefined), 0);
 });
 test('Speicher: gleichzeitige Änderungen aus zwei Prozessen gehen nicht verloren', async () => {
   const dir = await tmp(), s = new Store(dir); await s.set('posts', 'a', { n: 0, title: 'Alt' });
@@ -45,6 +79,13 @@ test('Speicher: Teiländerung, ersetzte Fassung im Papierkorb', async () => {
   const [t] = await fs.readdir(path.join(s.dir, 'papierkorb')); assert.equal(JSON.parse(await fs.readFile(path.join(s.dir, 'papierkorb', t), 'utf8')).caption, 'von Claude');
   await assert.rejects(s.merge('posts', 'weg', { set: {}, drop: [], from: {} }), { code: 'not_found' }); assert.equal((await s.merge('posts', 'neu', { set: { title: 'N' }, drop: [], from: {} }, { create: true })).doc.v, 1); await assert.rejects(s.merge('posts', 'a', { set: [] }), { code: 'invalid_argument' });
 });
+test('Kommentare: aufräumen, Fragen finden, gleiche zusammenfassen', () => {
+  const lies = t => JSON.parse(JSON.stringify(Asks.parse(t))).map(x => [x.t, x.by, x.kind, x.n]);
+  // So sieht es aus, wenn man bei YouTube und Instagram alles markiert und kopiert
+  assert.deepEqual(lies('@holz-fan\nvor 2 Tagen (bearbeitet)\nWelches Öl nimmst du für den Tisch?\n12\nAntworten\n1 Antwort\nmax.muster\n3 Std.\nRichtig stark!\n5 „Gefällt mir“-Angaben\nAntworten\nWeitere Antworten ansehen (2)\nlisa_baut\n1 Wo.\nWelches Öl ist das auf dem Tisch\nAntworten'), [['Welches Öl nimmst du für den Tisch?', '@holz-fan', 'frage', 2], ['Richtig stark!', 'max.muster', '', 1]]);
+  assert.deepEqual(['Mach mal ein Video über Leim', 'Teil 2 bitte', 'Wie cool ist das denn!', 'Was kostet das', 'Was kostet das ungefähr', 'echt?', 'Super erklärt, danke', 'How long does it dry?'].map(t => Asks.kind(t)), ['wunsch', 'wunsch', '', '', 'frage', '', '', 'frage']);
+  assert.deepEqual(lies('@anna: Geht das auch mit Buche?\nGeht das auch mit Eiche?').map(x => [x[1], x[3]]), [['@anna', 1], ['', 1]], 'verschiedene Fragen bleiben getrennt'); assert.deepEqual(lies('\n 12 \nAntworten'), []);
+});
 test('Sicherung: Bilder sind dabei, beschädigte Dateien werden genannt', async () => {
   const s = new Store(await tmp()), bild = path.join(s.dir, 'assets', 'logo.png'); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', {}); await fs.writeFile(bild, 'bild'); await fs.writeFile(path.join(s.dir, 'posts', 'b.json'), '{"halb');
   await s.daily(); const [h] = await s.history(); assert.equal(h.fehlt, 1); assert.deepEqual(await s.broken(), ['posts/b.json']); await fs.rm(bild); await s.restore(h.file); assert.equal(await fs.readFile(bild, 'utf8'), 'bild'); assert.equal(await fs.readFile(path.join(s.dir, 'posts', 'b.json'), 'utf8'), '{"halb', 'die beschädigte Datei bleibt liegen');
@@ -58,6 +99,13 @@ test('Claude: der Arbeitsordner verschwindet nach dem Auftrag', async () => {
 test('Verlauf: Tagesstand und Zurückholen', async () => {
   const s = new Store(await tmp()); await s.daily(); assert.equal((await s.history()).length, 0); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { title: 'alt' }); await s.daily(); await s.set('posts', 'a', { title: 'neu' }); await s.set('posts', 'b', {});
   const [h] = await s.history(); await s.restore(h.file); assert.equal((await s.get('posts', 'a')).title, 'alt'); assert.equal(await s.get('posts', 'b'), null); assert.equal((await s.history()).length, 2); await assert.rejects(s.restore('../posts/a.json'));
+});
+test('Lücken: Raster, Vorschlag und alte Posts', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), p = (id, pillar, format, views, date = '2026-01-01', o) => ({ id, pillar, format, views, date, live: true, ...o });
+  const L = [p('a', 'X', 'test', 4000), p('b', 'X', 'test', 2000), p('c', 'X', 'drei', 1000), p('d', 'Y', 'drei', 1000, '2026-11-01'), { id: 'e', pillar: 'Y', format: 'drei', views: 0 }];
+  const g = J(Gaps.grid(L, ['X', 'Y', 'Z'], ['test', 'drei'])); assert.deepEqual(g.rows[0], { f: 'test', n: 2, x: 2, cells: [{ t: 'X', n: 2, x: 2 }, { t: 'Y', n: 0, x: null }, { t: 'Z', n: 0, x: null }] }); assert.equal(g.rows[1].cells[1].n, 2);
+  assert.deepEqual(g.tip, { f: 'test', x: 2, t: 'Z' }, 'das Thema mit den wenigsten Posts'); assert.equal(Gaps.grid(L.slice(0, 3), ['X', 'Y'], ['test']).tip, null, 'zu wenige Zahlen für einen Vorschlag');
+  assert.deepEqual(J(Gaps.again(L, '2026-12-01')).map(x => x.id), ['a']); assert.deepEqual(J(Gaps.again([...L, { id: 'f', again: 'a' }], '2026-12-01')), [], 'nur einmal anbieten'); assert.deepEqual(J(Gaps.again(L, '2026-02-01')), []);
 });
 test('Server: Schutz vor fremden Seiten, Dateien, Ereignisse', async t => {
   const s = new Store(await tmp()), srv = await createServer({ store: s }), p = srv.address().port, host = `localhost:${p}`, H = { host, 'x-contentos': '1' }; t.after(() => { srv.closeAllConnections(); srv.close() });
@@ -98,6 +146,15 @@ test('MCP: ganzer Ablauf von Projekt bis Auswertung', async () => {
   await Promise.all([...Array(20)].map((_, i) => call(s, 'add_learning', { text: 'n' + i }))); assert.equal((await s.list('projects'))[0].learn.length, 21, 'gleichzeitige Änderungen gehen nicht verloren');
   await call(s, 'save_project', { name: 'Zweites' }); assert.match((await call(s, 'results')).fehler, /Welches Projekt/); assert.match((await call(s, 'add_inspiration', { project: 'Zweites', idea: 'x', url: 'javascript:alert(1)' })).fehler, /ungültig/); assert.ok(!TOOLS.some(t => /delete|publish/.test(t.name)));
 });
+test('Skript-Check: Hinweise mit Stelle im Text, eigenes Tempo', () => {
+  const lies = (x, o) => JSON.parse(JSON.stringify(Check.script([{ x, s: 0, ...o }]))).map(f => [x.slice(f.from, f.to), f.t.split(/[.:]/)[0]]);
+  assert.deepEqual(lies('Das ist eigentlich gut. Aufgrund der Übergröße passt es [Maß].'), [['eigentlich', '„eigentlich“ kannst du meistens streichen'], ['Aufgrund', '„Aufgrund“ sagt kaum jemand'], ['[Maß]', 'Hier fehlt noch etwas']]);
+  assert.deepEqual(lies('Kurz. ' + 'wort '.repeat(19).trim() + '. Ende.'), [['wort '.repeat(19).trim(), '19 Wörter in einem Satz']]);
+  assert.deepEqual(lies('Das kostet 1.500 Euro, z. B. im Laden, und hält zehn Jahre. ' + 'Drei kurze Wörter. '.repeat(8)), []); assert.deepEqual(lies('Soweit, sowieso, mannhaft'), [], 'nur ganze Wörter');
+  assert.deepEqual(lies('Man nimmt Leim, dann wartet man.').map(x => x[0]), ['Man']); assert.equal(lies('wort '.repeat(17), { s: 3 })[0][1], 'Dauert etwa 7 statt 3 Sekunden');
+  // 40 Wörter zu 0,2 s mit 0,05 s Abstand und einer langen Pause, die nicht zählt
+  const words = [...Array(40)].map((_, i) => ({ s: 0, a: i * .25 + (i > 20 ? 3 : 0), b: i * .25 + .2 + (i > 20 ? 3 : 0) })); assert.ok(Math.abs(Check.pace([{ words }]).v - 4) < .15); assert.ok(Math.abs(Check.pace([{ words, speed: 1.2 }]).v - 4.9) < .15); assert.equal(Check.pace([{ words: words.slice(0, 9) }]).v, 2.5); assert.equal(Check.pace([]).videos, 0);
+});
 test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), W = t => { let x = 0; return t.split(' ').map(w => ({ w, s: 0, a: x, b: +((x += .4) - .05).toFixed(2) })) }, id = () => 'g', mk = t => { const words = W(t); return { words, segs: [{ s: 0, a: 0, b: words.at(-1).b + 1, on: true }], cuts: [], ov: [], E: {} } };
   const e = mk('Ich habe, äh, ich habe 30 Tage lang getestet. Erstens: Fang einfach an. Das ist ein Unterschied und das ist gut.');
@@ -106,7 +163,28 @@ test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   Edit.setWords(e, 0, 2, true); assert.equal(e.segs.filter(g => g.on).length, 1, 'nach dem Zurückholen wieder ein Stück'); assert.ok([0, 1, 2].every(i => Edit.kept(e.segs, e.words[i])));
   const r = Edit.direct(e, { remove: [[0, 2], [90, 95]], strong: [5], style: 'kino', graphics: [{ at: 5, tpl: 'zahl', v: { num: '30', unit: 'Tage' } }, { at: 6, tpl: 'hook', v: {} }, { at: 1, tpl: 'zahl', v: {} }, { at: 9, tpl: 'bild', v: {} }, { at: 9, tpl: 'gibtsnicht', v: {} }] }, { GFX, STYLES, id });
   assert.equal(r.edit.ov.length, 1); assert.equal(r.log.length, 5); assert.equal(r.edit.E.capStyle, 'fein'); assert.equal(e.ov.length, 0, 'Original bleibt unberührt'); assert.match(Edit.transcript(r.edit), /~Ich\[0\] habe,\[1\] äh,\[2\]~ ich\[3\]/);
+  assert.equal(Edit.direct(e, { turn: 'schwenk' }, { GFX, STYLES, id }).edit.E.turn, 'schwenk'); const bad = Edit.direct(e, { turn: 'salto' }, { GFX, STYLES, id }); assert.ok(!bad.edit.E?.turn); assert.match(bad.log[0], /salto/);
+  // Zu kurz zum Lesen wird länger, dicht aufeinander wird die frühere Grafik kürzer statt die zweite zu verlieren
+  const W2 = Array.from({ length: 20 }, (_, i) => ({ w: 'Wort', s: 0, a: i, b: i + .8 })), e2 = { words: W2, segs: [{ s: 0, a: 0, b: 20, on: true }], ov: [], cuts: [], E: {} }, h = (at, d, text) => ({ at, d, tpl: 'hook', v: { text } });
+  assert.deepEqual(J(Edit.direct(e2, { graphics: [h(1, 5, 'Eins'), h(4, 3, 'Zwei')] }, { GFX, STYLES, id }).edit.ov.map(o => [o.t, o.d])), [[.9, 2.9], [3.9, 3]]); assert.ok(Edit.direct(e2, { graphics: [h(1, 1, 'Das hier sind ganz schön viele Wörter für eine Sekunde')] }, { GFX, STYLES, id }).edit.ov[0].d > 3);
   const all = Edit.direct(e, { remove: [[0, e.words.length - 1]] }, { GFX, STYLES, id }); assert.ok(all.edit.segs.some(g => g.on), 'nie alles löschen');
+});
+// Gesprochener Text mit Zeiten: jedes Wort 0,4 Sekunden, nach „/“ zwei Sekunden Pause
+const spoken = t => { let at = 0; const out = []; for (const w of t.split(/\s+/)) { if (w === '/') { at += 2; continue } out.push({ w, s: 0, a: +at.toFixed(2), b: +(at + .35).toFixed(2) }); at += .4 } return out };
+const fill = n => Array.from({ length: n }, (_, i) => `Der Leim braucht hier etwas Ruhe${i % 2 ? '' : ' und Druck'}.`).join(' ');
+test('Kurze Videos aus einem langen: ganze Sätze, keine losen Anfänge, eigener Schnitt', async () => {
+  const words = spoken(`Hallo zusammen. / Warum hält Leim manchmal nicht? ${fill(9)} / Und das war es dazu. ${fill(3)} / Der größte Fehler ist zu viel Leim. ${fill(10)} Deshalb nimm immer weniger. / Tschüss.`), len = words.at(-1).b + 1, segs = [{ s: 0, a: 0, b: len, on: true }], ed = { files: [['x.mp4', 1]], durs: [len], segs, cuts: [], words, ov: [{ id: 'g', tpl: 'hook', s: 0, t: words[4].a, d: 2, v: {} }], E: { hook: true, hookText: 'Alt' }, heard: true, rev: '1' };
+  const L = Edit.clips(words, segs), say = c => words.slice(c.i, c.j + 1).map(w => w.w).join(' '); assert.equal(L.length, 2);
+  assert.match(say(L[0]), /^Warum hält .*\.$/); assert.equal(L[0].why, 'Beginnt mit einer Frage'); assert.match(say(L[1]), /^Der größte Fehler .* Deshalb nimm immer weniger\.$/);
+  for (const c of L) { const { sec } = Edit.clipInfo(words, segs, c); assert.ok(sec >= 20 && sec <= 60, String(sec)) }
+  const U = Edit.units(words, segs); assert.equal(Edit.moveClip(U, words, { i: 0, j: 1 }, 'a', -1), null); assert.equal(Edit.moveClip(U, words, { i: 0, j: 1 }, 'a', 1), null); assert.deepEqual({ ...Edit.moveClip(U, words, L[0], 'a', 1) }, { i: U[2].i, j: L[0].j });
+  let n = 0; const e = Edit.clip(ed, L[0].i, L[0].j, { id: () => 'n' + n++, from: 'lang', hook: 'Neu' }), on = e.segs.filter(g => g.on);
+  assert.equal(on.length, 1); assert.ok(on[0].a <= words[L[0].i].a && on[0].b >= words[L[0].j].b && on[0].b <= words[L[0].j + 1].a); assert.deepEqual([e.from, e.E.hook, e.E.hookText, e.ov.length, ed.segs.length], ['lang', false, 'Neu', 1, 1]);
+  // Pausen neu berechnen darf den Rest des Videos nicht zurückholen
+  assert.equal(Edit.applyCuts(segs, e.cuts).filter(g => g.on).length, 1);
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'lang', { project: 'p', title: 'Lang', channels: ['youtube'], deal: 'x', edit: ed });
+  const r = await call(s, 'make_clips', { id: 'lang', clips: [{ from: L[0].i, to: L[0].j, title: 'Leim hält nicht' }] }), p = await s.get('posts', r.angelegt[0].id); assert.deepEqual([p.title, p.status, p.hook, p.edit.from, p.channels[0], p.deal], ['Leim hält nicht', 'dreh', 'Warum hält Leim manchmal nicht?', 'lang', 'youtube', 'x']);
+  assert.match((await call(s, 'make_clips', { id: 'lang', clips: [{ from: 5, to: 9999, title: 'X' }] })).fehler, /gibt es nicht/); assert.equal((await s.list('posts')).length, 2);
 });
 test('MCP: Schnitt lesen und ändern', async () => {
   const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'leer', { project: 'p', title: 'L' }); assert.match((await call(s, 'get_edit', { id: 'leer' })).fehler, /noch keinen Schnitt/);
@@ -115,6 +193,58 @@ test('MCP: Schnitt lesen und ändern', async () => {
   const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
   const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
   assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
+});
+test('Kooperationen: Kennzeichnung in Text und Video, Fristen, Geld', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), pr = { deals: [{ id: 'a', role: 'haupt', state: 'zugesagt', due: '2026-06-05', fee: 300 }, { id: 'b', role: 'neben', state: 'geliefert', fee: 150 }, { id: 'c', state: 'zugesagt', due: '2026-07-30' }] };
+  assert.equal(Deals.label({}, pr), null); assert.deepEqual(['a', 'b', 'weg'].map(deal => J(Deals.label({ deal }, pr)).sec), [null, 5, null]);
+  assert.deepEqual(['Werbung | Neu', '✨ Anzeige: Neu', 'WERBUNG', 'Neu, Werbung', '#werbung Neu', 'Werbungen', 'ad Neu', ''].map(Deals.marked), [true, true, true, false, false, false, false, false]);
+  const p = { deal: 'a', caption: 'Neu', caps: { tiktok: { text: 'Kurz' }, youtube: { title: 'Nur Titel' }, x: { text: 'Anzeige Kurz' } } }; assert.deepEqual(J(Deals.missing(p)), ['', 'tiktok']);
+  Deals.mark(p); assert.deepEqual([p.caption, p.caps.tiktok.text, p.caps.x.text, J(p.caps.youtube)], ['Werbung | Neu', 'Werbung | Kurz', 'Anzeige Kurz', { title: 'Nur Titel' }]); assert.deepEqual(J(Deals.missing(p)), []); assert.deepEqual(J(Deals.missing({ caption: 'Neu' })), []);
+  assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.order([...pr.deals, { id: 'x', state: 'fertig' }, { id: 'y', state: 'offen' }])).map(d => d.id), ['a', 'c', 'b', 'y', 'x']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
+});
+test('Video aus Grafiken: aus dem Skript bauen, prüfen, an die Stimme anpassen', async () => {
+  const { Film, GFX } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)); let n = 0; const id = () => 's' + n++;
+  const p = { hook: 'Drei Fehler beim Filmen', beats: [{ k: 'Hook', x: 'Drei Fehler beim Filmen.' }, { k: 'Erstens', x: 'Zu wenig Licht. Ein Mikrofon für 30 Euro reicht.' }, { k: 'Zweitens', x: 'Schlechter Ton.' }, { k: 'Drittens', x: 'Zu langes Intro. Die meisten entscheiden in den ersten drei Sekunden, ob sie bleiben, und wenn du dann noch erklärst, wer du bist, sind sie weg.' }, { k: 'Frage', x: 'Was machst du? [Name einsetzen]' }] };
+  const S = Film.auto(p, GFX, id, { text: 'Folge für mehr', sub: '@x' }); assert.deepEqual(J(S.map(s => s.tpl)), ['hook', 'punkt', 'zahl', 'punkt', 'punkt', 'hook', 'hook', 'hook', 'liste', 'ende']); assert.deepEqual(J([S[2].v.num, S[2].v.unit]), ['30', 'Euro']); assert.equal(S[8].v.items.split('\n').length, 3); assert.ok(!JSON.stringify(S).includes('[Name')); assert.equal(new Set(S.map(s => s.id)).size, S.length);
+  const say = (t, d) => ({ tpl: 'hook', v: { text: t }, d }), mute = d => ({ tpl: 'ende', v: { text: 'Folge' }, d }), at = L => J(Film.plan(L).map(x => +x.at.toFixed(1))), T = [0.5, 1, 4.12, 4.6, 9.12].map(a => ({ a, b: a + .4 }));
+  assert.deepEqual(at(Film.sync([say('Eins zwei', 2), say('Drei vier', 2), say('fünf', 2), mute(3)], T)), [0, 4, 9, 10]); assert.deepEqual(at(Film.sync([mute(1), say('Eins zwei', 3), mute(1), say('Drei vier fünf', 2)], T)), [0, 1, 3, 4]); assert.equal(Film.sync([say('Eins', 2)], T), null); assert.equal(Film.sync([mute(2)], []), null);
+  const form = s => { const g = Film.shape(s); return g && [g.tpl, ...Object.values(g.v)] };
+  assert.deepEqual(J([form('7 von 10 Menschen schauen ohne Ton.'), form('Meine Aufrufe stiegen von 120 auf 1.500 Aufrufe.'), form('Du brauchst nur drei Dinge: ein Stativ, ein Mikrofon und gutes Licht.'), form('Nicht die Kamera entscheidet, sondern das Licht.'), form('„Fertig ist besser als perfekt.“')]), [['anteil', '7', '10', 'Menschen schauen ohne Ton'], ['balken', 'Aufrufe', 'Vorher 120\nNachher 1.500', ''], ['liste', 'Du brauchst nur drei Dinge', 'Ein Stativ\nEin Mikrofon\nGutes Licht'], ['mythos', 'Die Kamera entscheidet', 'Das Licht'], ['zitat', 'Fertig ist besser als perfekt.', '']]);
+  const F2 = Film.auto({ hook: 'Test', beats: [{ x: 'Test. Du brauchst drei Dinge: Licht, Ton und Ruhe. 7 von 10 schauen ohne Ton.' }] }, GFX, id); assert.deepEqual(J(F2.map(s => s.tpl)), ['hook', 'liste', 'anteil']); assert.equal(F2[2].v.of, '10'); assert.equal(Film.spoken(F2[1]), 'Du brauchst drei Dinge: Licht, Ton und Ruhe.');
+  for (const s of ['Ich war von Anfang an dabei.', 'Merk dir: Ton schlägt Bild, immer und überall in jedem einzelnen Video.', 'Nicht schlecht, oder?', 'Es sind 3 von 2 Seiten.', 'Um 10:30 Uhr, 11 Uhr und 12 Uhr.', 'Geöffnet von 9 bis 12.']) assert.equal(Film.shape(s), null, s);
+  assert.ok(S.every(s => s.d >= 2 && s.d <= 9)); assert.ok(Math.abs(Film.total(Film.fit(S, 20)) - 20) < .2); assert.ok(Film.fit(S, 1).every(s => s.d >= 1)); assert.deepEqual(J(Film.auto({}, GFX, id)), []);
+  const L = Film.plan(S); assert.equal(Film.at(L, 0), 0); assert.equal(Film.at(L, L[3].at + .01), 3); assert.equal(Film.at(L, 999), S.length - 1);
+  const r = Film.direct({ scenes: S, feel: 'weich' }, { format: '3:2', scenes: [{ tpl: 'quatsch', v: {} }, { tpl: 'symbol', v: { form: 'Einhorn', text: 'T' }, d: 99, bg: 'rot' }, { tpl: 'bild', v: {} }] }, { GFX, id }); assert.equal(r.log.length, 3); assert.equal(r.film.feel, 'weich'); assert.deepEqual(J([r.film.scenes.length, r.film.scenes[0].v.form, r.film.scenes[0].d, r.film.scenes[0].bg]), [1, 'Idee', 15, 'main']);
+  assert.equal(Film.direct({ scenes: S }, { scenes: [{ tpl: 'quatsch' }] }, { GFX, id }).film.scenes.length, S.length, 'ein leerer Auftrag löscht nichts');
+});
+test('MCP: Video aus Grafiken lesen und bauen', async () => {
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { project: 'p', title: 'A', beats: [{ k: 'Hook', x: 'Los geht es' }] });
+  const g = await call(s, 'graphics_video', { id: 'a' }); assert.deepEqual(g.szenen, []); assert.ok(g.vorlagen.some(x => x.startsWith('plakat'))); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'nix', v: {} }] })).fehler, /gibt es nicht/);
+  const r = await call(s, 'graphics_video', { id: 'a', feel: 'knall', scenes: [{ tpl: 'plakat', v: { text: 'Los\ngeht\nes' }, d: 2.5 }, { tpl: 'ende', v: { text: 'Bis bald' }, bg: 'accent' }] }); assert.equal(r.gespeichert.laenge_sekunden, 5.4); const f = (await s.get('posts', 'a')).film; assert.equal(f.on, true); assert.equal(f.feel, 'knall'); assert.equal(f.scenes[1].bg, 'accent');
+  await call(s, 'graphics_video', { id: 'a', trans: 'kreis' }); assert.equal((await s.get('posts', 'a')).film.scenes.length, 2); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'plakat', v: { text: 3 } }] })).fehler, /string erwartet/);
+});
+
+test('Muster: echter Unterschied, Zufall und zu wenige Posts werden auseinandergehalten', () => {
+  const mk = (n, base, o) => Array.from({ length: n }, (_, i) => ({ views: base + i * 37, hook: 'Das hier ist ein ganz normaler Satz mit Text', time: '12:00', wd: 2, kar: false, serie: false, sec: 40, ...o })), get = (L, id) => Patterns.find(L).find(r => r.id === id);
+  const L = [...mk(8, 3000, { hook: 'Warum hält das eigentlich nicht so richtig gut?' }), ...mk(8, 1000)], q = get(L, 'frage'); assert.deepEqual([q.level, q.yes, q.no], ['klar', 8, 8]); assert.ok(q.f > 2 && q.p < .01);
+  // Gleich gute Gruppen, eine mit einem Ausreißer: kein Muster
+  const M = [...mk(8, 1000, { time: '18:00' }), ...mk(8, 1010)]; M[0].views = 90000; assert.notEqual(get(M, 'abend').level, 'klar'); assert.equal(get(M, 'abend').level, 'egal');
+  const few = get([...mk(2, 9000, { sec: 15 }), ...mk(9, 1000)], 'kurz'); assert.deepEqual([few.level, few.miss, few.need], ['wenig', 'yes', 3]);
+  assert.equal(get(L, 'kar'), undefined); assert.equal(Patterns.find(mk(3, 100)).length, 0); assert.equal(get(L, 'frage').p, q.p);
+  // Reiner Zufall: über viele Durchläufe darf „klar“ nur selten herauskommen
+  let s = 11, wrong = 0, all = 0; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+  for (let k = 0; k < 60; k++) for (const r of Patterns.find(Array.from({ length: 24 }, () => ({ views: Math.round(Math.exp(6 + rnd() * 3)), hook: ['Warum?', 'Nie 3 Dinge', 'Ein ganz normaler Satz mit sehr viel mehr Text'][Math.floor(rnd() * 3)], time: rnd() < .5 ? '09:00' : '19:00', wd: Math.floor(rnd() * 7), sec: 10 + rnd() * 50, kar: rnd() < .4, serie: rnd() < .4 })))) { all++; if (r.level === 'klar') wrong++ }
+  assert.ok(wrong / all < .04, `${wrong} von ${all} falsch`);
+});
+
+test('Mediakit: mittlere Werte pro Kanal, gültiges PDF', () => {
+  const m = (views, likes) => ({ instagram: { views, likes } }), L = [m(100, 10), m(300, 30), m(90000, 90), { tiktok: { views: 50 } }].map(metrics => ({ status: 'live', date: '2026-06-01', metrics })); L.push({ status: 'live', date: '2026-01-01', metrics: m(5, 5) }, { status: 'idee', date: '2026-06-01', metrics: m(7, 7) });
+  const R = Kit.channels(L, [{ channel: 'instagram', date: '2026-05-02', followers: 900 }, { channel: 'instagram', date: '2026-05-01', followers: 800 }], ['instagram', 'tiktok', 'youtube'], '2026-05-01');
+  assert.deepEqual(R.map(r => [r.channel, r.followers, r.posts, r.views, r.rate]), [['instagram', 900, 3, 300, 10], ['tiktok', null, 1, 50, null]]);
+  const jpg = new Uint8Array([255, 216, 1, 2, 3, 255, 217]), pdf = Buffer.from(Kit.pdf(jpg, 10, 20, 'Mediakit Öl')), txt = pdf.toString('latin1'); assert.match(txt, /^%PDF-1\.4/); assert.match(txt, /%%EOF\n$/); assert.ok(txt.includes('004D') && txt.includes('00D6'));
+  // Jede Adresse im Verzeichnis muss genau auf ihr Objekt zeigen, sonst meldet das PDF-Programm einen Fehler
+  const x = +txt.match(/startxref\n(\d+)/)[1]; assert.equal(txt.slice(x, x + 4), 'xref'); [...txt.slice(x).matchAll(/^(\d{10}) 00000 n/gm)].forEach((r, i) => assert.ok(txt.slice(+r[1]).startsWith(`${i + 1} 0 obj`)));
+  const at = txt.indexOf('stream\n') + 7; assert.deepEqual([...pdf.subarray(at, at + jpg.length)], [...jpg]);
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);
