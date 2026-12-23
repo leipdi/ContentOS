@@ -78,7 +78,9 @@ export class Store {
   // Nur innerhalb von lock aufrufen
   async drop(col, id) { try { await retry(() => fs.rename(this.file(col, id), path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e } }
   // Hat jemand den Eintrag gelöscht, oder fehlt nur die Datei? Der Abgleich gibt nur echtes Löschen an andere Geräte weiter
-  async dropped(col, id) { return (await fs.readdir(path.join(this.dir, 'papierkorb'))).some(f => /^\d+_/.test(f) && f.slice(f.indexOf('_') + 1) === `${col}_${id}.json`) }
+  async dropped(col, id) { return !!await this.trash(col, id) }
+  // Die jüngste Fassung aus dem Papierkorb
+  async trash(col, id) { const f = (await fs.readdir(path.join(this.dir, 'papierkorb'))).filter(f => /^\d+_/.test(f) && f.slice(f.indexOf('_') + 1) === `${col}_${id}.json`).sort().at(-1); return f ? { at: Number(f.split('_')[0]), file: path.join(this.dir, 'papierkorb', f) } : null }
   async dump() { const d = { contentos: 2, am: new Date().toISOString() }; const broken = []; for (const c of COLS) d[c] = Object.values(await this.all(c, broken)); if (broken.length) d.fehlt = broken; return d }
   async broken() { return (await this.dump()).fehlt || [] }
 

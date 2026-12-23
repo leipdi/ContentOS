@@ -28,6 +28,9 @@ var Merge = (() => {
     for (const k of [...Object.keys(c.set), ...c.drop]) {
       if (OWN.includes(k) || equal(out, c.set, k)) continue;
       if (!equal(out, c.from, k)) {
+        // Du schreibst am Ende des Skripts, Claude am Anfang: beides passt zusammen und ist kein Streit
+        const r = out[k] && c.set[k] && typeof c.set[k] === 'object' ? join(c.from[k], c.set[k], out[k], k) : null;
+        if (r) { out[k] = r.x; continue }
         conflicts.push({ field: k, other: has(out, k) ? out[k] : null });
         if (gentle) continue;
       }
@@ -41,7 +44,13 @@ var Merge = (() => {
   function adopt(local, bases, fresh) {
     const changed = [];
     for (const k of fields(local, fresh)) {
-      if (equal(local, fresh, k) || !bases.some(b => equal(local, b, k))) continue;
+      if (equal(local, fresh, k)) continue;
+      if (!bases.some(b => equal(local, b, k))) {
+        // Hier wurde inzwischen weitergeschrieben. Lässt sich das Neue trotzdem einfügen, dann beides, sonst bleibt die Fassung von hier
+        const r = local[k] && fresh[k] && bases[0] && typeof local[k] === 'object' ? join(bases[0][k], local[k], fresh[k], k) : null;
+        if (r && !same(r.x, local[k])) { local[k] = JSON.parse(JSON.stringify(r.x)); changed.push(k) }
+        continue;
+      }
       if (has(fresh, k)) local[k] = JSON.parse(JSON.stringify(fresh[k])); else delete local[k];
       changed.push(k);
     }
@@ -57,10 +66,12 @@ var Merge = (() => {
   const blank = x => x === undefined || x === null || x === '' || (typeof x === 'object' && !Object.keys(x).length);
   // Ein Schnitt passt nur als Ganzes zusammen (Wörter, Stellen, Grafiken), deshalb nie halb mischen
   const WHOLE = ['edit'];
-  // Listen, bei denen beide Seiten etwas ergänzen dürfen
+  // Listen, bei denen beide Seiten etwas ergänzen oder entfernen dürfen
   const GROW = ['learn', 'shots', 'series', 'channels', 'pillars', 'off', 'fmtOff'];
   // Nebensachen, für die niemand gefragt werden will. Hier gilt die Fassung aus dem Konto
   const MINOR = ['order', 'created', 'review', 'ext', 'blitz', 'saved', 'coverT'];
+  // Woran man ein Element einer Liste wiedererkennt
+  const mark = x => isObj(x) ? String(x.id ?? x.t ?? x.n ?? JSON.stringify(sorted(x))) : JSON.stringify(x);
   const tag = x => isObj(x) ? x.id ?? x.k ?? x.n ?? null : null;
 
   // was: letzter gemeinsamer Stand, here: dieses Gerät, there: das andere. Liefert {x} oder null, wenn ein Mensch entscheiden muss
@@ -80,13 +91,14 @@ var Merge = (() => {
     if (Array.isArray(was) && was.length === here.length && was.length === there.length && was.every((w, i) => tag(w) !== null && tag(w) === tag(here[i]) && tag(w) === tag(there[i]))) {
       const x = []; for (let i = 0; i < was.length; i++) { const r = join(was[i], here[i], there[i]); if (!r) return null; x.push(r.x) } return { x };
     }
-    // Beide haben nur etwas angehängt
-    if (!GROW.includes(field)) return null;
-    const old = was === undefined ? [] : was, starts = l => Array.isArray(old) && old.every((w, i) => like(w, l[i]));
-    if (!starts(here) || !starts(there)) return null;
-    const more = there.slice(old.length), mine = here.slice(old.length).filter(h => !more.some(m => like(m, h)));
-    if (mine.some(h => isObj(h) && h.id != null && more.some(m => m.id === h.id))) return null;
-    return { x: [...old, ...more, ...mine] };
+    // Listen wie Erkenntnisse: was eine Seite ergänzt oder entfernt, gilt. Nur dasselbe Element auf zwei Arten geändert ist ein Streit
+    if (!GROW.includes(field) || (was !== undefined && !Array.isArray(was))) return null;
+    const maps = [was || [], here, there].map(l => new Map(l.map(x => [mark(x), x]))), [w, h, t] = maps;
+    if ([was || [], here, there].some((l, i) => l.length !== maps[i].size)) return null;
+    // Haben beide Seiten verschieden sortiert, lässt sich das nicht erraten
+    const both = l => l.map(mark).filter(k => h.has(k) && t.has(k)); if (!same(both(here), both(there))) return null;
+    const x = []; for (const k of new Set([...t.keys(), ...h.keys()])) { const r = join(w.get(k), h.get(k), t.get(k)); if (!r) return null; if (r.x !== undefined) x.push(r.x) }
+    return { x };
   }
   // Ganzer Eintrag. Bei Streit behält doc die Fassung von hier, gemeldet werden Feld und beide Fassungen
   function three(was, here, there) {

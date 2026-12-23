@@ -28,6 +28,8 @@ test('Zusammenführen: nur geänderte Felder, Konflikte werden gemeldet', () => 
   const streit = { ...alt, title: 'Claude' };
   assert.deepEqual(J(Merge.apply(streit, c)).conflicts, [{ field: 'title', other: 'Claude' }]); assert.equal(Merge.apply(streit, c).doc.title, 'Neu'); assert.equal(Merge.apply(streit, c, true).doc.title, 'Claude');
   assert.equal(Merge.apply({ ...alt, title: 'Neu' }, c).conflicts.length, 0, 'zweimal dieselbe Änderung ist kein Konflikt');
+  const B = (a, b) => ({ beats: [{ k: 'Hook', x: a }, { k: 'Ende', x: b }] }), skript = J(Merge.apply(B('von Claude', ''), J(Merge.diff(B('', ''), B('', 'von mir'))))); assert.deepEqual(skript, { doc: B('von Claude', 'von mir'), conflicts: [] }, 'zwei Abschnitte desselben Skripts sind kein Konflikt');
+  const tippt = B('', 'von mir und mehr'); assert.deepEqual(J(Merge.adopt(tippt, [B('', 'von mir')], B('von Claude', 'von mir'))), ['beats']); assert.deepEqual(J(tippt), B('von Claude', 'von mir und mehr'));
   const offen = { ...alt, title: 'getippt' }; assert.deepEqual(J(Merge.adopt(offen, [alt], { ...alt, v: 5, title: 'X', caption: 'Y' })), ['caption']); assert.deepEqual(offen, { ...alt, v: 5, title: 'getippt', caption: 'Y' });
 });
 test('Speicher: gleichzeitige Änderungen aus zwei Prozessen gehen nicht verloren', async () => {

@@ -92,6 +92,9 @@ test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemel
   await page.fill('#p-title', 'Neuer Titel'); await claude('update_post', { id, caption: 'Text von Claude' });
   const p = await until('Titel nicht gespeichert', () => read('posts', id), p => p.title === 'Neuer Titel'); assert.equal(p.caption, 'Text von Claude');
   await until('Text von Claude nicht im Feld', () => page.inputValue('#p-caption'), v => v === 'Text von Claude');
+  // Zwei Abschnitte desselben Skripts
+  await stage('skript'); const beats = (await read('posts', id)).beats.map(b => ({ name: b.k, text: b.x })); beats[2].text = 'Abschnitt von Claude'; await page.fill('#b-1', 'Abschnitt von mir'); await claude('update_post', { id, beats });
+  await until('Skript nicht zusammengeführt', () => read('posts', id), p => p.beats[1].x === 'Abschnitt von mir' && p.beats[2].x === 'Abschnitt von Claude'); await until('Abschnitt von Claude nicht im Feld', () => page.inputValue('#b-2'), v => v === 'Abschnitt von Claude'); await stage('posten');
   await page.fill('#p-caption', 'Meine Fassung'); await claude('update_post', { id, caption: 'Andere Fassung' });
   await page.click('#toast button:has-text("Andere nehmen")');
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
@@ -185,11 +188,12 @@ test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geän
   const two = await ctx.newPage(); two.setDefaultTimeout(15000); two.on('pageerror', e => errors.push(e.message)); await two.goto(`http://localhost:${port2}/`); await two.click('.setin [data-a="konto"]');
   await two.fill('#ko-url', code); assert.equal(await two.inputValue('#ko-mail'), 'ich@test.de'); await two.fill('#ko-pw', 'geheim'); await two.click('#dlg button.pri.big'); await two.click('[data-a="kstart"]'); await two.waitForSelector('.today-v');
   const read2 = async id => (await fetch(`http://localhost:${port2}/api/db/posts/${id}`, { headers: { 'X-ContentOS': '1' } })).json(); assert.equal((await read2(id)).title, 'Auf zwei Geräten');
-  // Beide ändern den Titel, während das zweite Gerät offline ist
+  // Beide ändern den Titel, bevor sie sich abgleichen. meet: nicht auf den nächsten Takt warten
+  const meet = async () => { for (const p of [port, port2, port]) await fetch(`http://localhost:${p}/api/konto/jetzt`, { method: 'POST', headers: { 'X-ContentOS': '1' }, body: '{}' }) };
   await until('Zweites Gerät nicht fertig', () => two.getAttribute('#kontobtn', 'class'), c => c === 'ok'); await until('Alles hochgeladen', () => page.getAttribute('#kontobtn', 'class'), c => c === 'ok');
   await two.goto(`http://localhost:${port2}/#p-${id}`); await two.click('[data-a="stage"][data-id="posten"]:visible >> nth=0'); await two.fill('#p-title', 'Vom zweiten Gerät'); await until('Titel nicht gespeichert', () => read2(id), p => p.title === 'Vom zweiten Gerät');
-  await claude('update_post', { id, title: 'Vom ersten Gerät', caption: 'Nebenbei' }); await until('Frage erscheint nicht', async () => [await page.getAttribute('#kontobtn', 'class'), await two.getAttribute('#kontobtn', 'class')], l => l.includes('warn'), 40000);
-  const asks = (await page.getAttribute('#kontobtn', 'class')) === 'warn' ? page : two; await asks.click('#kontobtn'); await asks.waitForSelector('.kstreit'); assert.match(await asks.textContent('.kstreit'), /Vom ersten Gerät/); await asks.click('.kstreit .kduo > div:has-text("Vom zweiten Gerät") button');
+  await claude('update_post', { id, title: 'Vom ersten Gerät', caption: 'Nebenbei' }); await meet(); await until('Frage erscheint nicht', async () => [await page.getAttribute('#kontobtn', 'class'), await two.getAttribute('#kontobtn', 'class')], l => l.includes('warn'), 40000);
+  const asks = (await page.getAttribute('#kontobtn', 'class')) === 'warn' ? page : two; await asks.click('#kontobtn'); await asks.waitForSelector('.kstreit'); assert.match(await asks.textContent('.kstreit'), /Vom ersten Gerät/); await asks.click('.kstreit .kduo > div:has-text("Vom zweiten Gerät") button'); await until('Frage noch offen', () => asks.locator('#kontobtn.warn').count(), c => !c); await meet();
   for (const f of [() => read('posts', id), () => read2(id)]) { const p = await until('Wahl nicht übernommen', f, p => p.title === 'Vom zweiten Gerät' && p.caption === 'Nebenbei', 40000); assert.ok(p) }
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('[data-a="kaus"]'); await page.click('[data-a="kaus"]'); await page.waitForSelector('#kontop [data-a="ksetup"]'); assert.equal((await posts()).length, mine.length);
 });

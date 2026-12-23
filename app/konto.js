@@ -1,7 +1,8 @@
 // Konto und Abgleich: einrichten, anmelden, Stand anzeigen und fragen, wenn zwei Geräte dasselbe geändert haben.
 // Die Arbeit macht der Server (src/sync.js). Hier kommen nie Ausweise oder Schlüssel an, nur der Stand.
 window.KONTO = (() => {
-  let k = null, asked = 0, openSheet = '', draft = {};
+  // sure: wann „Abmelden“ zum ersten Mal gedrückt wurde. Steht nicht am Knopf, weil die Seite zwischendurch neu gezeichnet werden kann
+  let k = null, sure = 0, asked = 0, openSheet = '', draft = {};
   const api = (p, body) => LOCAL.api('konto' + p, body ? { method: 'POST', body: JSON.stringify(body) } : {});
   const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
   const ago = t => { const s = (Date.now() - t) / 1000; return s < 90 ? 'gerade eben' : s < 5400 ? `vor ${Math.round(s / 60)} Minuten` : 'am ' + new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) };
@@ -13,6 +14,7 @@ window.KONTO = (() => {
     bad_url: 'Diese Adresse passt nicht. Sie sieht so aus: https://abcdefgh.supabase.co', bad_key: 'Dieser Schlüssel passt nicht zu dem Projekt. Du brauchst den „Publishable key“.', secret_key: 'Das ist der geheime Schlüssel, der gehört nirgends hin. Nimm den „Publishable key“.',
     no_schema: 'Die Anmeldung klappt, aber in der Datenbank fehlt noch die Einrichtung. Mach Schritt 2 der Anleitung, dann versuch es noch einmal.', refused: 'Supabase hat die Anfrage abgelehnt. Spiel die Einrichtung (Schritt 2 der Anleitung) noch einmal ein.'
   };
+  const asking = () => Date.now() - sure < 10000;
   const why = c => WHY[String(c || '').replace('konto_', '')] || 'Das hat nicht geklappt. Versuch es noch einmal.';
 
   /* ---- Stand ---- */
@@ -46,7 +48,7 @@ window.KONTO = (() => {
     const [kind, text] = brief();
     return h + `<p><b>${esc(text)}</b>${k.last && kind !== 'run' ? `, zuletzt ${ago(k.last)}` : ''}</p><p class="small sub">Angemeldet als ${esc(k.email)}</p>${k.problem ? `<p class="note" role="alert">${esc(why(k.problem))}</p>` : ''}
       ${k.stuck ? `<p class="note" role="alert">${n(k.stuck, 'Eintrag lässt', 'Einträge lassen')} sich nicht abgleichen, meist weil etwas zu groß oder eine Datei beschädigt ist. Hier ist alles noch da.</p>` : ''}
-      <div class="row">${k.conflicts ? `<button class="pri" data-a="kstreit">${n(k.conflicts, 'Frage', 'Fragen')} beantworten</button>` : k.state === 'anmelden' ? '<button class="pri" data-a="klogin">Neu anmelden</button>' : k.state === 'bereit' ? '<button class="pri" data-a="konto">Abgleich starten</button>' : '<button data-a="kjetzt">Jetzt abgleichen</button>'}<button data-a="kcode">Weiteres Gerät verbinden</button><button data-a="kaus">Abmelden</button></div>
+      <div class="row">${k.conflicts ? `<button class="pri" data-a="kstreit">${n(k.conflicts, 'Frage', 'Fragen')} beantworten</button>` : k.state === 'anmelden' ? '<button class="pri" data-a="klogin">Neu anmelden</button>' : k.state === 'bereit' ? '<button class="pri" data-a="konto">Abgleich starten</button>' : '<button data-a="kjetzt">Jetzt abgleichen</button>'}<button data-a="kcode">Weiteres Gerät verbinden</button><button data-a="kaus">${asking() ? 'Wirklich? Deine Inhalte bleiben hier' : 'Abmelden'}</button></div>
       <p class="small sub">Videos und Aufnahmen bleiben auf dem Gerät, auf dem sie liegen. Den Schnitt siehst du überall, das Video wählst du dort noch einmal aus.</p></section>`;
   }
 
@@ -117,7 +119,7 @@ window.KONTO = (() => {
     ksql: async (_, b) => { try { await navigator.clipboard.writeText((await api('/einrichtung')).sql); b.textContent = 'Kopiert. Jetzt bei Supabase einfügen' } catch { toast('Kopieren ging nicht. Die Datei liegt im ContentOS-Ordner unter supabase/schema.sql.') } },
     kstart: async (_, b) => { lock(b, 'Gleiche ab …'); try { got(await api('/beginnen', {})); if (k.state !== 'aktuell') { DG.close(); toast(why(k.problem)) } } catch (x) { b.disabled = false; b.textContent = 'Starten'; toast(why(x?.code)) } },
     kjetzt: async (_, b) => { lock(b, 'Gleiche ab …'); try { got(await api('/jetzt', {})); if (k.state === 'aktuell') toast('Alles auf dem neuesten Stand.') } catch (x) { load(); toast(why(x?.code)) } },
-    kaus: async (_, b) => { if (k.state !== 'bereit' && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Deine Inhalte bleiben hier'; return } lock(b); try { got(await api('/abmelden', {})); if (DG.open) DG.close(); toast('Abgemeldet. Deine Inhalte liegen weiter auf diesem Computer.') } catch (x) { b.disabled = false; toast(why(x?.code)) } },
+    kaus: async (_, b) => { if (k.state !== 'bereit' && !asking()) { sure = Date.now(); b.textContent = 'Wirklich? Deine Inhalte bleiben hier'; return } sure = 0; lock(b); try { got(await api('/abmelden', {})); if (DG.open) DG.close(); toast('Abgemeldet. Deine Inhalte liegen weiter auf diesem Computer.') } catch (x) { b.disabled = false; toast(why(x?.code)) } },
     kcode: async () => { const { code } = await api('/code').catch(() => ({})); if (!code) return toast(why()); show('code', 'Weiteres Gerät verbinden', `<ol class="howto"><li><h2>ContentOS dort öffnen</h2><p>Installier es auf dem anderen Computer. Beim ersten Start steht unten „Mit Konto anmelden“, später findest du es in den Einstellungen.</p></li><li><h2>Diesen Code einfügen</h2><p>Er enthält Adresse, öffentlichen Schlüssel und deine E-Mail, aber kein Passwort.</p>${`<div class="cmdbox"><code>${esc(code)}</code><button data-a="lcmd" data-id="${esc(code)}">Kopieren</button></div>`}</li><li><h2>Passwort eingeben</h2><p>Dasselbe wie hier. Danach erscheinen deine Projekte.</p></li></ol>`) },
     kwahl: async (id, b) => { const [i, field, choice] = id.split('|'); lock(b); await choose(list[+i], field, choice); disputes() },
     kalle: async (choice, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich überall?'; return } $$('button', DG).forEach(x => lock(x)); for (const c of list) if (!await choose(c, null, choice)) break; disputes() }

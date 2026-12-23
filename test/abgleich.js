@@ -95,6 +95,12 @@ test('Abgleich: Bilder wandern mit, kaputte und zu große Einträge halten nicht
   await fs.rm(path.join(b.store.dir, 'posts', 'normal.json')); await b.go(); assert.equal((await b.get('normal')).title, 'neu');
   S.entry('ich@test.de', 'posts', 'normal').doc = '{kaputt'; Object.assign(S.entry('ich@test.de', 'posts', 'normal'), { rev: 99, seq: ++[...S.counters.values()][0].seq }); await a.change('dick', { t: 'klein' }); await a.go(); await b.go(); assert.equal((await b.get('dick')).t, 'klein'); assert.equal((await b.get('normal')).title, 'neu');
 });
+test('Abgleich: Projekt gelöscht, während woanders ein Post darin entsteht', async t => {
+  const { a, b, both } = await pair(t); await a.store.set('projects', 'p', { name: 'P' }); await a.store.set('posts', 'x', { project: 'p', title: 'X' }); await both();
+  await b.store.set('posts', 'neu', { project: 'p', title: 'Neu' }); await a.store.del('projects', 'p'); await a.store.del('posts', 'x'); await a.go(); await b.go(); assert.equal(await b.store.get('projects', 'p'), null);
+  await b.sync.orphans(); assert.equal(await b.store.get('projects', 'p'), null, 'nicht mitten im Löschen'); await b.sync.orphans(-1); await b.go(); await a.go();
+  for (const d of [a, b]) { assert.equal((await d.store.get('projects', 'p')).name, 'P'); assert.deepEqual(Object.keys(await d.store.all('posts')), ['neu']) }
+});
 test('Konto: Schlüssel bleiben geheim, abgelaufene Anmeldung, falsche Eingaben', async t => {
   const { S, a } = await pair(t); assert.equal(address(' https://abcdefghijklmnopqrst.supabase.co/rest/v1/ '), 'https://abcdefghijklmnopqrst.supabase.co'); assert.equal(address('https://supabase.com/dashboard/project/abcdefghijklmnopqrst/settings/api'), 'https://abcdefghijklmnopqrst.supabase.co'); assert.equal(address('abcdefghijklmnopqrst'), 'https://abcdefghijklmnopqrst.supabase.co');
   for (const u of ['', 'http://boese.example', 'https://supabase.com', 'https://a:b@x.supabase.co', 'file:///etc']) assert.throws(() => address(u), { code: 'bad_url' }, u);
@@ -109,6 +115,8 @@ test('Konto: Schlüssel bleiben geheim, abgelaufene Anmeldung, falsche Eingaben'
 test('Zusammenführen: drei Fassungen', () => {
   const three = (w, h, t) => J(Merge.three(w, h, t)), L = x => ({ learn: x });
   assert.deepEqual(three(L([1]), L([1, 2]), L([1, 3])), { doc: L([1, 3, 2]), conflicts: [] }); assert.equal(three({ beats: [] }, { beats: [{ k: 'a', x: '1' }] }, { beats: [{ k: 'b', x: '2' }] }).conflicts.length, 1, 'zwei Skripte werden nicht aneinandergehängt');
+  assert.deepEqual(three({ shots: [{ t: 'a', d: false }, { t: 'b', d: false }] }, { shots: [{ t: 'a', d: true }, { t: 'b', d: false }] }, { shots: [{ t: 'b', d: false }, { t: 'c', d: false }] }).conflicts.length, 1, 'abgehakt gegen entfernt');
+  assert.deepEqual(three({ shots: [{ t: 'a', d: false }, { t: 'b', d: false }] }, { shots: [{ t: 'a', d: true }, { t: 'b', d: false }] }, { shots: [{ t: 'a', d: false }, { t: 'c', d: false }] }).doc, { shots: [{ t: 'a', d: true }, { t: 'c', d: false }] }); assert.deepEqual(three(L([1, 2]), L([2, 3]), L([1, 2, 4])).doc, L([2, 4, 3])); assert.equal(three(L([1, 2]), L([2, 1]), L([1, 2, 4])).conflicts.length, 1);
   assert.deepEqual(three({ metrics: { ig: { views: 1 } } }, { metrics: { ig: { views: 2 } } }, { metrics: { ig: { views: 1 }, yt: { views: 5 } } }).doc, { metrics: { yt: { views: 5 }, ig: { views: 2 } } });
   assert.equal(three({ edit: { a: 1, b: 1 } }, { edit: { a: 2, b: 1 } }, { edit: { a: 1, b: 2 } }).conflicts.length, 1, 'Schnitte werden nie gemischt'); assert.deepEqual(three({ a: 1, b: 1 }, { b: 1 }, { a: 1, b: 2 }), { doc: { b: 2 }, conflicts: [] });
   assert.deepEqual(three({ x: { a: 1, b: 2 } }, { x: { b: 2, a: 1 } }, { x: { a: 1, b: 2 } }).conflicts, [], 'andere Reihenfolge ist keine Änderung'); assert.deepEqual(three({}, { days: [1] }, { days: [2] }).conflicts.length, 1);

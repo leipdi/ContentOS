@@ -33,7 +33,10 @@ export function publicKey(text) {
 export class Cloud {
   // Jeder Datenordner hat seine eigene Anmeldung
   constructor(dataDir) { this.file = path.join(process.env.CONTENTOS_KONTO || path.join(os.homedir(), '.contentos'), `konto-${hash(path.resolve(dataDir))}.json`); this.timeout = 30000 }
-  async account() { try { const a = JSON.parse(await fs.readFile(this.file, 'utf8')); return a?.uid ? a : null } catch { return null } }
+  async account() {
+    // Unter Windows ist die Datei manchmal kurz gesperrt. Das darf nicht wie „abgemeldet“ aussehen
+    for (let i = 0; ; i++) try { const a = JSON.parse(await fs.readFile(this.file, 'utf8')); return a?.uid ? a : null } catch (e) { if (e.code === 'ENOENT' || e instanceof SyntaxError) return null; if (i > 6) throw new CloudError('busy', e.code); await new Promise(r => setTimeout(r, 40 * 2 ** i)) }
+  }
   async save(a) {
     const dir = path.dirname(this.file); await fs.mkdir(dir, { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`; await fs.writeFile(tmp, JSON.stringify(a, null, 1), { mode: 0o600 });

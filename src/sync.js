@@ -138,10 +138,19 @@ export class Sync {
         for (const j of L) { const r = ok.find(r => r.col === j.col && r.id === j.id); if (r) await this.agreed(j, r.rev); else await this.send(j) }
       };
       for (const j of this.jobs.values()) if (!j.rev && j.doc) { pack.push(j); size += JSON.stringify(j.doc).length; if (pack.length >= 100 || size > 1e6) await flush() } else await this.send(j);
-      await flush(); await this.pictures();
+      await flush(); await this.pictures(); if (all) await this.orphans();
     } catch (e) { for (const k of [...keys, ...this.jobs.keys()]) this.dirty.add(k); if (all) this.scan = true; throw e }
   }
   async send(j) { const k = `${j.col}/${j.id}`; try { await this.push(j) } catch (e) { if (!['refused'].includes(e.code)) throw e; this.stuck.set(k, e.message) } }
+  // Ein Gerät löscht ein Projekt, während ein anderes dort einen Post schreibt: der Post bliebe übrig und wäre nirgends zu sehen.
+  // Dann kommt das Projekt aus dem Papierkorb zurück. Die Minute Abstand lässt dem Löschen von Projekt und Posts Zeit
+  async orphans(age = 60000) {
+    const have = new Set(Object.keys(await this.store.all('projects'))), lost = new Set((await this.store.list('posts')).map(p => p.project).filter(p => typeof p === 'string' && p && !have.has(p)));
+    for (const id of lost) try {
+      const t = await this.store.trash('projects', id); if (!t || Date.now() - t.at < age) continue; const old = JSON.parse(await fs.readFile(t.file, 'utf8'));
+      await this.store.change('projects', id, cur => cur || old); this.dirty.add(`projects/${id}`);
+    } catch (e) { console.error(`Projekt nicht zurückgeholt: ${id} (${e.message})`) }
+  }
   // Bilder, die in Einträgen vorkommen: fehlende holen, neue hochladen
   async pictures() {
     const need = new Set(this.missing), dir = path.join(this.store.dir, 'assets'); for (const k of this.seen) { const [c, id] = parts(k); for (const n of images(await this.store.get(c, id).catch(() => null))) need.add(n) }
