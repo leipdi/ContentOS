@@ -4,11 +4,17 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
 const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Import = vm.runInNewContext(await fs.readFile(path.join(here, '../app/import.js'), 'utf8') + ';Import');
+const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kommentare.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Asks');
+const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
+const Check = vm.runInNewContext((await fs.readFile(path.join(here, '../app/skriptcheck.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Check');
+const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kooperationen.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Deals');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -30,6 +36,24 @@ test('Zusammenführen: nur geänderte Felder, Konflikte werden gemeldet', () => 
   assert.equal(Merge.apply({ ...alt, title: 'Neu' }, c).conflicts.length, 0, 'zweimal dieselbe Änderung ist kein Konflikt');
   const offen = { ...alt, title: 'getippt' }; assert.deepEqual(J(Merge.adopt(offen, [alt], { ...alt, v: 5, title: 'X', caption: 'Y' })), ['caption']); assert.deepEqual(offen, { ...alt, v: 5, title: 'getippt', caption: 'Y' });
 });
+test('Zahlen aus Dateien: Exporte lesen, Spalten erkennen, Posts zuordnen', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), today = new Date(2026, 11, 20), lies = (text, ch) => { const t = Import.table(text); return J(Import.entries(t, Import.columns(t.head), ch || Import.channel(t.head, t.rows), today)) };
+  assert.deepEqual(['1.234', '1,234', '1.234.567', '12,5 %', '1.2K', '3,4 Tsd.', '0:01:05', '', '--', 'n/a', '1,234.5'].map(Import.number), [1234, 1234, 1234567, 12.5, 1200, 3400, 65, null, null, null, 1234.5]);
+  const tag = (v, o) => { const w = Import.when(v, { today, ...o }); return w && `${w.date} ${w.time}`.trim() };
+  assert.deepEqual(['2026-09-03 18:05', '03.09.2026', '09/03/2026 6:05 PM', 'Sep 3, 2026', '3. März 2026', 'December 24', 'Quatsch', '31.02.2026'].map(v => tag(v)), ['2026-09-03 18:05', '2026-09-03', '2026-09-03 18:05', '2026-09-03', '2026-03-03', '2025-12-24', null, null]);
+  assert.equal(tag('03/09/2026', { dayFirst: true }), '2026-09-03');
+  // Meta: kalifornische Zeit, Zeilenumbruch in der Caption, Zeitraum-Spalte „Date“ ist nicht das Datum des Posts
+  const [ig] = lies('\uFEFF"Post ID","Account username","Description","Duration (sec)","Publish time","Permalink","Post type","Date","Views","Reach","Likes","Shares","Follows","Comments","Saves"\n"178","ich","Das macht jeder falsch,\n""wirklich"" #tipp","31","09/03/2026 10:30","https://www.instagram.com/reel/AbC/","IG reel","Lifetime","12,345","9000","300","41","5","12","77"\n');
+  assert.deepEqual([ig.ext, ig.title, ig.m], ['178', 'Das macht jeder falsch,', { views: 12345, reach: 9000, likes: 300, comments: 12, shares: 41, saves: 77 }]);
+  assert.equal(new Date(`${ig.date}T${ig.time}`).toISOString(), '2026-09-03T17:30:00.000Z');
+  // TikTok: „Time“ ist der Zeitpunkt des Downloads. YouTube: Summenzeile fällt weg, ein Video ohne Aufrufe bleibt
+  assert.deepEqual(lies('Time,Video title,Video link,Post time,Total likes,Total comments,Total shares,Total views\n2026-12-20,Mein Clip,https://www.tiktok.com/@ich/video/99?x=1,2026-12-01,5,1,0,800'), [{ ext: '99', title: 'Mein Clip', text: 'Mein Clip', date: '2026-12-01', time: '', m: { views: 800, likes: 5, comments: 1, shares: 0 } }]);
+  assert.deepEqual(lies('Inhalte;Videotitel;Veröffentlichungszeitpunkt des Videos;Aufrufe;Durchschnittliche Wiedergabedauer\nGesamt;;;1.500;0:00:20\nabc;Kurz;03.09.2026;1.500;0:00:21\ndef;Neu;04.09.2026;0;').map(e => [e.ext, e.date, e.m]), [['def', '2026-09-04', { views: 0 }], ['abc', '2026-09-03', { views: 1500, watch: 21 }]]);
+  // Zuordnen: bekannte Kennung vor Text und Datum, Unsicheres markiert, kein Post doppelt
+  const posts = [{ id: 'a', title: 'Alt', ext: { tiktok: '1' }, date: '2026-01-01', channels: ['tiktok'] }, { id: 'b', title: 'Drei Fehler beim Schleifen', status: 'bereit', date: '2026-05-04', channels: ['tiktok'] }, { id: 'c', title: 'Ganz anders', status: 'live', date: '2026-06-01', channels: ['tiktok'] }];
+  const e = (ext, title, date) => ({ ext, title, text: title, date, m: { views: 1 } });
+  assert.deepEqual(J(Import.match([e('1', 'x', '2026-12-01'), e('2', 'Diese drei Fehler beim Schleifen macht jeder', '2026-05-05'), e('3', 'Drei Fehler beim Schleifen', '2026-05-05'), e('4', 'Etwas Neues hier', '2026-06-01'), e('5', 'Unbekannt', '2026-08-01')], posts, 'tiktok')).map(x => [x.post, x.sure]), [['a', true], [null, true], ['b', true], [null, false], [null, true]]);
+});
 test('Speicher: gleichzeitige Änderungen aus zwei Prozessen gehen nicht verloren', async () => {
   const dir = await tmp(), s = new Store(dir); await s.set('posts', 'a', { n: 0, title: 'Alt' });
   const code = `import { Store } from ${JSON.stringify(new URL('../src/store.js', import.meta.url).href)}; const s = new Store(${JSON.stringify(dir)}); for (let i = 0; i < 25; i++) await s.change('posts', 'a', d => ({ ...d, n: d.n + 1 }))`;
@@ -45,6 +69,13 @@ test('Speicher: Teiländerung, ersetzte Fassung im Papierkorb', async () => {
   const [t] = await fs.readdir(path.join(s.dir, 'papierkorb')); assert.equal(JSON.parse(await fs.readFile(path.join(s.dir, 'papierkorb', t), 'utf8')).caption, 'von Claude');
   await assert.rejects(s.merge('posts', 'weg', { set: {}, drop: [], from: {} }), { code: 'not_found' }); assert.equal((await s.merge('posts', 'neu', { set: { title: 'N' }, drop: [], from: {} }, { create: true })).doc.v, 1); await assert.rejects(s.merge('posts', 'a', { set: [] }), { code: 'invalid_argument' });
 });
+test('Kommentare: aufräumen, Fragen finden, gleiche zusammenfassen', () => {
+  const lies = t => JSON.parse(JSON.stringify(Asks.parse(t))).map(x => [x.t, x.by, x.kind, x.n]);
+  // So sieht es aus, wenn man bei YouTube und Instagram alles markiert und kopiert
+  assert.deepEqual(lies('@holz-fan\nvor 2 Tagen (bearbeitet)\nWelches Öl nimmst du für den Tisch?\n12\nAntworten\n1 Antwort\nmax.muster\n3 Std.\nRichtig stark!\n5 „Gefällt mir“-Angaben\nAntworten\nWeitere Antworten ansehen (2)\nlisa_baut\n1 Wo.\nWelches Öl ist das auf dem Tisch\nAntworten'), [['Welches Öl nimmst du für den Tisch?', '@holz-fan', 'frage', 2], ['Richtig stark!', 'max.muster', '', 1]]);
+  assert.deepEqual(['Mach mal ein Video über Leim', 'Teil 2 bitte', 'Wie cool ist das denn!', 'Was kostet das', 'Was kostet das ungefähr', 'echt?', 'Super erklärt, danke', 'How long does it dry?'].map(t => Asks.kind(t)), ['wunsch', 'wunsch', '', '', 'frage', '', '', 'frage']);
+  assert.deepEqual(lies('@anna: Geht das auch mit Buche?\nGeht das auch mit Eiche?').map(x => [x[1], x[3]]), [['@anna', 1], ['', 1]], 'verschiedene Fragen bleiben getrennt'); assert.deepEqual(lies('\n 12 \nAntworten'), []);
+});
 test('Sicherung: Bilder sind dabei, beschädigte Dateien werden genannt', async () => {
   const s = new Store(await tmp()), bild = path.join(s.dir, 'assets', 'logo.png'); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', {}); await fs.writeFile(bild, 'bild'); await fs.writeFile(path.join(s.dir, 'posts', 'b.json'), '{"halb');
   await s.daily(); const [h] = await s.history(); assert.equal(h.fehlt, 1); assert.deepEqual(await s.broken(), ['posts/b.json']); await fs.rm(bild); await s.restore(h.file); assert.equal(await fs.readFile(bild, 'utf8'), 'bild'); assert.equal(await fs.readFile(path.join(s.dir, 'posts', 'b.json'), 'utf8'), '{"halb', 'die beschädigte Datei bleibt liegen');
@@ -58,6 +89,13 @@ test('Claude: der Arbeitsordner verschwindet nach dem Auftrag', async () => {
 test('Verlauf: Tagesstand und Zurückholen', async () => {
   const s = new Store(await tmp()); await s.daily(); assert.equal((await s.history()).length, 0); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { title: 'alt' }); await s.daily(); await s.set('posts', 'a', { title: 'neu' }); await s.set('posts', 'b', {});
   const [h] = await s.history(); await s.restore(h.file); assert.equal((await s.get('posts', 'a')).title, 'alt'); assert.equal(await s.get('posts', 'b'), null); assert.equal((await s.history()).length, 2); await assert.rejects(s.restore('../posts/a.json'));
+});
+test('Lücken: Raster, Vorschlag und alte Posts', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), p = (id, pillar, format, views, date = '2026-01-01', o) => ({ id, pillar, format, views, date, live: true, ...o });
+  const L = [p('a', 'X', 'test', 4000), p('b', 'X', 'test', 2000), p('c', 'X', 'drei', 1000), p('d', 'Y', 'drei', 1000, '2026-11-01'), { id: 'e', pillar: 'Y', format: 'drei', views: 0 }];
+  const g = J(Gaps.grid(L, ['X', 'Y', 'Z'], ['test', 'drei'])); assert.deepEqual(g.rows[0], { f: 'test', n: 2, x: 2, cells: [{ t: 'X', n: 2, x: 2 }, { t: 'Y', n: 0, x: null }, { t: 'Z', n: 0, x: null }] }); assert.equal(g.rows[1].cells[1].n, 2);
+  assert.deepEqual(g.tip, { f: 'test', x: 2, t: 'Z' }, 'das Thema mit den wenigsten Posts'); assert.equal(Gaps.grid(L.slice(0, 3), ['X', 'Y'], ['test']).tip, null, 'zu wenige Zahlen für einen Vorschlag');
+  assert.deepEqual(J(Gaps.again(L, '2026-12-01')).map(x => x.id), ['a']); assert.deepEqual(J(Gaps.again([...L, { id: 'f', again: 'a' }], '2026-12-01')), [], 'nur einmal anbieten'); assert.deepEqual(J(Gaps.again(L, '2026-02-01')), []);
 });
 test('Server: Schutz vor fremden Seiten, Dateien, Ereignisse', async t => {
   const s = new Store(await tmp()), srv = await createServer({ store: s }), p = srv.address().port, host = `localhost:${p}`, H = { host, 'x-contentos': '1' }; t.after(() => { srv.closeAllConnections(); srv.close() });
@@ -98,6 +136,15 @@ test('MCP: ganzer Ablauf von Projekt bis Auswertung', async () => {
   await Promise.all([...Array(20)].map((_, i) => call(s, 'add_learning', { text: 'n' + i }))); assert.equal((await s.list('projects'))[0].learn.length, 21, 'gleichzeitige Änderungen gehen nicht verloren');
   await call(s, 'save_project', { name: 'Zweites' }); assert.match((await call(s, 'results')).fehler, /Welches Projekt/); assert.match((await call(s, 'add_inspiration', { project: 'Zweites', idea: 'x', url: 'javascript:alert(1)' })).fehler, /ungültig/); assert.ok(!TOOLS.some(t => /delete|publish/.test(t.name)));
 });
+test('Skript-Check: Hinweise mit Stelle im Text, eigenes Tempo', () => {
+  const lies = (x, o) => JSON.parse(JSON.stringify(Check.script([{ x, s: 0, ...o }]))).map(f => [x.slice(f.from, f.to), f.t.split(/[.:]/)[0]]);
+  assert.deepEqual(lies('Das ist eigentlich gut. Aufgrund der Übergröße passt es [Maß].'), [['eigentlich', '„eigentlich“ kannst du meistens streichen'], ['Aufgrund', '„Aufgrund“ sagt kaum jemand'], ['[Maß]', 'Hier fehlt noch etwas']]);
+  assert.deepEqual(lies('Kurz. ' + 'wort '.repeat(19).trim() + '. Ende.'), [['wort '.repeat(19).trim(), '19 Wörter in einem Satz']]);
+  assert.deepEqual(lies('Das kostet 1.500 Euro, z. B. im Laden, und hält zehn Jahre. ' + 'Drei kurze Wörter. '.repeat(8)), []); assert.deepEqual(lies('Soweit, sowieso, mannhaft'), [], 'nur ganze Wörter');
+  assert.deepEqual(lies('Man nimmt Leim, dann wartet man.').map(x => x[0]), ['Man']); assert.equal(lies('wort '.repeat(17), { s: 3 })[0][1], 'Dauert etwa 7 statt 3 Sekunden');
+  // 40 Wörter zu 0,2 s mit 0,05 s Abstand und einer langen Pause, die nicht zählt
+  const words = [...Array(40)].map((_, i) => ({ s: 0, a: i * .25 + (i > 20 ? 3 : 0), b: i * .25 + .2 + (i > 20 ? 3 : 0) })); assert.ok(Math.abs(Check.pace([{ words }]).v - 4) < .15); assert.ok(Math.abs(Check.pace([{ words, speed: 1.2 }]).v - 4.9) < .15); assert.equal(Check.pace([{ words: words.slice(0, 9) }]).v, 2.5); assert.equal(Check.pace([]).videos, 0);
+});
 test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), W = t => { let x = 0; return t.split(' ').map(w => ({ w, s: 0, a: x, b: +((x += .4) - .05).toFixed(2) })) }, id = () => 'g', mk = t => { const words = W(t); return { words, segs: [{ s: 0, a: 0, b: words.at(-1).b + 1, on: true }], cuts: [], ov: [], E: {} } };
   const e = mk('Ich habe, äh, ich habe 30 Tage lang getestet. Erstens: Fang einfach an. Das ist ein Unterschied und das ist gut.');
@@ -115,6 +162,14 @@ test('MCP: Schnitt lesen und ändern', async () => {
   const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
   const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
   assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
+});
+test('Kooperationen: Kennzeichnung in Text und Video, Fristen, Geld', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), pr = { deals: [{ id: 'a', role: 'haupt', state: 'zugesagt', due: '2026-06-05', fee: 300 }, { id: 'b', role: 'neben', state: 'geliefert', fee: 150 }, { id: 'c', state: 'zugesagt', due: '2026-07-30' }] };
+  assert.equal(Deals.label({}, pr), null); assert.deepEqual(['a', 'b', 'weg'].map(deal => J(Deals.label({ deal }, pr)).sec), [null, 5, null]);
+  assert.deepEqual(['Werbung | Neu', '✨ Anzeige: Neu', 'WERBUNG', 'Neu, Werbung', '#werbung Neu', 'Werbungen', 'ad Neu', ''].map(Deals.marked), [true, true, true, false, false, false, false, false]);
+  const p = { deal: 'a', caption: 'Neu', caps: { tiktok: { text: 'Kurz' }, youtube: { title: 'Nur Titel' }, x: { text: 'Anzeige Kurz' } } }; assert.deepEqual(J(Deals.missing(p)), ['', 'tiktok']);
+  Deals.mark(p); assert.deepEqual([p.caption, p.caps.tiktok.text, p.caps.x.text, J(p.caps.youtube)], ['Werbung | Neu', 'Werbung | Kurz', 'Anzeige Kurz', { title: 'Nur Titel' }]); assert.deepEqual(J(Deals.missing(p)), []); assert.deepEqual(J(Deals.missing({ caption: 'Neu' })), []);
+  assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);

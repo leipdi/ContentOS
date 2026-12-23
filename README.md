@@ -59,15 +59,24 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Skripte umbauen.** Teile lassen sich verschieben, ergänzen und entfernen, schon aufgenommene Stücke wandern mit.
 
+**Lücken finden.** „Ideen“, „Lücken“ kreuzt deine Themen mit den Formaten: was du oft machst, was gut läuft und was du noch nie probiert hast. Zu jeder Lücke gibt es eine Frage, aus deren Antwort die Idee wird. Darunter stehen alte Posts, die gut liefen und sich noch einmal lohnen.
+
 **Serien.** Feste Wochentage für wiederkehrende Formate. Im Plan steht der Platz schon bereit, ein Klick legt die nächste Folge an.
 
+**Skript-Check.** Beim Schreiben zeigt ContentOS, was sich schlecht sprechen lässt: lange Sätze, Füllwörter, Schriftdeutsch, Werbesprache und Teile, die länger dauern als geplant. Ein Klick markiert die Stelle. Das Tempo misst es an deinen geschnittenen Videos.
+
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
+
+**Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 
 **21 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Zahl, Balken, Kurve, Vergleich, Chat, Kommentar, Benachrichtigung, Ort, Screenshot im Handyrahmen und mehr.
 
 **Sechs Looks**, neun Arten Untertitel, Farbstimmungen, Zooms und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
 
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
+
+**Zahlen ohne Abtippen.** Instagram, Facebook, TikTok und YouTube geben dir deine Zahlen als Datei. Zieh sie unter „Zahlen“ in „Datei einlesen“: ContentOS erkennt die Spalten, findet die passenden Posts und zeigt dir die Zuordnung, bevor es etwas einträgt. Die Datei bleibt auf deinem Computer.
+**Aus Kommentaren werden Ideen.** Kopier die Kommentare unter einem Post und füg sie in ContentOS ein. Es sucht die Fragen und Wünsche heraus, zählt gleiche zusammen und macht daraus Ideen mit fertiger Gliederung. Im Schnitt steht der Kommentar schon in der Sprechblase.
 
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
@@ -115,9 +124,14 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
 | `app/merge.js` | Führt gleichzeitige Änderungen zusammen, gemeinsam für Oberfläche und Server |
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
+| `app/luecken.js` | Themen und Formate gekreuzt, alte Posts wieder aufgreifen |
+| `app/kooperationen.js` | Absprachen und Werbekennzeichnung |
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
+| `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/ears.js` | Spracherkennung |
+| `app/skriptcheck.js` | Skript-Check und eigenes Sprechtempo |
 | `app/bot.js` | Claude-Leiste in der App |
+| `app/kommentare.js` | Aus Kommentaren werden Ideen |
 | `app/start.js` | Geführter Start und „Erste Schritte“ |
 | `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |

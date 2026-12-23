@@ -37,7 +37,7 @@ const A={
  flowadd:()=>{const f=plain(flow());f.splice(f.length-1,0,["x"+uid(),"Neuer Schritt"]);P().flow=f;save("projects",P());render()},flowdel:i=>{const p=P(),old=plain(flow()),f=plain(old);f.splice(i,1);p.flow=f;save("projects",p);render();toast("Schritt entfernt","Rückgängig",()=>{p.flow=old;save("projects",p);render()})},flowup:i=>{const f=plain(flow());i=+i;[f[i-1],f[i]]=[f[i],f[i-1]];P().flow=f;save("projects",P());render()},flowreset:()=>{delete P().flow;save("projects",P());render()},
  delch:id=>{conf({channels:(S.config.main.channels||[]).filter(c=>c.id!==id)});render()},backup:()=>backup(),backup1:()=>backup(S.pid),ics,install:()=>desk?.install?.request?.().catch(()=>{}),cmd:()=>openCmd(),run:i=>{const c=CMD.list[i];CD.close();c?.f()},mic:(_,b)=>mic(b),
  tpplay:tpRun,tpslow:()=>{tv=Math.max(15,tv-12);ls.set("speed",tv)},tpfast:()=>{tv+=12;ls.set("speed",tv)},tpclose:()=>TD.close()};
-document.addEventListener("click",e=>{const m=$$("details.menu[open]").find(d=>!d.contains(e.target)||d.id==="switch"&&e.target.closest("[data-a]"));if(m)m.open=false;const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const k=b.dataset.a,f=A[k]||EA[k]||BA[k]||CA[k]||PA[k]||WA[k]||MA[k]||TA[k]||window.LOCAL?.actions[k];if(f)f(b.dataset.id,b,e)});
+document.addEventListener("click",e=>{const m=$$("details.menu[open]").find(d=>!d.contains(e.target)||d.id==="switch"&&e.target.closest("[data-a]"));if(m)m.open=false;const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const k=b.dataset.a,f=A[k]||EA[k]||BA[k]||CA[k]||PA[k]||WA[k]||MA[k]||TA[k]||MORE.click[k]||window.LOCAL?.actions[k];if(f)f(b.dataset.id,b,e)});
 
 /* ---------- Formulare ---------- */
 const SUB={
@@ -54,7 +54,7 @@ const SUB={
  fmt:f=>{const b=f.b.value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const[k,s,...h]=l.split(",");return{k:k.trim(),s:DG._k?0:Math.max(1,parseInt(s)||5),h:h.join(",").trim()}});if(!b.length)return;save("formats",{id:DG._f||"own-"+uid(),project:S.pid,name:f.elements.name.value.trim(),use:f.use.value.trim(),b,...(DG._k?{kar:true}:{})});DG.close();render();toast("Format gespeichert")},
  flow:f=>{const p=P();p.flow=flow().map(([k,n])=>[k,f.elements[k].value.trim()||n]);save("projects",p);render();toast("Arbeitsschritte gespeichert")},
  addch:f=>{conf({channels:[...(S.config.main?.channels||[]),{id:"own-"+uid(),n:f.n.value.trim(),up:f.u.value.trim()}]});render();toast("Kanal angelegt. Wähl ihn im Projekt aus.")}};
-document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;SUB[f.dataset.s]?.(f,e.submitter||$("button.pri",f))});
+document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;(SUB[f.dataset.s]||MORE.submit[f.dataset.s])?.(f,e.submitter||$("button.pri",f))});
 
 /* ---------- Eingaben ---------- */
 const prev=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>sAfter[S.stage]?.(cur()),S.stage==="skript"&&!isKar(cur())?0:150)}})();

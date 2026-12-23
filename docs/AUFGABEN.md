@@ -31,9 +31,11 @@ Das konnte bisher niemand prüfen:
 - [ ] „Claude einrichten“ auf einem Computer ohne Claude Code, unter Windows und auf dem Mac
 - [ ] Verbindung zu Claude Desktop auf Mac und Windows
 - [ ] Handyvideos vom iPhone schneiden und speichern
+- [ ] Kommentare von Instagram, TikTok und YouTube am Computer kopieren und einfügen
 - [ ] AirDrop vom Mac aufs Handy
 - [ ] Klang der Geräusche und Stimme bei verändertem Tempo
 - [ ] Schnittpaket in DaVinci öffnen
+- [ ] „Datei einlesen“ mit echten Exporten von Instagram, TikTok und YouTube, vor allem mit deutschen Spaltennamen
 
 ### 3. Desktop-App abrunden
 
@@ -52,11 +54,16 @@ Das konnte bisher niemand prüfen:
 ## Erledigt
 
 - [x] Oberfläche verfeinert: Menü zu jedem Post, Ablage „Ohne Termin“ über dem Monat, Wochenziel neben dem nächsten Post, Einstellungen mit Abschnitten, Hell und Dunkel zum Umschalten, Skriptteile verschieben, einklappbare Leiste, Schutz vor versehentlichem Schließen
+- [x] Zahlen aus den Dateien von Instagram, Facebook, TikTok und YouTube einlesen, mit Vorschau und Rückgängig
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
+- [x] Aus Kommentaren werden Ideen: einfügen, Fragen finden, Format „Antwort auf einen Kommentar“, Erinnerung ans Antworten
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
 - [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern
+- [x] Lücken finden: Themen mal Formate mit Ergebnissen, Frage zu jeder Lücke, gute alte Posts wieder aufgreifen
 - [x] Speichern abgesichert: gleichzeitige Änderungen bleiben erhalten, nichts geht beim schnellen Schließen verloren, Sicherung mit Bildern und Warnung, Claude-Reste werden aufgeräumt
+- [x] Skript-Check beim Schreiben, ohne KI, mit dem eigenen Sprechtempo
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
+- [x] Kooperationen mit Fristen, Honorar und Werbekennzeichnung in Text und Video
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
 - [x] Version 3: lokale App mit MCP-Verbindung zu Claude

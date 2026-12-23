@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -44,6 +45,19 @@ function voice(file) {
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) { const t = i / rate; if (t % 2 < 1) b.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 220 * t) * 12000 * (.7 + .3 * Math.sin(2 * Math.PI * 5 * t))), 44 + i * 2) }
   fs.writeFileSync(file, b);
+}
+
+// ZIP-Datei wie von YouTube Studio, mit gepackten Einträgen
+function zipOf(files) {
+  const out = [], dir = []; let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const n = Buffer.from(name), raw = Buffer.from(text), z = zlib.deflateRawSync(raw), l = Buffer.alloc(30), c = Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt32LE(z.length, 18); l.writeUInt32LE(raw.length, 22); l.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    out.push(l, n, z); dir.push(c, n); at += 30 + n.length + z.length;
+  }
+  const d = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(files).length, 10); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...out, d, e]);
 }
 
 before(async () => {
@@ -83,6 +97,14 @@ test('Idee festhalten, öffnen, Skript schreiben', async () => {
   await page.reload(); assert.equal(await page.inputValue('#p-hook'), 'Das glaubt dir keiner');
 });
 
+test('Lücken: leeres Feld antippen, Antwort wird zur Idee mit Thema und Format', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="itab"][data-id="luecken"]'); await page.click('.gaps [data-id="mythos|Mein Thema"]');
+  assert.match(await page.textContent('#dlg form'), /Irrtum über „Mein Thema“/); await page.fill('#gapt', 'Viel hilft viel'); await page.click('#dlg form .pri');
+  const p = await until('Idee nicht angelegt', () => post('Viel hilft viel'), Boolean); assert.deepEqual([p.format, p.pillar, p.status, p.beats.length], ['mythos', 'Mein Thema', 'idee', 5]);
+  await page.waitForSelector('.gaps [data-id="mythos|Mein Thema"]:has-text("1")');
+  const { id } = await post('Mein erster Post'); await page.goto(`http://localhost:${port}/#p-${id}`);
+});
+
 test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemeldet', async () => {
   const { id } = await post('Mein erster Post'); await stage('posten');
   await page.fill('#p-title', 'Neuer Titel'); await claude('update_post', { id, caption: 'Text von Claude' });
@@ -91,6 +113,11 @@ test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemel
   await page.fill('#p-caption', 'Meine Fassung'); await claude('update_post', { id, caption: 'Andere Fassung' });
   await page.click('#toast button:has-text("Andere nehmen")');
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
+});
+
+test('Skript-Check: Hinweis antippen markiert die Stelle, Überschreiben räumt ihn weg', async () => {
+  await stage('skript'); await page.fill('#b-1', 'Das ist eigentlich ganz leicht und klappt bei jedem Brett sofort'); await page.click('#skc [data-a="skgo"]:has-text("eigentlich")');
+  await page.keyboard.type('wirklich'); assert.match(await page.inputValue('#b-1'), /^Das ist wirklich ganz/); await page.waitForSelector('#skc p:has-text("Nichts aufgefallen")');
 });
 
 test('Tippen und sofort schließen: nichts geht verloren', async () => {
@@ -105,6 +132,17 @@ test('Löschen und zurückholen', async () => {
   await page.goto(`http://localhost:${port}/#p-${id}`); await page.click('.sthead details.menu summary'); await page.click('[data-a="delpost"]');
   await until('Post nicht gelöscht', () => post('Kann weg'), p => !p);
   await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', () => post('Kann weg'), Boolean);
+});
+
+test('Zahlen aus einer Datei: ZIP von YouTube zuordnen, übernehmen, zurücknehmen', async () => {
+  const { id } = await post('Kann weg'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.click('[data-a="import"] >> nth=0');
+  const csv = 'Content,Video title,Video publish time,Views,Average view duration\nTotal,,,1500,0:00:20\nabc,Kann weg,"Sep 3, 2026","1,200",0:00:21\nxyz,Altes Video,"Aug 1, 2026",300,0:00:12\n';
+  await page.setInputFiles('#imfile', { name: 'Export.zip', mimeType: 'application/zip', buffer: zipOf({ 'Totals.csv': 'Date,Views\n2026-09-01,5\n', 'Table data.csv': csv }) });
+  await page.waitForSelector('.imrow >> nth=1'); assert.equal(await page.inputValue('#imch'), 'youtube'); assert.equal(await page.inputValue('[data-impick="0"]'), id); assert.equal(await page.inputValue('[data-impick="1"]'), 'neu');
+  await page.click('[data-a="imapply"]');
+  const p = await until('Zahlen nicht eingetragen', () => read('posts', id), p => p.metrics?.youtube); assert.deepEqual([p.metrics.youtube, p.status, p.date, p.ext.youtube], [{ views: 1200, watch: 21 }, 'live', '2026-09-03', 'abc']);
+  await until('Altes Video nicht angelegt', () => post('Altes Video'), q => q?.metrics.youtube.views === 300);
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurückgenommen', async () => [(await read('posts', id)).status, await post('Altes Video')], ([s, q]) => s === 'idee' && !q);
 });
 
 let blitz;
@@ -136,6 +174,14 @@ test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () =>
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
 });
 
+test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
+  const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
+  const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');
+  await page.goto(`http://localhost:${port}/#p-${blitz}`); await page.click('.sthead details.menu summary'); await page.selectOption('#p-deal', { label: 'Leimfabrik' }); await page.keyboard.press('Escape'); await stage('posten');
+  await page.fill('#p-caption', 'Mein Test'); await page.click('[data-a="admark"]'); await until('Text nicht gekennzeichnet', () => read('posts', blitz), p => p.caption === 'Werbung | Mein Test' && p.deal); await page.waitForSelector('.adn:has-text("Als Werbung gekennzeichnet")');
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length); assert.ok(await pixel() > ohne + 50, 'Kennzeichnung fehlt im Bild');
+});
+
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
   const want = await page.evaluate(() => totalAll() / spd());
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);
@@ -159,6 +205,13 @@ test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus un
   await page.click('[data-a="wzsug"]'); await page.click('[data-a="wzidea"]:has-text("Erste Idee 2")'); await next();
   const q = await until('Post nicht gespeichert', () => post('Erste Idee 2'), Boolean), p = await read('projects', q.project);
   assert.deepEqual([p.name, p.channels, p.days, p.goal, p.font], ['Von Claude', ['youtube'], [3], 1, 'Anton']); assert.equal(q.hook, 'Schau dir das an'); assert.equal(q.pillar, 'Fragen'); assert.equal(q.beats[0].x, q.hook);
+});
+
+test('Aus Kommentaren werden Ideen: einfügen, anlegen, Kommentar steht im Post', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="asks"]');
+  await page.fill('#akt', '@anna\nvor 2 Tagen\nWie lange muss das trocknen?\nAntworten\n@ben\nToll gemacht!'); await page.click('[data-a="askmake"]:has-text("1 Idee anlegen")');
+  const p = await until('Idee nicht angelegt', () => post('Wie lange muss das trocknen?'), Boolean); assert.deepEqual([p.format, p.ask.by, p.beats[0].x, p.status], ['antwort', '@anna', p.title, 'idee']);
+  await page.click(`#ideas [data-id="${p.id}"]`); assert.match(await page.textContent('.askc'), /@anna.*trocknen/s);
 });
 
 test('Menü zu einem Post: Termin und Arbeitsstand ändern, alles lässt sich zurücknehmen', async () => {
