@@ -34,6 +34,7 @@ Das konnte bisher niemand prüfen:
 - [ ] AirDrop vom Mac aufs Handy
 - [ ] Klang der Geräusche und Stimme bei verändertem Tempo
 - [ ] Schnittpaket in DaVinci öffnen
+- [ ] Video nur aus Grafiken: Stimme aufnehmen, Klang der Geräusche, Umbau mit echtem Claude
 
 ### 3. Desktop-App abrunden
 
@@ -47,10 +48,11 @@ Das konnte bisher niemand prüfen:
 
 ## Ideen
 
-(noch leer)
+- Schriften mitliefern: Sie kommen bisher von Google und brauchen beim ersten Mal Internet
 
 ## Erledigt
 
+- [x] Mehr Motion Design: 12 neue Grafiken, vier Arten Bewegung, neue Hintergründe, Grafiken im Vorschaubild verschieben, ganze Videos nur aus Grafiken
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts

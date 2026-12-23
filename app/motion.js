@@ -58,6 +58,11 @@ const tick=(g,x,y,b,q,col)=>{const c=g.c;if(q<=0)return;c.strokeStyle=col;c.line
 const cross=(g,x,y,b,q,col)=>{const c=g.c;if(q<=0)return;c.strokeStyle=col;c.lineWidth=b*.13;c.lineCap="round";const a=cl(q*2),d=cl(q*2-1);c.beginPath();c.moveTo(x+b*.3,y+b*.3);c.lineTo(x+b*(.3+.4*a),y+b*(.3+.4*a));if(d){c.moveTo(x+b*.7,y+b*.3);c.lineTo(x+b*(.7-.4*d),y+b*(.3+.4*d))}c.stroke()};
 const title=(g,s,maxH,size)=>{if(!s)return 0;const R=fit(g.c,s,g.A.w,maxH,g.f,g.wt,size);rise(g,R.ls,g.A.x,g.y+R.s*.82,R.s,R.lh,g.ink,.05);return R.ls.length*R.lh};
 const center=(g,h)=>g.A.y+Math.max(0,(g.A.h-h)/2);
+// „Kapitel“ als ganzes Bild: riesige Nummer, darunter der Titel
+function kapitel(g){const{c,t,u,A,v}=g,n=String(v.num||""),R=fit(c,v.text||" ",A.w,A.h*.42,g.f,g.wt,150*u);let S=n?Math.min(620*u,A.h*.52):0;if(n){F(g,S);S=Math.min(S,S*A.w/c.measureText(n).width)}
+ const nh=S*.74,gap=n?80*u:0,h=nh+gap+R.ls.length*R.lh,y=center(g,h),p=spring(prog(t,.02,.7)),q=io(prog(t,.25,.45));
+ if(n){c.save();c.beginPath();c.rect(-g.W,y-S*.2,g.W*3,nh+S*.24);c.clip();c.globalAlpha*=cl(t*9);F(g,S);c.fillStyle=g.hi;c.fillText(n,A.x-S*.03,y+nh+(1-p)*S*.8);c.restore();c.fillStyle=g.hi;rr(c,A.x,y+nh+gap*.42,Math.min(A.w,220*u)*q,14*u,7*u)}
+ rise(g,R.ls,A.x,y+nh+gap+R.s*.82+(n?16*u:0),R.s,R.lh,g.ink,n?.22:.05)}
 const T={
  hook(g){const{c,t,u,A,v}=g,text=v.text||"",R=fit(c,text,A.w,A.h*.86,g.f,g.wt,(g.tall?190:165)*u),h=R.ls.length*R.lh,y0=center(g,h)+R.s*.82,mark=String(v.mark||"").toLowerCase().split(/\s+/).filter(Boolean),n=text.split(/\s+/).length,st=Math.min(.11,1.1/Math.max(1,n));F(g,R.s);const sp=c.measureText(" ").width;let i=0;
   R.ls.forEach((l,li)=>{let x=A.x;for(const w of l.split(" ")){F(g,R.s);const ww=c.measureText(w).width,p=spring(prog(t,.05+i*st,.6)),y=y0+li*R.lh,m=mark.includes(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,""));
@@ -69,7 +74,7 @@ const T={
  zitat(g){const{c,t,u,A,v}=g,R=fit(c,v.text,A.w,A.h*.62,g.f,g.wt,130*u,1.12),h=150*u+R.ls.length*R.lh+(v.sub?130*u:0),y=center(g,h),p=spring(prog(t,.05,.7));
   c.save();c.globalAlpha*=cl(p*2);c.translate(A.x,y+110*u);c.scale(p,p);c.fillStyle=g.hi;for(const x of[0,96]){c.beginPath();c.arc((x+36)*u,-36*u,36*u,0,7);c.fill();c.beginPath();c.moveTo(x*u,-36*u);c.quadraticCurveTo(x*u,-104*u,(x+58)*u,-110*u);c.lineTo((x+62)*u,-88*u);c.quadraticCurveTo((x+34)*u,-80*u,(x+36)*u,-60*u);c.lineTo((x+72)*u,-36*u);c.closePath();c.fill()}c.restore();
   rise(g,R.ls,A.x,y+150*u+R.s*.82,R.s,R.lh,g.ink,.3,.13);if(v.sub){const q=out(prog(t,.6+R.ls.length*.13,.5)),yy=y+150*u+R.ls.length*R.lh+70*u;c.fillStyle=g.hi;rr(c,A.x,yy-16*u,90*u*q,10*u,5*u);c.save();c.globalAlpha*=q;F(g,52*u,700);g.txt(v.sub,A.x+120*u,yy+8*u,52*u,g.ink);c.restore()}},
- punkt(g){const{c,t,u,A,v}=g,S=(g.over?62:92)*u,B=S*2.1,R=fit(c,v.text,A.w-B-S*1.1,S*3.4,g.f,g.wt,S,1.14),h=Math.max(B,R.ls.length*R.lh+S*1),w=B+S*.55+R.w+S*.75,p=spring(prog(t,.02,.65)),q=io(prog(t,.14,.42)),y=g.over?A.y+20*u:center(g,h);
+ punkt(g){if(!g.over&&!g.key)return kapitel(g);const{c,t,u,A,v}=g,S=(g.over?62:92)*u,B=S*2.1,R=fit(c,v.text,A.w-B-S*1.1,S*3.4,g.f,g.wt,S,1.14),h=Math.max(B,R.ls.length*R.lh+S*1),w=B+S*.55+R.w+S*.75,p=spring(prog(t,.02,.65)),q=io(prog(t,.14,.42)),y=g.over?A.y+20*u:center(g,h);
   c.save();c.shadowColor="transparent";if(q>0){c.save();c.beginPath();c.roundRect(A.x+B*.4,y,(w-B*.4)*q,h,S*.42);c.clip();c.fillStyle=g.over?"#ffffff":mixc(g.key?DARK:g.bg,g.ink,.14);c.fillRect(A.x,y,w,h);c.fillStyle=g.over?DARK:g.ink;F(g,R.s);R.ls.forEach((l,i)=>c.fillText(l,A.x+B+S*.55,y+h/2-(R.ls.length-1)*R.lh/2+R.s*.35+i*R.lh));c.restore()}
   c.translate(A.x+B/2,y+h/2);c.scale(p,p);c.rotate((1-p)*-.6);const main=g.over?g.P.main:g.hi;c.fillStyle=main;rr(c,-B/2,-Math.max(B,h)/2,B,Math.max(B,h),S*.42);const n=String(v.num||""),N=Math.min(S*1.45,S*1.45*B*.8/Math.max(1,(F(g,S*1.45),c.measureText(n).width)));F(g,N);c.fillStyle=g.over?on(main):g.hiInk;c.textAlign="center";c.fillText(n,0,N*.36);c.restore();c.textAlign="left"},
  bauch(g){const{c,t,u,A,v,P}=g,S0=(g.tall?74:66)*u;F(g,S0);let w1=c.measureText(v.text||"").width;F(g,S0*.6,500);const w2=c.measureText(v.sub||"").width,k=Math.min(1,(A.w-S0)/Math.max(w1,w2,1)),S=S0*k,s2=S*.6;w1*=k;const y=g.over?g.H*(g.tall?.5:.66):A.y+A.h-S*2.6,p=out(prog(t,.05,.5)),q=out(prog(t,.24,.5));
@@ -152,19 +157,27 @@ function slide(c,W,H,s,P){const u=W/1080,f=`"${P.font}","Schibsted Grotesk",sans
 function guides(c,W,H){if(H<=W*1.5)return;c.save();c.fillStyle="rgba(255,0,60,.22)";c.fillRect(0,0,W,H*.13);c.fillRect(0,H*.79,W,H*.21);c.fillRect(W*.88,H*.45,W*.12,H*.34);c.restore()}
 
 /* ---------- Export als eigenes Video ---------- */
-async function render(spec,P,onp=()=>{},stop=()=>false){
- const[W,H]=FORMATS[spec.format],fps=30,n=Math.round(spec.dur*fps),cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");await fonts(P);
- if(window.VideoEncoder){const cfg=await Cut.videoConfig(W,H,fps,12e6);
-  if(cfg){const S=[];let desc=null,err=null;const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description)desc=Cut.bytes(m.decoderConfig.description);const b=new Uint8Array(ch.byteLength);ch.copyTo(b);S.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
-   for(let i=0;i<n;i++){if(stop()){enc.close();return null}if(err)throw err;draw(c,W,H,i/fps,spec,P);const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(fr,{keyFrame:i%30===0});fr.close();while(enc.encodeQueueSize>4)await new Promise(r=>setTimeout(r,4));if(i%5===0){onp(i/n);await new Promise(r=>setTimeout(r))}}
-   await enc.flush();enc.close();if(err)throw err;if(desc){const A=spec.snd&&window.Sfx?await Cut.audioTrack(Sfx.track([{at:0,dur:spec.dur,snd:spec.snd,spec}],spec.dur),spec.dur):null;return{blob:Cut.mux({samples:S,desc},A,W,H,fps),ext:"mp4"}}}
+// draw(c,t) zeichnet das Bild zum Zeitpunkt t. audio: fertiger Ton als [links, rechts] oder null
+async function encode({W,H,dur,draw,P,audio=null,onp=()=>{},stop=()=>false}){
+ const fps=30,n=Math.round(dur*fps),cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");await fonts(P);
+ const cfg=window.VideoEncoder&&await Cut.videoConfig(W,H,fps,12e6);
+ if(cfg){
+  const S=[];let desc=null,err=null;
+  const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description)desc=Cut.bytes(m.decoderConfig.description);const b=new Uint8Array(ch.byteLength);ch.copyTo(b);S.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
+  for(let i=0;i<n;i++){
+   if(stop()){enc.close();return null}if(err)throw err;
+   draw(c,i/fps);const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(fr,{keyFrame:i%30===0});fr.close();
+   while(enc.encodeQueueSize>4)await new Promise(r=>setTimeout(r,4));if(i%5===0){onp(i/n);await new Promise(r=>setTimeout(r))}
+  }
+  await enc.flush();enc.close();if(err)throw err;if(desc)return{blob:Cut.mux({samples:S,desc},audio?await Cut.audioTrack(audio,dur):null,W,H,fps),ext:"mp4"};
  }
+ // Browser ohne schnellen Weg: in Echtzeit aufnehmen, dann ohne Ton
  const mime=["video/mp4;codecs=avc1.640028","video/mp4","video/webm;codecs=vp9","video/webm"].find(m=>window.MediaRecorder?.isTypeSupported(m));if(!mime)throw new Error("Dieser Browser kann kein Video speichern");
- const rec=new MediaRecorder(cv.captureStream(fps),{mimeType:mime,videoBitsPerSecond:12e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);draw(c,W,H,0,spec,P);rec.start();const t0=performance.now();
- await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1e3;if(stop()||t>=spec.dur)return r();draw(c,W,H,t,spec,P);onp(t/spec.dur);requestAnimationFrame(f)};f()});rec.stop();await done;if(stop())return null;return{blob:new Blob(ch,{type:mime.split(";")[0]}),ext:mime.includes("mp4")?"mp4":"webm"};
-}
+ const rec=new MediaRecorder(cv.captureStream(fps),{mimeType:mime,videoBitsPerSecond:12e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);draw(c,0);rec.start();const t0=performance.now();
+ await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1e3;if(stop()||t>=dur)return r();draw(c,t);onp(t/dur);requestAnimationFrame(f)};f()});rec.stop();await done;if(stop())return null;return{blob:new Blob(ch,{type:mime.split(";")[0]}),ext:mime.includes("mp4")?"mp4":"webm"}}
+const render=(spec,P,onp,stop)=>{const[W,H]=FORMATS[spec.format];return encode({W,H,dur:spec.dur,P,draw:(c,t)=>draw(c,W,H,t,spec,P),audio:spec.snd&&window.Sfx?Sfx.track([{at:0,dur:spec.dur,snd:spec.snd,spec}],spec.dur):null,onp,stop})};
 async function fonts(P){try{const L=await Promise.all([400,500,600,700,800].map(w=>document.fonts.load(`${w} 40px "${P.font}"`,"Aäß")));if(!fonts.ok?.has(P.font)&&L.some(x=>x.length)){(fonts.ok??=new Set).add(P.font);memo=new Map}}catch{}}
 // Weitere Vorlagen stehen in szenen.js und benutzen dieselben Bausteine
 const add=o=>Object.assign(T,o),kit={cl,out,io,spring,prog,rgba,mixc,on,split,value,pairs,num,fit,rr,F,rise,card,center,title,tick,cross};
-return{add,kit,FORMATS,TPL,BACKS,FEELS,draw,slide,guides,render,fonts,on,con,weight,mixc,rgba};
+return{add,kit,FORMATS,TPL,BACKS,FEELS,draw,slide,guides,render,encode,fonts,on,con,weight,mixc,rgba};
 })();

@@ -277,3 +277,8 @@ button.quiet,button.t,.both button,.item button.t{background:none}.panel,.line,.
 @media(prefers-reduced-motion:reduce){.cover:hover canvas{transform:none}}
 /* Motion Design: Grafiken im Vorschaubild verschieben */
 #ev.grab{cursor:move;touch-action:none}.ovpos{display:grid;gap:10px}
+/* Video nur aus Grafiken */
+.nocam{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}.nocam>div{flex:1 1 300px;display:grid;gap:4px}
+#fseek{min-height:0;height:22px;padding:0;accent-color:var(--act)}
+.fstrip{display:flex;gap:8px;overflow-x:auto;padding:4px;scrollbar-width:thin}.fstrip button{height:auto;min-height:0;padding:0;display:grid;justify-items:center;gap:3px;border:0;background:none;border-radius:8px;flex:none}.fstrip canvas{border-radius:7px;display:block;box-shadow:0 0 0 1px var(--line)}.fstrip small{color:var(--soft);font-size:13px;font-weight:400}
+.fstrip [aria-pressed=true] canvas{box-shadow:0 0 0 3px var(--act)}.fstrip .now small{color:var(--ink);font-weight:700}.fstrip .to canvas{box-shadow:-5px 0 0 0 var(--act)}.fstrip .fplus{width:54px;height:96px;border:1px dashed var(--line);place-items:center;align-content:center}

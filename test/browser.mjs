@@ -172,6 +172,22 @@ test('Grafiken: jede Vorlage zeichnet in jedem Format, mit Beispiel, leer und mi
   assert.deepEqual(bad, []);
 });
 
+test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speichern', async () => {
+  const f = async () => (await read('posts', film)).film; let film;
+  await claude('create_posts', { posts: [{ title: 'Ohne Kamera', beats: [{ name: 'Hook', text: 'Das geht ohne Kamera' }, { name: 'Erstens', text: 'Kein Licht nötig.' }, { name: 'Ende', text: 'Probierst du es aus?' }] }] });
+  await page.evaluate(() => document.querySelector('dialog[open]')?.close());
+  film = (await until('Post fehlt', () => post('Ohne Kamera'), Boolean)).id; await page.goto(`http://localhost:${port}/#p-${film}`); await stage('schnitt'); await page.click('[data-a="fopen"]');
+  await until('Film nicht gebaut', f, x => x?.scenes.length === 4); assert.equal(await page.locator('#fstrip [data-id]').count(), 4);
+  await page.fill('#fv-text', 'Ganz ohne Kamera'); await until('Text nicht gespeichert', f, x => x.scenes[0].v.text === 'Ganz ohne Kamera');
+  await page.click('#fstrip [data-id] >> nth=1'); await page.click('[data-a="fmove"][data-id="1"]'); await until('Szene nicht verschoben', f, x => x.scenes[2].tpl === 'punkt'); await page.click('[data-a="fundo"]'); await until('Rückgängig wirkt nicht', f, x => x.scenes[1].tpl === 'punkt');
+  await page.click('.fplus'); await page.click('[data-a="fnew"][data-id="symbol"]'); await until('Szene fehlt', f, x => x.scenes.length === 5 && x.scenes[2].tpl === 'symbol');
+  await claude('graphics_video', { id: film, trans: 'wischen', scenes: [{ tpl: 'plakat', v: { text: 'Hallo' }, d: 1.5 }, { tpl: 'liste', v: { text: 'Zwei', items: 'Eins\nZwei' }, d: 1.5, bg: 'accent' }] });
+  await until('Änderung von Claude nicht zu sehen', () => page.locator('#fstrip [data-id]').count(), n => n === 2); await page.waitForSelector('#toast:has-text("Claude hat das Video geändert")');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#frb')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer)).getChannelData(0).some(x => Math.abs(x) > .02)] }, raw.toString('base64'));
+  assert.ok(Math.abs(got[0] - 3) < .15, `${got[0]} s statt 3 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
+});
+
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
   const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);
