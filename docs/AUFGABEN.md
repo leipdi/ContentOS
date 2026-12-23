@@ -67,6 +67,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Texte und YouTube-Kapitel aus dem Gesprochenen (mit echtem Claude noch nicht geprüft)
 - [x] Letzter Blick: Das fertige Video wird vor dem Posten auf Ton, schwarze Bilder, Länge und spätere Änderungen geprüft
 - [x] Bildschirm aufnehmen, mit Kamera oder allein (echter Bildschirm und Mac noch nicht geprüft)
 - [x] Untertitel als Datei speichern, von Claude übersetzen lassen und die Übersetzung im Video zeigen (mit echtem Claude noch nicht geprüft)

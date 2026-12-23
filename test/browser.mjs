@@ -382,6 +382,17 @@ test('Letzter Blick: das fertige Video wird geprüft, eine spätere Änderung f�
   await stage('posten'); await page.waitForSelector('#vchk li:has-text("neuer als dieses Video")', { timeout: 30000 });
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(w => EA.grade(w), was);
 });
+test('Kapitel: Claude teilt das Gesprochene ein, Titel ändern, Zeiten ziehen nach dem Schnitt mit', async () => {
+  const vorher = await page.evaluate(() => X.id), id = await page.evaluate(() => { const T = ['Erster Satz hier.', 'Zweiter Satz hier.', 'Dritter Satz hier.'], words = T.flatMap((t, k) => t.split(' ').map((w, i) => ({ w, s: 0, a: k * 30 + i, b: k * 30 + i + .8 }))), p = { ...newPost({ title: 'Langes Video' }), channels: ['instagram', 'youtube'], caption: 'Darum geht es.' }; p.edit = { files: [], durs: [90], segs: [{ s: 0, a: 0, b: 90, on: true }], cuts: [], words, ov: [], E: {}, heard: true, rev: 'x' }; save('posts', p); return p.id });
+  await until('Post fehlt', () => post('Langes Video'), Boolean); await page.goto(`http://localhost:${port}/#p-${id}`); await stage('posten'); assert.equal(await page.locator('[data-a="kap"]').count(), 0, 'nur bei YouTube'); await page.click('[data-a="capc"][data-id="youtube"]'); await page.click('[data-a="kap"]');
+  await until('Keine Kapitel', () => read('posts', id), p => p.caps?.youtube?.text === 'Darum geht es.\n\n0:00 Worum es geht\n0:30 Der erste Schritt\n1:00 Das Ergebnis' && p.caption === 'Darum geht es.');
+  await page.fill('#p-caption', (await page.inputValue('#p-caption')).replace('Das Ergebnis', 'Was dabei herauskam')); await until('Titel nicht gespeichert', () => read('posts', id), p => /1:00 Was dabei/.test(p.caps.youtube.text));
+  await page.evaluate(id => { const p = S.posts[id]; p.edit = { ...p.edit, segs: [{ s: 0, a: 0, b: 10, on: true }, { s: 0, a: 10, b: 20, on: false }, { s: 0, a: 20, b: 90, on: true }], rev: 'y' }; save('posts', p); redraw() }, id);
+  await until('Zeiten nicht nachgezogen', () => read('posts', id), p => /0:20 Der erste Schritt\n0:50 Was dabei herauskam$/.test(p.caps.youtube.text)); assert.match(await page.inputValue('#p-caption'), /0:50 Was dabei/);
+  // Auch die Beschreibung entsteht aus dem Gesprochenen
+  assert.equal(await page.evaluate(() => Kapitel.content(cur())), 'Erster Satz hier. Zweiter Satz hier. Dritter Satz hier.');
+  await page.evaluate(id => del('posts', id), id); await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && X.srcs.length, vorher, { timeout: 30000 });
+});
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');

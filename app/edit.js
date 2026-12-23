@@ -269,10 +269,22 @@ function subs(ed){const pl=plan(ed.segs,ed.ord),W=[];for(const w of ed.words){co
  const S=[];for(const w of W){const l=S.at(-1),q=l?.at(-1);if(q&&!/[.!?…]["“”»]?$/.test(q.w)&&w.a-q.b<1.2)l.push(w);else S.push([w])}
  const text=L=>L.map(w=>w.w).join(" "),halve=L=>{const n=text(L).length;if(L.length<2||n<=74&&L.at(-1).b-L[0].a<=6)return[L];let k=1,best=1e9,c=0;for(let i=1;i<L.length;i++){c+=L[i-1].w.length+1;const v=Math.abs(c-n/2)-(/[,;:–]$/.test(L[i-1].w)?n*.2:0);if(v<best){best=v;k=i}}return[...halve(L.slice(0,k)),...halve(L.slice(k))]};
  const B=S.flatMap(halve).map(L=>({t:text(L),a:L[0].a,b:L.at(-1).b}));B.forEach((x,i)=>{const end=B[i+1]?.a??pl.at(-1).at+pl.at(-1).len;x.b=Math.min(end,Math.max(x.b+.3,x.a+1.1))});return B}
+// Was im fertigen Video gesagt wird, Zeile für Zeile in der Reihenfolge, in der es läuft
+function said(ed){return playLines(ed).flatMap(l=>{const W=ed.words.slice(l.i,l.j+1).filter(w=>kept(ed.segs,w));return W.length?[{s:l.s,t:r3(W[0].a),text:W.map(w=>w.w).join(" ")}]:[]})}
+/* Kapitel für YouTube. marks: Stellen im Original [{s,t,n}], damit sie jeden Schnitt überstehen. Heraus kommen Zeiten im fertigen Video.
+   Regeln von YouTube: das erste bei 0:00, mindestens drei, jedes mindestens 10 Sekunden. Geht das nicht auf, gibt es keine */
+function chapters(ed,marks){const pl=plan(ed.segs,ed.ord),v=ed.E?.speed||1,T=length(ed.segs)/v,L=[];
+ for(const m of (marks||[]).map(m=>({n:String(m.n||"").replace(/\s+/g," ").trim().slice(0,80),m,t:spot(m,pl)})).filter(x=>x.n&&x.t!=null).sort((a,b)=>a.t-b.t)){const t=L.length?Math.round(m.t/v):0;if(L.length&&t-L.at(-1).t<10||T-t<10)continue;L.push({t,n:m.n,m:m.m})}
+ return L.length>=3?L:[]}
+const clock=t=>{const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=String(t%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${s}`:`${m}:${s}`};
+// Kapitel stehen als Zeilen im Text. Vorhandene werden ersetzt, sonst kommen sie ans Ende
+const CHAP=/(^|\n)0?0:00 [^\n]*(?:\n(?:\d+:)?\d{1,2}:\d\d [^\n]*)+/;
+const chapterLines=text=>(String(text||"").match(CHAP)?.[0]||"").trim().split("\n").filter(Boolean).map(l=>l.replace(/^\S+ /,"").trim());
+function chapterText(text,list){const b=list.map(c=>`${clock(c.t)} ${c.n}`).join("\n"),t=String(text||"");if(CHAP.test(t))return t.replace(CHAP,(_,a)=>b?a+b:"").trim();return[t.trimEnd(),b].filter(Boolean).join("\n\n")}
 // Lange Zeilen in zwei möglichst gleich lange teilen
 const wrap2=t=>{if(t.length<=42)return t;const W=t.split(" ");let k=1,best=1e9;for(let i=1;i<W.length;i++){const d=Math.abs(W.slice(0,i).join(" ").length-W.slice(i).join(" ").length);if(d<best){best=d;k=i}}return W.slice(0,k).join(" ")+"\n"+W.slice(k).join(" ")};
 const stamp=t=>{const m=Math.max(0,Math.round(t*1e3)),z=(v,n=2)=>String(v).padStart(n,"0");return`${z(Math.floor(m/36e5))}:${z(Math.floor(m/6e4)%60)}:${z(Math.floor(m/1e3)%60)},${z(m%1e3,3)}`};
 // speed: Tempo des Videos. Was nicht übersetzt ist, fehlt in der Datei, statt in der falschen Sprache zu erscheinen
 const srt=(B,speed=1,dict)=>B.map(x=>({...x,t:dict?dict[x.t]:x.t})).filter(x=>x.t).map((x,i)=>`${i+1}\n${stamp(x.a/speed)} --> ${stamp(x.b/speed)}\n${wrap2(x.t)}\n`).join("\n");
-return{LANGS,subs,srt,rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,part,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{LANGS,subs,srt,said,chapters,chapterLines,chapterText,rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,part,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();
