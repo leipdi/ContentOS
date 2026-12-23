@@ -321,7 +321,8 @@ test('Rauschen entfernen: wirkt beim Abspielen und im fertigen Ton, Rückgängig
   const was = await pauses(); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="clean2"][data-id="2"]'); await page.waitForSelector('#ep:has-text("Dezibel leiser")', { timeout: 30000 }); assert.ok(await pauses() < was - 6, 'Pausen sind nicht leiser');
   // Beim Abspielen läuft das Video stumm und daneben der saubere Ton
   await page.evaluate(() => { X.t = 0; return playIt() }); await until('Sauberer Ton läuft nicht', () => page.evaluate(() => X.play && X.av?.muted && X.srcs[0].clean.els?.some(a => !a.paused && a.currentTime > .1)), Boolean); await page.evaluate(() => pause()); assert.ok(await page.evaluate(() => X.srcs[0].clean.els.every(a => a.paused)));
-  await page.click('[data-a="undo"]'); assert.ok(Math.abs(await pauses() - was) < .5); await until('Rückgängig nicht gespeichert', () => read('posts', id), p => !p.edit.E.clean);
+  await page.click('[data-a="undo"]'); assert.ok(Math.abs(await pauses() - was) < .5); // Erst wenn nichts mehr aussteht: Auf der Festplatte kann noch der Stand von vor dem Entrauschen liegen, und bei gleichzeitigen Änderungen gilt die eigene
+  await until('Rückgängig nicht gespeichert', () => page.evaluate(() => dirty.size), n => !n); assert.ok(!(await read('posts', id)).edit.E.clean);
   if (await page.evaluate(() => X.words.length)) { await claude('edit_video', { id, denoise: 'leicht' }); await until('Claude hat es nicht eingestellt', () => page.evaluate(() => X.E.clean === 1 && X.srcs[0].clean?.k === 1), Boolean, 20000) }
   await page.evaluate(() => { X.srcs[0].audio = WAS; change(() => X.E.clean = 0); Stimme.free(X.srcs[0]); EA.et('text') }); await until('Noch eingeschaltet', () => read('posts', id), p => !p.edit.E.clean);
 });
@@ -381,6 +382,27 @@ test('Letzter Blick: das fertige Video wird geprüft, eine spätere Änderung f�
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(id => X.id === id && X.srcs.length, id); const was = await page.evaluate(() => { const w = X.E.grade; EA.grade(w === 'kino' ? 'klar' : 'kino'); return w });
   await stage('posten'); await page.waitForSelector('#vchk li:has-text("neuer als dieses Video")', { timeout: 30000 });
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(w => EA.grade(w), was);
+});
+test('Kapitel: Claude teilt das Gesprochene ein, Titel ändern, Zeiten ziehen nach dem Schnitt mit', async () => {
+  const vorher = await page.evaluate(() => X.id), id = await page.evaluate(() => { const T = ['Erster Satz hier.', 'Zweiter Satz hier.', 'Dritter Satz hier.'], words = T.flatMap((t, k) => t.split(' ').map((w, i) => ({ w, s: 0, a: k * 30 + i, b: k * 30 + i + .8 }))), p = { ...newPost({ title: 'Langes Video' }), channels: ['instagram', 'youtube'], caption: 'Darum geht es.' }; p.edit = { files: [], durs: [90], segs: [{ s: 0, a: 0, b: 90, on: true }], cuts: [], words, ov: [], E: {}, heard: true, rev: 'x' }; save('posts', p); return p.id });
+  await until('Post fehlt', () => post('Langes Video'), Boolean); await page.goto(`http://localhost:${port}/#p-${id}`); await stage('posten'); assert.equal(await page.locator('[data-a="kap"]').count(), 0, 'nur bei YouTube'); await page.click('[data-a="capc"][data-id="youtube"]'); await page.click('[data-a="kap"]');
+  await until('Keine Kapitel', () => read('posts', id), p => p.caps?.youtube?.text === 'Darum geht es.\n\n0:00 Worum es geht\n0:30 Der erste Schritt\n1:00 Das Ergebnis' && p.caption === 'Darum geht es.');
+  await page.fill('#p-caption', (await page.inputValue('#p-caption')).replace('Das Ergebnis', 'Was dabei herauskam')); await until('Titel nicht gespeichert', () => read('posts', id), p => /1:00 Was dabei/.test(p.caps.youtube.text));
+  await page.evaluate(id => { const p = S.posts[id]; p.edit = { ...p.edit, segs: [{ s: 0, a: 0, b: 10, on: true }, { s: 0, a: 10, b: 20, on: false }, { s: 0, a: 20, b: 90, on: true }], rev: 'y' }; save('posts', p); redraw() }, id);
+  await until('Zeiten nicht nachgezogen', () => read('posts', id), p => /0:20 Der erste Schritt\n0:50 Was dabei herauskam$/.test(p.caps.youtube.text)); assert.match(await page.inputValue('#p-caption'), /0:50 Was dabei/);
+  // Auch die Beschreibung entsteht aus dem Gesprochenen
+  assert.equal(await page.evaluate(() => Kapitel.content(cur())), 'Erster Satz hier. Zweiter Satz hier. Dritter Satz hier.');
+  await page.evaluate(id => del('posts', id), id); await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && X.srcs.length, vorher, { timeout: 30000 });
+});
+
+test('Anlässe: eigener Termin steht im Plan, wird zum Post, Feiertage lassen sich abschalten', async () => {
+  const d = await page.evaluate(() => { S.month = 0; S.all = false; S.planMode = 'monat'; go('plan', true); return iso(new Date) }), pid = await page.evaluate(() => S.pid);
+  await page.click('[data-a="anlass"]'); assert.ok(await page.locator('#dlg .item, dialog[open] .item').count() >= 8, 'Feiertage fehlen'); await page.fill('#anl-n', 'Sommerfest'); await page.fill('[data-s="anlass"] [name="d"]', d); await page.check('[data-s="anlass"] [name="y"]'); await page.click('[data-s="anlass"] .pri');
+  await until('Anlass fehlt', () => read('projects', pid), p => p.events?.[0]?.n === 'Sommerfest' && p.events[0].y === true); assert.equal(await page.locator(`.dc[data-date="${d}"] .anl.eigen`).textContent(), 'Sommerfest');
+  assert.ok(await page.locator(`.dc[data-date="${d}"] .anl.eigen`).evaluate(e => e.offsetHeight < 40), 'Name bricht um');
+  await page.uncheck('#anl-on'); await until('Schalter ohne Wirkung', () => read('projects', pid), p => p.noDays === true); assert.equal(await page.locator('dialog[open] .item').count(), 1);
+  await page.click(`[data-a="anlnew"][data-id="${d}|Sommerfest"]`); const q = await until('Post fehlt', () => post('Sommerfest'), Boolean); assert.equal(q.date, d);
+  await page.evaluate(id => { del('posts', id); const p = P(); delete p.noDays; go('plan', true); MORE.click.anlass() }, q.id); await page.click('[data-a="anldel"]'); await until('Anlass noch da', () => read('projects', pid), p => !p.events?.length && !p.noDays); await page.keyboard.press('Escape');
 });
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
@@ -641,6 +663,14 @@ test('Karussell als Video speichern', async () => {
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#kv')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
   const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, v.videoHeight] }, raw.toString('base64'));
   assert.ok(Math.abs(got[0] - 6.6) < .15, `${got[0]} s statt 6,6 s`); assert.deepEqual(got.slice(1), [1080, 1350]); await page.waitForSelector('#kv:has-text("Als Video speichern")');
+});
+
+test('Aus dem Video ein Karussell: Folien aus dem Gesprochenen, eigener Post, Rückgängig', async () => {
+  const vorher = await page.evaluate(() => X.id), id = await page.evaluate(() => { const words = 'Erster Satz. rausgeschnitten Zweiter Satz.'.split(' ').map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), p = newPost({ title: 'Quelle fürs Karussell', channels: ['instagram', 'youtube'], status: 'live', date: iso(new Date) }); p.edit = { files: [], durs: [9], segs: [{ s: 0, a: 0, b: 1.9, on: true }, { s: 0, a: 1.9, b: 2.9, on: false }, { s: 0, a: 2.9, b: 9, on: true }], cuts: [], words, ov: [], E: {}, heard: true, rev: 'x' }; save('posts', p); return p.id });
+  await until('Post fehlt', () => post('Quelle fürs Karussell'), Boolean); await page.goto(`http://localhost:${port}/#p-${id}`); await stage('ergebnis'); await page.click('[data-a="folien"]');
+  const q = await until('Karussell fehlt', () => post('Vom Video zum Wischen'), Boolean); assert.deepEqual(q.beats.map(b => b.x), ['Das macht jeder falsch', 'Aus dem Gesprochenen', 'Speicher es dir']); assert.equal(q.format, 'karussell'); assert.deepEqual(q.channels, ['instagram'], 'YouTube kann keine Karussells'); assert.equal(q.caption, 'Kurz erklärt.'); await page.waitForSelector('#kv');
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Karussell noch da', () => post('Vom Video zum Wischen'), x => !x); assert.equal((await read('posts', id)).status, 'live');
+  await page.evaluate(id => del('posts', id), id); if (vorher) { await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt').catch(() => {}) }
 });
 
 test('Muster: klarer Unterschied lässt sich als Erkenntnis merken', async () => {

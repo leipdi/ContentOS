@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
-const { Store } = await import('../src/store.js'), { Merge, Edit } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const { Store } = await import('../src/store.js'), { Merge, Days, Edit } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
 const Import = vm.runInNewContext(await fs.readFile(path.join(here, '../app/import.js'), 'utf8') + ';Import');
 const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kommentare.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Asks');
 const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
@@ -421,4 +421,26 @@ test('Letzter Blick: meldet Stille, leisen Ton, Schwarzbild, Überlänge und ein
   assert.equal(go({ dark: [.05] })[0][1], .05); assert.match(go({ stale: true })[0][0], /neuer/);
   assert.match(go({ dur: 200, db: null, channels: ['youtube'] })[0][0], /Short/); assert.equal(go({ dur: 200, db: null, channels: ['tiktok'] }).length, 0); assert.equal(go({ dur: 200, db: null, w: 1920, h: 1080, channels: ['youtube'] }).length, 0);
   assert.equal(Blick.mark({ a: 1, rev: 'x' }), Blick.mark({ a: 1, rev: 'y' })); assert.notEqual(Blick.mark({ a: 1 }), Blick.mark({ a: 2 }));
+});
+test('Kapitel: Regeln von YouTube, Zeiten folgen Schnitt und Tempo, Text wird ersetzt statt verdoppelt, auch über MCP', async () => {
+  const J = x => JSON.parse(JSON.stringify(x)), T = ['Erster Satz hier.', 'Zweiter Satz hier.', 'Dritter Satz hier.', 'Vierter Satz hier.'], words = T.flatMap((t, k) => t.split(' ').map((w, i) => ({ w, s: 0, a: k * 20 + i, b: k * 20 + i + .8 }))), seg = (a, b, on = true) => ({ s: 0, a, b, on });
+  const e = { words, segs: [seg(0, 80)], cuts: [], ov: [], heard: true, E: {} }, m = [0, 1, 2, 3].map(k => ({ s: 0, t: k * 20, n: 'K' + k })), go = (x, L = m) => J(Edit.chapters({ ...e, ...x }, L).map(c => [c.t, c.n]));
+  assert.deepEqual(J(Edit.said(e).map(l => l.text)), T); assert.deepEqual(go({}), [[0, 'K0'], [20, 'K1'], [40, 'K2'], [60, 'K3']]);
+  assert.deepEqual(go({ segs: [seg(0, 5), seg(5, 15, false), seg(15, 80)] }), [[0, 'K0'], [10, 'K1'], [30, 'K2'], [50, 'K3']]); assert.deepEqual(go({ E: { speed: 1.25 } }).map(x => x[0]), [0, 16, 32, 48]);
+  assert.deepEqual(go({ segs: [seg(0, 30)] }), [], 'zu wenige'); assert.deepEqual(go({}, m.slice(0, 2)), []); assert.equal(go({}, [...m, { s: 0, t: 63, n: 'zu nah' }]).length, 4); assert.equal(go({}, m.map(x => ({ ...x, t: x.t + 3 })))[0][0], 0, 'das erste immer bei 0:00');
+  const L = Edit.chapters(e, m), t = Edit.chapterText('Hallo\n\n#eins', L); assert.equal(t, 'Hallo\n\n#eins\n\n0:00 K0\n0:20 K1\n0:40 K2\n1:00 K3'); assert.equal(Edit.chapterText(t, L), t); assert.deepEqual(J(Edit.chapterLines(t)), ['K0', 'K1', 'K2', 'K3']); assert.equal(Edit.chapterText(t, []), 'Hallo\n\n#eins'); assert.match(Edit.chapterText('', [{ t: 0, n: 'A' }, { t: 3725, n: 'B' }]), /1:02:05 B/); assert.equal(Edit.chapterLines('Um 0:00 geht es los').length, 0);
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { project: 'p', title: 'T', caption: 'Mein Text', channels: ['youtube', 'tiktok'], edit: e });
+  assert.equal((await call(s, 'chapters', { id: 'a' })).zeilen.length, 4); const r = await call(s, 'chapters', { id: 'a', chapters: [0, 1, 2].map(line => ({ line, title: 'T' + line })) }); assert.match(r.text, /^Mein Text\n\n0:00 T0\n0:20 T1/);
+  const p = await s.get('posts', 'a'); assert.equal(p.caption, 'Mein Text', 'die anderen Kanäle bleiben ohne Kapitel'); assert.equal(p.caps.youtube.text, r.text); assert.equal(p.kap.length, 3); assert.match((await call(s, 'chapters', { id: 'a', chapters: [{ line: 0, title: 'x' }] })).fehler, /mindestens drei/); assert.match((await call(s, 'chapters', { id: 'a', chapters: [{ line: 9, title: 'x' }] })).fehler, /gibt es nicht/);
+});
+
+test('Anlässe: Feiertage stimmen in jedem Jahr, eigene Termine einmalig und jährlich, auch über MCP', async () => {
+  const on = (y, n, pr = {}) => Days.between(pr, y + '-01-01', y + '-12-31').filter(x => x.n === n).map(x => x.d).join();
+  for (const [y, d] of [[2024, '03-31'], [2025, '04-20'], [2026, '04-05'], [2027, '03-28'], [2038, '04-25']]) assert.equal(on(y, 'Ostersonntag'), `${y}-${d}`);
+  assert.equal(on(2026, 'Karfreitag'), '2026-04-03'); assert.equal(on(2026, 'Pfingstmontag'), '2026-05-25'); assert.equal(on(2026, 'Christi Himmelfahrt, Vatertag'), '2026-05-14'); assert.equal(on(2026, 'Rosenmontag'), '2026-02-16'); assert.equal(on(2026, 'Muttertag'), '2026-05-10'); assert.equal(on(2027, 'Muttertag'), '2027-05-09');
+  assert.equal(on(2026, 'Black Friday'), '2026-11-27'); assert.equal(on(2024, 'Black Friday'), '2024-11-29'); assert.equal(on(2026, '1. Advent'), '2026-11-29'); assert.equal(on(2022, '4. Advent'), '2022-12-18'); assert.equal(on(2023, '4. Advent'), '2023-12-24'); assert.equal(on(2026, 'Sommerzeit beginnt'), '2026-03-29'); assert.equal(on(2026, 'Sommerzeit endet'), '2026-10-25');
+  const pr = { noDays: true, events: [{ id: 'a', n: 'Fest', d: '2025-07-01', y: true }, { id: 'b', n: 'Start', d: '2026-02-03' }, { id: 'c', n: 'Schalttag', d: '2024-02-29', y: true }, { id: 'd', n: 'Kaputt', d: '2026-02-31' }] }, all = (a, b) => Days.between(pr, a, b).map(x => x.d + ' ' + x.n).join();
+  assert.equal(all('2026-01-01', '2026-12-31'), '2026-02-03 Start,2026-02-28 Schalttag,2026-07-01 Fest'); assert.equal(all('2028-02-01', '2028-03-01'), '2028-02-29 Schalttag'); assert.equal(on(2024, 'Fest', pr), '', 'nicht vor dem ersten Mal'); assert.equal(Days.between({}, '2026-12-24', '2027-01-01').map(x => x.n).join(), 'Heiligabend,1. Weihnachtstag,2. Weihnachtstag,Silvester,Neujahr');
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await call(s, 'save_project', { project: 'p', events: [{ name: 'Fest', date: '2020-01-01', yearly: true }] }); const g = await call(s, 'get_project', {}); assert.deepEqual(g.eigene_anlaesse, [{ name: 'Fest', datum: '2020-01-01', jaehrlich: true }]); assert.ok(g.naechste_anlaesse.length);
+  assert.match((await call(s, 'save_project', { project: 'p', events: [{ name: 'x', date: '2026-02-31' }] })).fehler, /kein Datum/);
 });
