@@ -246,6 +246,12 @@ test('Aufnahme mit der Leertaste, Uhr, ansehen, einzeln verwerfen. Musik ist nac
   await page.evaluate(id => { go('heute'); del('posts', id) }, id); await page.goto(back);
 });
 
+test('Teleprompter: zählt herunter, läuft im Sprechtempo, hält am Ende an', async () => {
+  const st = () => page.evaluate(() => ({ y: TP.y, end: tpEnd(), on: TP.raf > 0, wpm: tpWpm() })), back = page.url(); await page.goto(`http://localhost:${port}/#p-${blitz}`); await stage('aufnahme'); await page.click('[data-a="prompter"]'); const a = await st();
+  await page.keyboard.press('Space'); await page.waitForSelector('#tpc:not([hidden])'); await until('Läuft nicht', st, s => s.on && s.y > 5); await page.keyboard.press('ArrowRight'); assert.equal((await st()).wpm, a.wpm + 10); await page.keyboard.press('Space'); assert.ok(!(await st()).on);
+  await page.evaluate(() => { TD.querySelector('.txt').scrollTop = tpEnd() - 30 }); await page.waitForTimeout(150); await page.keyboard.press('Space'); await until('Hält am Ende nicht an', st, s => !s.on && s.y >= s.end); await page.click('[data-a="tpclose"]'); await page.goto(back);
+});
+
 test('Alte Aufnahmen aus dem Browser ziehen in den Ordner um, unbekannte bleiben liegen', async () => {
   const id = await page.evaluate(async () => { const p = newPost({ title: 'Von früher' }); save('posts', p); await box.set(p.id, { 1: { blob: new Blob(['alt'], { type: 'video/webm' }), len: 4 } }); await box.set('v-' + p.id, { blob: new Blob(['stimme'], { type: 'audio/webm' }) }); await box.set('out', { id: p.id, blob: new Blob(['fertig'], { type: 'video/mp4' }), name: 'Alt.mp4' }); await box.set('fremd', { 0: { blob: new Blob(['x']) } }); return p.id });
   await until('Post fehlt', () => post('Von früher'), Boolean); await page.reload(); const l = await until('Nicht umgezogen', () => stock(id), l => l.takes && l.stimme && l.fertig); assert.equal(fs.readFileSync(path.join(folder(id), l.takes[1].file), 'utf8'), 'alt'); assert.equal(l.fertig.name, 'Alt.mp4');
