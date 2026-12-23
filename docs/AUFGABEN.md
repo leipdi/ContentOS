@@ -35,6 +35,7 @@ Das konnte bisher niemand prüfen:
 ### 3. Desktop-App abrunden
 
 - [ ] Auf einem echten Windows-PC ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
+- [x] Gemeinsamen Stand geprüft: „Anfänge testen“ verdoppelt sich nicht auf zwei Geräten, Speichern bleibt nicht hängen, Knopf zum Speichern immer im Bild
 - [x] Übersichtlicher: Text im Schnitt sofort sichtbar, Suche findet Schnittfunktionen von überall, ganzer Monat im Bild, Zahlen aller Kanäle nebeneinander
 - [x] Aufnahme: Uhr, Leertaste, Ansehen, einzeln Verwerfen, Kamera und Mikrofon wählen, Tonpegel, langer Text läuft mit
 - [x] Musik im Schnitt und im Video ohne Kamera bleibt gespeichert und lässt sich wiederverwenden
