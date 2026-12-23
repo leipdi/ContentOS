@@ -458,3 +458,4 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 @container view (max-width:700px){.mxt{gap:8px;grid-template-columns:88px repeat(var(--n),minmax(0,1fr))}.mxt h3{font-size:12px;gap:4px;flex-direction:column}.mxt>span{font-size:13px}.mxt input{padding-inline:8px}}
 /* Monat: Name und Pfeile bleiben beim Scrollen stehen, Wochen ohne Post sind niedriger */
 @media(min-width:761px){.head:has(.mnav){position:sticky;top:0;z-index:7;background:var(--bg);padding:8px 0;margin-block:-8px 4px}.head:has(.mnav)~.tray{top:60px;margin-bottom:0}.month .dc{min-height:84px}}
+.styles.caps{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}@container view (min-width:900px){.styles.caps{grid-template-columns:repeat(4,1fr)}}.styles.caps button{padding-bottom:7px}.styles.caps canvas{margin-bottom:5px}.styles.caps b{font-size:14px;font-weight:550}
