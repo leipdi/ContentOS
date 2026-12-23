@@ -198,6 +198,12 @@ test('Aus Versehen geschlossen: Getipptes lässt sich zurückholen', async () =>
   await page.click('#quickbtn'); await page.keyboard.press('Escape'); assert.equal(await page.locator('#toast button:has-text("Wieder öffnen")').count(), 0);
 });
 
+test('Claude-Leiste: das Gespräch bleibt nach dem Neuladen, „Neu anfangen“ leert es', async () => {
+  await page.goto(`http://localhost:${port}/#heute`); await page.waitForSelector('.today-v'); await page.evaluate(() => { BOT.L = [{ me: 1, t: 'Frage' }, { t: 'Antwort' }]; keepBot() });
+  await page.reload(); await page.waitForSelector('.today-v'); await page.evaluate(() => botToggle(true)); assert.match(await page.textContent('#botl'), /Frage.*Antwort/s);
+  await page.click('[data-a="botnew"]'); assert.doesNotMatch(await page.textContent('#botl'), /Antwort/); await page.reload(); await page.waitForSelector('.today-v'); assert.equal(await page.evaluate(() => BOT.L.length), 0);
+});
+
 test('Schmale Leiste und Pfeiltasten', async () => {
   const wide = () => page.evaluate(() => document.querySelector('#side').offsetWidth); await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="pm"][data-id="monat"]'); const full = await wide(), month = () => page.textContent('#view .head h2');
