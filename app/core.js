@@ -1,5 +1,5 @@
 // Kern: Hilfen, Datenmodell, Speicherung (projects, posts, stats, formats, inspo), Claude-Anfragen
-// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → blitz → bot → numbers → start → main
+// Die Skripte teilen sich einen globalen Bereich: core → views → studio → editor → blitz → bot → numbers → start → menu → main
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -15,6 +15,9 @@ const plain=o=>JSON.parse(JSON.stringify(o)),clampN=(x,a,b)=>Math.min(b,Math.max
 const icon=(d,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const arrow=d=>icon(d<0?"M15 5l-7 7 7 7":"M9 5l7 7-7 7",20);
 
+// Hell, dunkel oder wie das System. Gilt nur für diesen Computer
+const setMode=m=>{ls.set("mode",m);const r=document.documentElement;m?r.dataset.theme=m:delete r.dataset.theme};setMode(ls.get("mode",""));
+
 const COLOR=["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s6)","var(--s7)","var(--s8)"];
 let CH={};
 function channels(){const c=S.config.main||{},own=c.channels||[];CH={};[...Object.entries(CATALOG).map(([k,[n,up,upn]])=>({k,n,up,upn})),...own.map(o=>({k:o.id,n:o.n,up:/^https:/.test(o.up||"")?o.up:"",upn:o.n}))].forEach(x=>CH[x.k]={...x,s:x.n.slice(0,2).toUpperCase()});Object.assign(CH.instagram,{s:"IG"});Object.assign(CH.youtube,{s:"YT"});Object.assign(CH.tiktok,{s:"TT"});Object.assign(CH.linkedin,{s:"in"});const p=P(),mine=(p?.channels||[]).filter(k=>CH[k]);[...mine,...Object.keys(CH).filter(k=>!mine.includes(k))].forEach((k,i)=>CH[k].c=COLOR[Math.min(i,7)])}
@@ -29,7 +32,7 @@ const TODO={idee:["Schreib nur den ersten Satz","Schreib Hook und Skript","Schre
 const STAGE={idee:"skript",skript:"aufnahme",dreh:"schnitt",schnitt:"posten",bereit:"posten",live:"ergebnis"};
 
 
-const S={projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{},blitz:null};
+const S={tray:ls.get("tray",true),projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{},blitz:null};
 let db=null,assets=null,sample=null,dl=null,limits=null,mcp=null,dict=null,desk=null;const dirty=new Map();
 
 /* ---------- Speichern: nur geänderte Felder, pro Eintrag immer nur ein Schreibvorgang gleichzeitig ---------- */

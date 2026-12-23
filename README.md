@@ -55,6 +55,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Claude arbeitet mit.** Der Knopf „Claude fragen“ (⌘ J oder Strg J) öffnet eine Leiste: „Plan mir die nächsten zwei Wochen“, „Kürze das Skript auf 25 Sekunden“, „Schneide es knackiger“. Claude erledigt es in der App, du siehst jeden Schritt und nimmst es mit einem Klick zurück. Er kommt dabei nur an ContentOS, nicht an andere Dateien.
 
+**Planen ohne Umwege.** Über dem Monat liegt alles, was noch keinen Termin hat: auf einen Tag ziehen, fertig. Ein Rechtsklick auf einen Post ändert Termin und Arbeitsstand, dupliziert oder löscht ihn, jeweils mit „Rückgängig“.
+
 **Serien.** Feste Wochentage für wiederkehrende Formate. Im Plan steht der Platz schon bereit, ein Klick legt die nächste Folge an.
 
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.

@@ -51,6 +51,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
+- [x] Oberfläche verfeinert: Menü zu jedem Post, Ablage „Ohne Termin“ über dem Monat, Wochenziel neben dem nächsten Post, Einstellungen mit Abschnitten, Hell und Dunkel zum Umschalten
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
