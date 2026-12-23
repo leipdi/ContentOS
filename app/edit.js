@@ -135,5 +135,14 @@ function clip(ed, i, j, { id, from, hook }) {
 }
 // Der erste Satz einer Stelle, gekürzt auf eine Zeile
 const firstLine = t => { const s = (t.match(/^.*?[.!?…](?=\s|$)/)?.[0] || t).replace(/[.…]+$/, ''); return s.length > 80 ? s.slice(0, 78).replace(/\s+\S*$/, '') + ' …' : s };
-return{units,clips,firstLine,clipInfo,moveClip,clip,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+/* Schreibweisen: Namen und Fachwörter, die sich die Spracherkennung falsch merkt. Regeln: [[gehört, richtig]]. Satzzeichen am Wort bleiben stehen */
+const EDGE = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su, bare = w => String(w || '').match(EDGE)[2];
+function spell(words, rules) {
+  const map = new Map((rules || []).map(([a, b]) => [norm(a), b])); let n = 0;
+  for (const w of words) { const to = map.get(norm(w.w)); if (!to) continue; const [, a, , z] = w.w.match(EDGE), neu = a + to + z; if (neu !== w.w) { w.w = neu; n++ } }
+  return n;
+}
+// Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
+const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
+return{units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();
