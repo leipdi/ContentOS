@@ -24,15 +24,24 @@ async function pair(t) {
 
 test('TikTok: einrichten, anmelden, Schlüssel bleiben im Server', async t => {
   const { T, tiktok, base, api, login } = await pair(t);
-  assert.equal((await api('')).state, 'aus'); assert.equal((await api('/beginnen', {})).code, 'tiktok_no_app'); assert.equal((await api('/einrichten', { key: 'kurz', secret: '' })).code, 'tiktok_bad_app');
+  assert.equal((await api('')).state, 'aus'); assert.equal((await api('/beginnen', {})).code, 'tiktok_no_app'); assert.equal((await api('/einrichten', { key: 'kurz', secret: '' })).code, 'tiktok_key_format');
   assert.equal((await api('/einrichten', { key: T.key, secret: 'falschfalschfalsch' })).state, 'bereit'); assert.match(await login(), /nicht geklappt/); assert.equal((await api('')).problem, 'bad_app');
   await api('/einrichten', { key: ` ${T.key} `, secret: T.secret }); T.deny = true; await login(); assert.equal((await api('')).problem, 'denied'); T.deny = false;
-  assert.match(await login(), /ist verbunden/); const s = await api(''); assert.deepEqual(s, { state: 'verbunden', name: 'Testkonto', also: [], numbers: true, drafts: true, problem: '' });
+  assert.match(await login(), /ist verbunden/); const s = await api(''); assert.deepEqual(s, { state: 'verbunden', name: 'Testkonto', also: [], numbers: true, drafts: true, problem: '', said: '' });
   assert.doesNotMatch(JSON.stringify(s), /act\.|rft\.|geheim/); assert.ok(!tiktok.file.startsWith(tiktok.dir || '\0')); if (process.platform !== 'win32') assert.equal((await fs.stat(tiktok.file)).mode & 0o777, 0o600);
   // Eine fremde Rückkehr ohne unsere Kennung ändert nichts, eine benutzte gilt nicht noch einmal
   assert.match(await (await fetch(base + '/tiktok/?code=x&state=y')).text(), /nicht geklappt/); assert.equal((await api('')).state, 'verbunden');
   assert.equal((await fetch(`${base}/api/tiktok?project=a`)).status, 403, 'ohne Kopfzeile kein Zugriff');
   assert.equal((await api('/trennen', {})).state, 'bereit');
+});
+test('TikTok: Meldungen trennen Format und Antwort von TikTok und verraten keine Schlüssel', async t => {
+  const { T, api, login } = await pair(t), set = async (key, secret) => { const r = await api('/einrichten', { key, secret }); return r.code || r.state };
+  assert.deepEqual([await set('kurz', T.secret), await set(T.key, ''), await set(T.key, 'gehéimgehéim'), await set(T.key, '••••••••••••'), await set(T.key, '************'), await set(T.key, T.key)], ['tiktok_key_format', 'tiktok_secret_format', 'tiktok_secret_format', 'tiktok_masked', 'tiktok_masked', 'tiktok_same_keys']); assert.deepEqual(T.log, [], 'dafür wird TikTok nicht gefragt');
+  assert.equal(await set(T.key, 'mit-Strich.und~Punkt'), 'bereit', 'ungewohnte Zeichen entscheidet TikTok'); T.leak = true; await login(); let s = await api('');
+  assert.equal(s.problem, 'bad_app'); assert.match(s.said, /^invalid_client: Client key or secret is incorrect/); assert.doesNotMatch(s.said, /testschluessel1|mit-Strich/); assert.equal((await api('')).said, '', 'nur einmal melden');
+  // „client“ im Text allein heißt nicht, dass die Schlüssel falsch sind
+  assert.equal(await set(`\u200b${T.key}\n`, ` ${T.secret}\u00a0`), 'bereit'); T.reject = { error: 'invalid_grant', error_description: 'Code was issued to another client.' }; await login(); s = await api(''); assert.deepEqual([s.problem, s.said], ['login', 'invalid_grant: Code was issued to another client.']);
+  T.reject = null; assert.match(await login(), /ist verbunden/);
 });
 test('TikTok: Zahlen über mehrere Seiten, Ausweis wird erneuert, abgelaufene Anmeldung wird gemeldet', async t => {
   const { T, api, login } = await pair(t); await api('/einrichten', { key: T.key, secret: T.secret }); await login();
