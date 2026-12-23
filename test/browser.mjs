@@ -126,6 +126,18 @@ test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemel
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
 });
 
+test('Zurückgenommen, während noch gespeichert wird: Das Zurücknehmen gilt', async () => {
+  const { id } = await post('Neuer Titel'), was = (await read('posts', id)).tags;
+  // Die Antwort des Servers kommt einmal vor, einmal nach der Meldung über den neuen Stand
+  for (const wait of [0, 900]) {
+    await page.route('**/api/db/posts/**', async r => { const x = await r.fetch(); await new Promise(k => setTimeout(k, wait)); await r.fulfill({ response: x }) });
+    await page.evaluate(id => { const p = S.posts[id]; p.tags = '#kurz'; save('posts', p); flush('posts/' + id) }, id);
+    await until('Nicht angekommen', () => read('posts', id), p => p.tags === '#kurz'); if (wait) await page.waitForTimeout(300);
+    await page.evaluate(([id, v]) => { const p = S.posts[id]; if (v === undefined) delete p.tags; else p.tags = v; save('posts', p) }, [id, was]);
+    await until('Zurückgenommenes kommt wieder', () => read('posts', id), p => p.tags === was); await page.waitForTimeout(1200); assert.equal(await page.evaluate(id => S.posts[id].tags, id), was); await page.unroute('**/api/db/posts/**');
+  }
+});
+
 test('Skript-Check: Hinweis antippen markiert die Stelle, Überschreiben räumt ihn weg', async () => {
   await stage('skript'); await page.fill('#b-1', 'Das ist eigentlich ganz leicht und klappt bei jedem Brett sofort'); await page.click('#skc [data-a="skgo"]:has-text("eigentlich")');
   await page.keyboard.type('wirklich'); assert.match(await page.inputValue('#b-1'), /^Das ist wirklich ganz/); await page.waitForSelector('#skc p:has-text("Nichts aufgefallen")');
