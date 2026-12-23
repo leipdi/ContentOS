@@ -33,6 +33,30 @@ async function open(file){
   return new Reader(file,S,cfg,rot,w,h)}
  throw err("keine Bildspur")}
 
+// Nur der Ton: dieselbe Datei ohne Bilder. Der Kopf bleibt, wie er ist, nur die Bildspuren werden stillgelegt und die Fundstellen des Tons umgeschrieben.
+// So kommt beim Entschlüsseln genau dasselbe heraus wie bei der ganzen Datei. null: geht hier nicht, dann die ganze Datei nehmen
+async function sound(file){
+ const T=(d,o)=>String.fromCharCode(d.getUint8(o),d.getUint8(o+1),d.getUint8(o+2),d.getUint8(o+3)),u64=(d,o)=>d.getUint32(o)*4294967296+d.getUint32(o+4);
+ let head=null,type=null;for(let p=0;p+8<=file.size;){const h=new DataView(await file.slice(p,p+16).arrayBuffer());if(h.byteLength<8)break;let n=h.getUint32(0);const k=T(h,4);if(n===1){if(h.byteLength<16)break;n=u64(h,8)}if(n===0)n=file.size-p;if(n<8)return null;if(k==="moof")return null;if(k==="ftyp")type=file.slice(p,p+n);if(k==="moov"){if(n>1e8)return null;head=new DataView(await file.slice(p,p+n).arrayBuffer())}p+=n}
+ if(!head)return null;
+ const kids=(o,e)=>{const L=[];while(o+8<=e){let n=head.getUint32(o),h=8;if(n===1){n=u64(head,o+8);h=16}if(n<h||o+n>e)break;L.push({k:T(head,o+4),at:o,o:o+h,e:o+n});o+=n}return L},find=(b,...path)=>{for(const k of path){b=kids(b.o,b.e).find(x=>x.k===k);if(!b)return null}return b};
+ const parts=[];let at=(type?.size||0)+head.byteLength+16,n=0;
+ for(const tr of kids(8,head.byteLength).filter(x=>x.k==="trak")){
+  const hd=find(tr,"mdia","hdlr"),st=find(tr,"mdia","minf","stbl");if(!hd||T(head,hd.o+8)!=="soun"||!st||n){head.setUint32(tr.at+4,0x66726565);continue}
+  const sz=find(st,"stsz"),sc=find(st,"stsc"),co=find(st,"stco"),c6=find(st,"co64");if(!sz||!sc||!(co||c6))return null;n++;
+  const fix=head.getUint32(sz.o+4),N=head.getUint32(sz.o+8),runs=head.getUint32(sc.o+4),tab=(co||c6).o,chunks=head.getUint32(tab+4);let s=0;
+  // Bei unverpacktem Ton steht hier die Größe eines Messwerts, nicht die eines Pakets. Das ist selten, dann lieber die ganze Datei
+  if(fix===1)return null;
+  for(let c=0,k=0;c<chunks;c++){while(k+1<runs&&head.getUint32(sc.o+8+(k+1)*12)<=c+1)k++;const m=head.getUint32(sc.o+12+k*12);let z=0;for(let i=0;i<m&&s<N;i++,s++)z+=fix||head.getUint32(sz.o+12+s*4);
+   const q=tab+8+c*(co?4:8),from=co?head.getUint32(q):u64(head,q);if(from+z>file.size)return null;parts.push([from,z,at]);if(co)head.setUint32(q,at);else{head.setUint32(q,Math.floor(at/4294967296));head.setUint32(q+4,at%4294967296)}at+=z}}
+ if(!n)return null;const p0=(type?.size||0)+head.byteLength+16,len=at-p0+16,box=new DataView(new ArrayBuffer(16)),out=new Uint8Array(at-p0);box.setUint32(0,1);box.setUint32(4,0x6d646174);box.setUint32(8,Math.floor(len/4294967296));box.setUint32(12,len%4294967296);
+ // Dicht beieinander liegende Stücke in einem Zug lesen, höchstens 16 MB auf einmal. Jedes Stück einzeln zu holen dauert länger als das bisschen Bild dazwischen
+ parts.sort((a,b)=>a[0]-b[0]);const G=[];for(const x of parts){const g=G.at(-1);if(g&&x[0]-g.b<262144&&x[0]+x[1]-g.a<=16777216){g.L.push(x);g.b=Math.max(g.b,x[0]+x[1])}else G.push({a:x[0],b:x[0]+x[1],L:[x]})}
+ let next=0;await Promise.all([0,1,2].map(async()=>{while(next<G.length){const g=G[next++],d=new Uint8Array(await file.slice(g.a,g.b).arrayBuffer());for(const[from,z,to]of g.L)out.set(d.subarray(from-g.a,from-g.a+z),to-p0)}}));
+ return new Blob([...(type?[type]:[]),head.buffer,box.buffer,out])}
+// Bilder pro Sekunde aus den Zeiten der ersten Bilder
+async function fps(file){const r=await open(file);try{const t=r.S.slice(0,240).map(s=>s.t).sort((a,b)=>a-b),d=t.slice(1).map((x,i)=>x-t[i]).filter(x=>x>.001).sort((a,b)=>a-b);return d.length>3?1/d[d.length>>1]:0}finally{r.close()}}
+
 class Reader{
  constructor(file,S,cfg,rot,w,h){Object.assign(this,{file,S,cfg,rot,w:rot%180?h:w,h:rot%180?w:h,pos:0,q:[],K:S.flatMap((s,i)=>s.key?[i]:[]),cur:null,end:false,wake:null,err:null,buf:null,b0:0});this.start()}
  start(){this.dec=new VideoDecoder({output:f=>{this.q.push(f);this.wake?.()},error:e=>{this.err=e;this.wake?.()}});this.dec.configure(this.cfg);this.dec.ondequeue=()=>this.wake?.()}
@@ -47,5 +71,5 @@ class Reader{
    if(!this.q.length&&!this.end)await new Promise(r=>{this.wake=()=>{this.wake=null;r()};setTimeout(r,60)})}
   const f=this.cur||this.q[0];return f?{src:f,w:this.w,h:this.h,rot:this.rot}:null}
  close(){this.drop();try{this.dec.close()}catch{}}}
-return{open};
+return{open,sound,fps};
 })();
