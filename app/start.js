@@ -25,7 +25,7 @@ const WZ={
     <label class="f">Für wen ist das? (freiwillig)<input data-wz="audience" value="${esc(p.audience)}" placeholder="z. B. Leute, die gerade ihre erste Wohnung einrichten"></label>`},
   Rhythmus:()=>{const{p}=wiz();return`<h1 tabindex="-1">Wo und wann postest du?</h1>
     <p class="lead">Nimm dir lieber wenig vor und bleib dran. Ein fester Tag pro Woche ist ein guter Anfang.</p>
-    <div class="stack"><h2>Kanäle</h2><div class="checks" role="group" aria-label="Kanäle">${Object.keys(CH).map(k=>`<label><input type="checkbox" data-wc="${esc(k)}"${p.channels.includes(k)?" checked":""}>${esc(CH[k].n)}</label>`).join("")}</div></div>
+    <div class="stack"><h2>Kanäle</h2><div class="checks" role="group" aria-label="Kanäle">${Object.keys(CH).map(k=>`<label><input type="checkbox" data-wc="${esc(k)}"${p.channels.includes(k)?" checked":""}>${chN(k)}</label>`).join("")}</div></div>
     <div class="stack"><h2>Tage</h2><div class="checks" role="group" aria-label="Posting-Tage">${WZ_DAYS.map(([k,n])=>`<label><input type="checkbox" data-wd="${k}"${p.days.includes(k)?" checked":""}>${n}</label>`).join("")}</div><label class="f wztime">Uhrzeit<input type="time" data-wz="time" value="${esc(p.time)}"></label><p id="wzr" role="status">${esc(wizRhythm())}</p></div>`},
   Look:()=>{const{p}=wiz(),own=hasCol(p),cur=own?p.main+"|"+p.accent:"";return`<h1 tabindex="-1">Wie soll es aussehen?</h1>
     <p class="lead">Farben und Schrift gelten für deine Titelbilder, Folien und Grafiken im Video. Ein Logo kannst du später im Projekt ergänzen.</p>

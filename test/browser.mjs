@@ -464,6 +464,15 @@ test('TikTok: einrichten, anmelden, Videos zuordnen, Dashboard umschalten, Entwu
   await page.evaluate(() => { dashSet({ ch: '', days: 30 }) });
 });
 
+test('Logos: jede Plattform hat eins, volle Karten zählen den Rest, eigene Kanäle behalten ihr Kürzel', async () => {
+  const r = await page.evaluate(() => {
+    const old = CH; CH = { ...CH, eigen: { k: 'eigen', n: 'Mastodon', s: 'MA' } }; const el = h => { const d = document.createElement('div'); d.innerHTML = h; return [...d.children].map(a => [a.getAttribute('aria-label'), a.querySelector('svg') ? 'Logo' : a.textContent]) };
+    try { return { ohne: Object.keys(CATALOG).filter(k => !LOGO[k] && !CHSIGN[k]), drei: el(chs({ channels: ['instagram', 'eigen', 'x'] })), vier: el(chs({ channels: ['instagram', 'tiktok', 'youtube', 'eigen'] })) } } finally { CH = old }
+  });
+  assert.deepEqual(r.ohne, []); assert.deepEqual(r.drei, [['Instagram', 'Logo'], ['Mastodon', 'MA'], ['X', 'Logo']]);
+  assert.deepEqual(r.vier, [['Instagram', 'Logo'], ['TikTok', 'Logo'], ['YouTube, Mastodon', '+2']]);
+});
+
 test('Handy: per QR-Bild anmelden, Idee ohne Internet festhalten, Text kopieren und abhaken, am Computer kommt es an', async t => {
   // Die Handyseite liegt sonst im Netz. Hier liefert sie ein kleiner Server aus, der auch Supabase durchreicht, denn die Nachbildung kennt keine fremden Seiten
   const S = await fakeSupabase(), dir = path.join(work, 'handy'), port2 = await free(), web = await free(), TYPE = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };

@@ -13,6 +13,9 @@ const ls={get(k,f){try{return JSON.parse(localStorage.getItem("cos."+k))??f}catc
 const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),CTRL=MAC?"⌘":"Strg";
 const plain=o=>JSON.parse(JSON.stringify(o)),clampN=(x,a,b)=>Math.min(b,Math.max(a,x));
 const icon=(d,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+// Das Claude-Zeichen steht überall dort, wo Claude arbeitet. Als Maske, damit es auf farbigen Knöpfen die Schriftfarbe annimmt
+document.documentElement.style.setProperty("--claude",`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='${CLAUDE_LOGO}'/></svg>`)}")`);
+const CL=`<i class="cl" aria-hidden="true"></i>`,chN=k=>logo(CH[k]?k:"")+esc(CH[k]?.n||k);
 const arrow=d=>icon(d<0?"M15 5l-7 7 7 7":"M9 5l7 7-7 7",20);
 
 // Hell, dunkel oder wie das System. Gilt nur für diesen Computer

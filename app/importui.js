@@ -2,9 +2,9 @@
 // Nichts verlässt den Computer: Die Datei wird im Browser gelesen und nicht aufgehoben.
 let IM = null;
 const IMPORT_HELP = [
-  ['Instagram und Facebook', 'https://business.facebook.com/latest/insights/', 'Meta Business Suite', 'Insights, Inhalte, „Daten exportieren“. Zeitraum wählen und als CSV herunterladen.'],
-  ['TikTok', 'https://www.tiktok.com/tiktokstudio/analytics', 'TikTok Studio', 'Analysen am Computer öffnen, Bereich Inhalte, „Daten herunterladen“, CSV.'],
-  ['YouTube', 'https://studio.youtube.com/', 'YouTube Studio', 'Analytics, „Erweiterter Modus“, oben rechts exportieren, CSV. Die ZIP-Datei kannst du direkt nehmen.']
+  ['Instagram und Facebook', ['instagram', 'facebook'], 'https://business.facebook.com/latest/insights/', 'Meta Business Suite', 'Insights, Inhalte, „Daten exportieren“. Zeitraum wählen und als CSV herunterladen.'],
+  ['TikTok', ['tiktok'], 'https://www.tiktok.com/tiktokstudio/analytics', 'TikTok Studio', 'Analysen am Computer öffnen, Bereich Inhalte, „Daten herunterladen“, CSV.'],
+  ['YouTube', ['youtube'], 'https://studio.youtube.com/', 'YouTube Studio', 'Analytics, „Erweiterter Modus“, oben rechts exportieren, CSV. Die ZIP-Datei kannst du direkt nehmen.']
 ];
 const IMPORT_FIELD = { id: 'Kennung', title: 'Titel', text: 'Text', link: 'Link', time: 'Gepostet am', ...Object.fromEntries(MK) };
 
@@ -13,7 +13,7 @@ function importSheet() {
   sheet('Zahlen aus einer Datei', `<p class="lead">Instagram, TikTok und YouTube geben dir deine Zahlen als Datei. ContentOS liest sie und trägt sie bei den passenden Posts ein.</p>
   <label class="drop" id="imdrop"><strong>Datei reinziehen oder auswählen</strong><span class="small sub">CSV oder ZIP. Die Datei bleibt auf deinem Computer.</span><input type="file" id="imfile" accept=".csv,.tsv,.txt,.zip,text/csv,application/zip"></label>
   <p id="immsg" role="status"></p>
-  <section class="stack"><h2>So bekommst du die Datei</h2><div class="list">${IMPORT_HELP.map(([n, u, l, t]) => `<div class="item"><div><b>${n}</b><p>${t}</p></div><a class="btn" href="${u}" target="_blank" rel="noopener">${l}</a></div>`).join('')}</div><p class="small sub">Die Plattformen benennen ihre Menüs ab und zu um. Such dann nach „Export“ oder „Herunterladen“.</p></section>`);
+  <section class="stack"><h2>So bekommst du die Datei</h2><div class="list">${IMPORT_HELP.map(([n, k, u, l, t]) => `<div class="item"><div><b class="chn">${k.map(c => logo(c)).join('')}${n}</b><p>${t}</p></div><a class="btn" href="${u}" target="_blank" rel="noopener">${l}</a></div>`).join('')}</div><p class="small sub">Die Plattformen benennen ihre Menüs ab und zu um. Such dann nach „Export“ oder „Herunterladen“.</p></section>`);
 }
 
 // Tabellen in einer ZIP-Datei: über das Inhaltsverzeichnis am Ende der Datei

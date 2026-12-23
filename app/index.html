@@ -16,7 +16,7 @@
     <header id="top">
       <details id="switch" class="menu"></details>
       <button id="cmdbtn" data-a="cmd" aria-label="Suchen oder springen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Suchen</span><kbd id="ck">Strg K</kbd></button>
-      <button id="botbtn" data-a="bot" aria-label="Claude" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><span>Claude fragen</span><kbd id="cj">Strg J</kbd></button>
+      <button id="botbtn" data-a="bot" aria-label="Claude" hidden><i class="cl" aria-hidden="true"></i><span>Claude fragen</span><kbd id="cj">Strg J</kbd></button>
       <button id="quickbtn" data-a="quick" aria-label="Idee festhalten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Idee festhalten</span></button>
       <claude-share></claude-share>
     </header>
@@ -27,7 +27,7 @@
     <div id="view"><p class="loading">Lade deine Projekte …</p></div>
   </main>
   <aside id="bot" aria-label="Claude" hidden>
-    <div class="both"><h2>Claude</h2><button data-a="botnew">Neu anfangen</button><button class="icon" data-a="botx" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="both"><i class="cl" aria-hidden="true"></i><h2>Claude</h2><button data-a="botnew">Neu anfangen</button><button class="icon" data-a="botx" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div id="botl" aria-live="polite"></div>
     <div id="bott"></div>
     <form id="botf"><textarea id="botq" rows="2" aria-label="Auftrag an Claude" placeholder="Was soll Claude tun?"></textarea><button class="pri" id="bots">Los</button></form>
@@ -38,6 +38,7 @@
 <dialog id="prompter" aria-label="Teleprompter"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="shared.js"></script>
+<script src="logos.js"></script>
 <script src="edit.js"></script>
 <script src="merge.js"></script>
 <script src="import.js"></script>
