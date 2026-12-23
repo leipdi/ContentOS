@@ -17,11 +17,14 @@ window.TIKTOK = (() => {
   const known = () => { if (!me()) load(); return me() };
   const ready = () => known()?.state === 'verbunden';
 
+  // Im Browser war noch das andere TikTok-Konto angemeldet: Dann hängt dasselbe Konto an zwei Projekten. Das kann gewollt sein, deshalb nur ein Hinweis
+  const twice = s => { const L = (s?.also || []).map(id => S.projects[id]?.name).filter(Boolean); return L.length ? `Dasselbe TikTok-Konto ist auch mit „${L.join('“, „')}“ verbunden. Gehört hierher ein anderes, melde dich im Browser auf tiktok.com zuerst um und verbinde dann neu.` : '' };
+
   /* ---- Einrichten ---- */
   function panel() {
     const s = known(), h = '<section class="panel" id="ttp"><h2>TikTok</h2>'; if (!s) return h + '<p>Lade …</p></section>';
     const p = esc(P().name);
-    if (s.state === 'verbunden') return h + `<p><b>Verbunden${s.name ? ` mit ${esc(s.name)}` : ''}</b></p><p class="small sub">Gilt für das Projekt „${p}“. ContentOS liest Zahlen und schickt Entwürfe. Gepostet wird nur von dir in der TikTok-App.</p>${s.numbers && s.drafts ? '' : `<p class="note" role="alert">${WHY.scope}</p>`}<div class="row"><button data-a="ttget">Zahlen holen</button><button data-a="ttconnect">Neu verbinden</button><button data-a="ttleave">Trennen</button></div></section>`;
+    if (s.state === 'verbunden') return h + `<p><b>Verbunden${s.name ? ` mit ${esc(s.name)}` : ''}</b></p><p class="small sub">Gilt für das Projekt „${p}“. ContentOS liest Zahlen und schickt Entwürfe. Gepostet wird nur von dir in der TikTok-App.</p>${twice(s) ? `<p class="note" role="alert">${esc(twice(s))}</p>` : ''}${s.numbers && s.drafts ? '' : `<p class="note" role="alert">${WHY.scope}</p>`}<div class="row"><button data-a="ttget">Zahlen holen</button><button data-a="ttconnect">Neu verbinden</button><button data-a="ttleave">Trennen</button></div></section>`;
     return h + `<p class="small sub">Zahlen direkt von TikTok holen und fertige Videos als Entwurf aufs Handy schicken. Freiwillig, gilt für das Projekt „${p}“.</p>${s.state === 'anmelden' ? `<p class="note" role="alert">${WHY.signed_out}</p>` : ''}<div class="row"><button class="pri" data-a="${s.state === 'aus' ? 'ttsetup' : 'ttconnect'}">${s.state === 'aus' ? 'Einrichten' : 'Bei TikTok anmelden'}</button>${s.state === 'aus' ? '' : '<button data-a="ttsetup">Anleitung und Schlüssel</button>'}</div></section>`;
   }
   const out = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`, copy = t => `<div class="cmdbox"><code>${esc(t)}</code><button data-a="lcmd" data-id="${esc(t)}">Kopieren</button></div>`;
@@ -30,7 +33,7 @@ window.TIKTOK = (() => {
       <li><h2>App anlegen</h2><p>Melde dich auf ${out('https://developers.tiktok.com/', 'developers.tiktok.com')} an. Klick oben rechts auf dein Profil, dann „Manage apps“ und „Connect an app“.</p></li>
       <li><h2>Testmodus einschalten</h2><p>Stell oben neben dem Namen der App auf „Sandbox“ um und klick auf „Create Sandbox“. Alles Weitere stellst du dort ein.</p></li>
       <li><h2>Angaben und Produkte</h2><p>Trag Name, Symbol, Kategorie und Beschreibung ein und wähl als Plattform „Desktop“. Als Webseite passt diese Adresse:</p>${copy('https://github.com/leipdi/ContentOS')}<p>Füg dann die Produkte „Login Kit“ und „Content Posting API“ hinzu. „Direct Post“ bleibt aus. Bei „Login Kit“ kommt für Desktop diese Redirect URI hinein:</p>${copy(location.origin.replace('127.0.0.1', 'localhost') + '/tiktok/')}<p>Unter „Scopes“ brauchst du user.info.basic, user.info.stats, video.list und video.upload. Danach „Apply changes“.</p></li>
-      <li><h2>Dein Konto freischalten</h2><p>Unter „Sandbox settings“, „Target users“ auf „Add account“ klicken und dich mit deinem TikTok-Konto anmelden. Es kann bis zu einer Stunde dauern, bis es dort steht.</p></li>
+      <li><h2>Dein Konto freischalten</h2><p>Unter „Sandbox settings“, „Target users“ auf „Add account“ klicken und dich mit deinem TikTok-Konto anmelden. Es kann bis zu einer Stunde dauern, bis es dort steht.</p><p>Hast du mehrere Konten, füg jedes einzeln hinzu. In ContentOS verbindest du dann jedes mit seinem eigenen Projekt, die Schlüssel sind dieselben.</p><p class="small sub">Erscheint „Page not available“, nimm für diesen Schritt Chrome ohne Werbeblocker.</p></li>
       <li><h2>Schlüssel eintragen</h2><p>Beide stehen in der Sandbox unter „Credentials“. Sie bleiben auf diesem Computer. Gib sie niemandem und schick sie auch nicht in einen Chat.</p>
       <form data-s="ttkeys" class="stack"><label class="f">Client key<input name="key" id="tt-key" required autocomplete="off" spellcheck="false"></label><label class="f">Client secret<input name="secret" id="tt-secret" type="password" required autocomplete="off"></label><p id="tt-msg" class="note" role="alert" hidden></p><button class="pri">Speichern und weiter</button></form></li></ol>
       <p class="small sub">TikTok ändert seine Seiten ab und zu. ${out('https://developers.tiktok.com/docs/en/add-a-sandbox', 'Anleitung von TikTok zum Testmodus')}</p>`);
@@ -38,13 +41,13 @@ window.TIKTOK = (() => {
   // Die Adresse zum Anmelden vorher holen: Ein echter Link wird nie als Pop-up blockiert
   async function connect() {
     try { link = (await api('/beginnen', {})).url } catch (e) { return e?.code === 'tiktok_no_app' ? setup() : toast(why(e)) }
-    sheet('Bei TikTok anmelden', `<p class="lead">TikTok öffnet sich im Browser. Melde dich mit dem Konto für „${esc(P().name)}“ an und lass alle Schalter an. Dein Passwort sieht ContentOS nicht.</p><div><a class="btn pri big" id="tt-go" href="${esc(link)}" target="_blank" rel="noopener">TikTok öffnen</a></div><p id="tt-msg" class="sub" role="status">Danach geht es hier von selbst weiter.</p>`); openSheet = true;
+    sheet('Bei TikTok anmelden', `<p class="lead">TikTok öffnet sich im Browser. Melde dich mit dem Konto für „${esc(P().name)}“ an und lass alle Schalter an. Ist dort noch ein anderes Konto angemeldet, melde dich auf tiktok.com zuerst um. Dein Passwort sieht ContentOS nicht.</p><div><a class="btn pri big" id="tt-go" href="${esc(link)}" target="_blank" rel="noopener">TikTok öffnen</a></div><p id="tt-msg" class="sub" role="status">Danach geht es hier von selbst weiter.</p>`); openSheet = true;
   }
   // Der Server meldet, dass der Browser von TikTok zurück ist
   async function back() {
     const id = pid(); busy.delete('l' + id); await load(id); const s = T[id], m = $('#tt-go') && $('#tt-msg');
     if (s?.problem) { if (m) { m.className = 'note'; m.textContent = why(s.problem) } else toast(why(s.problem)); return }
-    if (s?.state !== 'verbunden') return; if (openSheet && $('#tt-go') && DG.open) DG.close(); openSheet = false; toast(`TikTok ist verbunden${s.name ? ` mit ${s.name}` : ''}`); if (s.numbers) get();
+    if (s?.state !== 'verbunden') return; if (openSheet && $('#tt-go') && DG.open) DG.close(); openSheet = false; if (s.also.length) { paint(); return toast(twice(s) || 'Dasselbe TikTok-Konto ist schon mit einem anderen Projekt verbunden.') } toast(`TikTok ist verbunden${s.name ? ` mit ${s.name}` : ''}`); if (s.numbers) get();
   }
 
   /* ---- Zahlen ---- */

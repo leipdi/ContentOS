@@ -35,7 +35,7 @@ export class TikTok {
 
   async status(project) {
     const a = await this.all(), k = a.konten[project], problem = this.problem; this.problem = '';
-    return { state: !a.key ? 'aus' : !k ? 'bereit' : k.refresh ? 'verbunden' : 'anmelden', name: k?.name || '', numbers: !!k?.scopes?.includes('video.list'), drafts: !!k?.scopes?.includes('video.upload'), problem };
+    return { state: !a.key ? 'aus' : !k ? 'bereit' : k.refresh ? 'verbunden' : 'anmelden', name: k?.name || '', also: k?.refresh && k.id ? Object.keys(a.konten).filter(p => p !== project && a.konten[p].id === k.id && a.konten[p].refresh) : [], numbers: !!k?.scopes?.includes('video.list'), drafts: !!k?.scopes?.includes('video.upload'), problem };
   }
   async setApp(key, secret) {
     key = String(key || '').trim(); secret = String(secret || '').trim(); if (!/^\w{6,64}$/.test(key) || !/^\w{16,128}$/.test(secret)) throw new TikTokError('bad_app');

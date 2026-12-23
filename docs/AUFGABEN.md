@@ -41,7 +41,8 @@ Das konnte bisher niemand prüfen:
 
 TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt der erste echte Durchlauf:
 
-- [ ] Eigene TikTok-App im Testmodus (Sandbox) nach der Anleitung in den Einstellungen anlegen und verbinden
+- [x] Eigene TikTok-App im Testmodus (Sandbox) nach der Anleitung in den Einstellungen anlegen
+- [ ] Zwei TikTok-Konten verbinden, je eins pro Projekt
 - [ ] Zahlen holen und Videos zuordnen
 - [ ] Einen Entwurf schicken. Andere berichten, dass Entwürfe im Testmodus nur bei privaten Konten ankommen
 - [ ] YouTube anbinden: Zahlen, dann Hochladen

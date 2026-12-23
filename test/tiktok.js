@@ -18,8 +18,8 @@ const Dash = vm.runInNewContext((await fs.readFile(path.join(here, '../app/dashb
 async function pair(t) {
   const T = await fakeTikTok(); process.env.CONTENTOS_TIKTOK = T.url; const store = new Store(await tmp()), tiktok = new TikTok(store.dir), srv = await createServer({ store, tiktok }), base = `http://localhost:${srv.address().port}`;
   t.after(() => { srv.closeAllConnections(); srv.close(); T.close(); delete process.env.CONTENTOS_TIKTOK });
-  const api = async (p, body, o = {}) => { const r = await fetch(`${base}/api/tiktok${p}?project=a`, { headers: { 'X-ContentOS': '1', ...o.headers }, ...(body ? { method: 'POST', body: o.raw ? body : JSON.stringify(body) } : {}) }); return r.json() };
-  const login = async () => (await fetch((await api('/beginnen', {})).url)).text(); return { T, tiktok, base, api, login };
+  const api = async (p, body, o = {}) => { const r = await fetch(`${base}/api/tiktok${p}?project=${o.project || 'a'}`, { headers: { 'X-ContentOS': '1', ...o.headers }, ...(body ? { method: 'POST', body: o.raw ? body : JSON.stringify(body) } : {}) }); return r.json() };
+  const login = async project => (await fetch((await api('/beginnen', {}, { project })).url)).text(); return { T, tiktok, base, api, login };
 }
 
 test('TikTok: einrichten, anmelden, Schlüssel bleiben im Server', async t => {
@@ -27,7 +27,7 @@ test('TikTok: einrichten, anmelden, Schlüssel bleiben im Server', async t => {
   assert.equal((await api('')).state, 'aus'); assert.equal((await api('/beginnen', {})).code, 'tiktok_no_app'); assert.equal((await api('/einrichten', { key: 'kurz', secret: '' })).code, 'tiktok_bad_app');
   assert.equal((await api('/einrichten', { key: T.key, secret: 'falschfalschfalsch' })).state, 'bereit'); assert.match(await login(), /nicht geklappt/); assert.equal((await api('')).problem, 'bad_app');
   await api('/einrichten', { key: ` ${T.key} `, secret: T.secret }); T.deny = true; await login(); assert.equal((await api('')).problem, 'denied'); T.deny = false;
-  assert.match(await login(), /ist verbunden/); const s = await api(''); assert.deepEqual(s, { state: 'verbunden', name: 'Testkonto', numbers: true, drafts: true, problem: '' });
+  assert.match(await login(), /ist verbunden/); const s = await api(''); assert.deepEqual(s, { state: 'verbunden', name: 'Testkonto', also: [], numbers: true, drafts: true, problem: '' });
   assert.doesNotMatch(JSON.stringify(s), /act\.|rft\.|geheim/); assert.ok(!tiktok.file.startsWith(tiktok.dir || '\0')); if (process.platform !== 'win32') assert.equal((await fs.stat(tiktok.file)).mode & 0o777, 0o600);
   // Eine fremde Rückkehr ohne unsere Kennung ändert nichts, eine benutzte gilt nicht noch einmal
   assert.match(await (await fetch(base + '/tiktok/?code=x&state=y')).text(), /nicht geklappt/); assert.equal((await api('')).state, 'verbunden');
@@ -50,6 +50,17 @@ test('TikTok: Entwurf kommt vollständig an, auch in Teilen, Grenzen werden erkl
   T.pending = 5; assert.equal((await api('/entwurf', small, { raw: true, headers: { 'Content-Type': 'video/mp4' } })).code, 'tiktok_full'); T.status = 'FAILED'; assert.equal((await api('/stand', { id })).state, 'fehler');
   assert.ok(!(await fs.readdir(os.tmpdir())).some(f => f.startsWith('contentos-tiktok-')), 'keine Reste');
   for (const n of [1, 5e6, 64 * 1048576, 64 * 1048576 + 1, 1e9]) { const p = parts(n); assert.equal(p.count, Math.floor(n / p.chunk)); assert.equal(p.list.at(-1)[1], n); assert.ok(p.list.every(([a, b]) => b - a <= 64 * 1048576)) }
+});
+test('TikTok: zwei Konten in zwei Projekten kommen sich nicht in die Quere', async t => {
+  const { T, tiktok, api, login } = await pair(t), b = { project: 'b' }, v = (id, view_count) => ({ id, create_time: 1.79e9, video_description: 'V' + id, view_count });
+  T.accounts = { Eins: { followers: 11, videos: [v('1', 5)] }, Zwei: { followers: 22, videos: [v('2', 6), v('3', 7)] } };
+  await api('/einrichten', { key: T.key, secret: T.secret }); T.me = 'Eins'; await login('a'); assert.equal((await api('', null, b)).state, 'bereit', 'das zweite Projekt braucht keine neuen Schlüssel');
+  // Im Browser ist noch das erste Konto angemeldet: wird gemeldet. Danach umgemeldet und neu verbunden
+  await login('b'); assert.deepEqual((await api('', null, b)).also, ['a']); T.me = 'Zwei'; await login('b'); assert.deepEqual([(await api('', null, b)).name, (await api('', null, b)).also, (await api('')).name], ['Zwei', [], 'Eins']);
+  const both = async () => { const [x, y] = await Promise.all([api('/zahlen', {}), api('/zahlen', {}, b)]); assert.deepEqual([x.name, x.followers, x.videos.map(v => v.id), y.name, y.followers, y.videos.map(v => v.id)], ['Eins', 11, ['1'], 'Zwei', 22, ['2', '3']]) };
+  await both(); T.expire(); await both(); // beide Ausweise gleichzeitig erneuern
+  for (const p of ['a', 'b']) await tiktok.draft(p, Readable.from([Buffer.alloc(10)]), { size: 10, type: 'video/mp4' }); assert.deepEqual(T.uploads.map(u => u.me), ['Eins', 'Zwei']);
+  await api('/einrichten', { key: T.key, secret: T.secret }); await both(); await api('/trennen', {}); assert.equal((await api('')).state, 'bereit'); assert.equal((await api('/zahlen', {}, b)).followers, 22);
 });
 test('Dashboard: Kennzahlen pro Kanal und zusammen', () => {
   const P = [{ date: '2026-12-20', channels: ['tiktok', 'instagram'], metrics: { tiktok: { views: 100, likes: 10 }, instagram: { views: 300, shares: 3 } } }, { date: '2026-12-01', channels: ['tiktok'], metrics: { tiktok: { views: 50 } } }, { date: '2026-10-28', channels: ['tiktok'], metrics: { tiktok: { views: 40 } } }, { date: '2026-12-21', channels: ['tiktok'], metrics: {} }];
