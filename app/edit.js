@@ -249,5 +249,18 @@ function spell(words, rules) {
 }
 // Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
 const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
-return{rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+/* ---------- Untertitel als Datei und in anderen Sprachen ----------
+   Ganze Sinnabschnitte statt einzelner Wörter: höchstens zwei Zeilen und sechs Sekunden, getrennt an Satzenden, sonst möglichst an Kommas.
+   Zeiten im fertigen Video ohne Tempo. Übersetzungen hängen am Wortlaut: post.subs = {en: {"Satz": "sentence"}}. So passen sie auch nach dem Kürzen und Umstellen */
+const LANGS={en:"Englisch",es:"Spanisch",fr:"Französisch",it:"Italienisch",pt:"Portugiesisch",nl:"Niederländisch",pl:"Polnisch",tr:"Türkisch"};
+function subs(ed){const pl=plan(ed.segs,ed.ord),W=[];for(const w of ed.words){const m=(w.a+w.b)/2,p=pl.find(p=>p.s===w.s&&m>=p.a&&m<=p.b);if(p)W.push({w:w.w,a:p.at+Math.max(0,w.a-p.a),b:p.at+Math.min(p.len,w.b-p.a)})}W.sort((x,y)=>x.a-y.a);
+ const S=[];for(const w of W){const l=S.at(-1),q=l?.at(-1);if(q&&!/[.!?…]["“”»]?$/.test(q.w)&&w.a-q.b<1.2)l.push(w);else S.push([w])}
+ const text=L=>L.map(w=>w.w).join(" "),halve=L=>{const n=text(L).length;if(L.length<2||n<=74&&L.at(-1).b-L[0].a<=6)return[L];let k=1,best=1e9,c=0;for(let i=1;i<L.length;i++){c+=L[i-1].w.length+1;const v=Math.abs(c-n/2)-(/[,;:–]$/.test(L[i-1].w)?n*.2:0);if(v<best){best=v;k=i}}return[...halve(L.slice(0,k)),...halve(L.slice(k))]};
+ const B=S.flatMap(halve).map(L=>({t:text(L),a:L[0].a,b:L.at(-1).b}));B.forEach((x,i)=>{const end=B[i+1]?.a??pl.at(-1).at+pl.at(-1).len;x.b=Math.min(end,Math.max(x.b+.3,x.a+1.1))});return B}
+// Lange Zeilen in zwei möglichst gleich lange teilen
+const wrap2=t=>{if(t.length<=42)return t;const W=t.split(" ");let k=1,best=1e9;for(let i=1;i<W.length;i++){const d=Math.abs(W.slice(0,i).join(" ").length-W.slice(i).join(" ").length);if(d<best){best=d;k=i}}return W.slice(0,k).join(" ")+"\n"+W.slice(k).join(" ")};
+const stamp=t=>{const m=Math.max(0,Math.round(t*1e3)),z=(v,n=2)=>String(v).padStart(n,"0");return`${z(Math.floor(m/36e5))}:${z(Math.floor(m/6e4)%60)}:${z(Math.floor(m/1e3)%60)},${z(m%1e3,3)}`};
+// speed: Tempo des Videos. Was nicht übersetzt ist, fehlt in der Datei, statt in der falschen Sprache zu erscheinen
+const srt=(B,speed=1,dict)=>B.map(x=>({...x,t:dict?dict[x.t]:x.t})).filter(x=>x.t).map((x,i)=>`${i+1}\n${stamp(x.a/speed)} --> ${stamp(x.b/speed)}\n${wrap2(x.t)}\n`).join("\n");
+return{LANGS,subs,srt,rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

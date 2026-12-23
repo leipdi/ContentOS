@@ -388,3 +388,15 @@ test('Anfänge testen: vorn liegt nur, was vergleichbar ist, und sicher erst mit
   const r = Starts.best([{ id: 'a', n: 900, sec: 3 }, { id: 'b', n: 300, sec: 6 }]); assert.deepEqual([r.id, r.by, r.f, r.sure], ['b', 'sec', 2, true], 'Sehdauer geht vor');
   assert.equal(Starts.best([{ id: 'a', n: 90, sec: 3 }, { id: 'b', n: 30, sec: 6 }]).sure, false); assert.equal(Starts.best([{ id: 'a', n: 1000 }, { id: 'b', n: 1050 }]).sure, false); assert.equal(Starts.best([{ id: 'a', n: 1000 }, { id: 'b', n: 2000 }]).by, 'n');
 });
+
+test('Untertitel als Datei: ganze Sätze, Tempo, Übersetzung passt auch nach dem Umstellen, Claude übersetzt', async () => {
+  const J = x => JSON.parse(JSON.stringify(x)), txt = 'Hallo zusammen. Du brauchst keine teure Kamera, sondern gutes Licht am Fenster und ein Handy, das ruhig auf einem Stativ steht. Danke dir.'.split(' ');
+  const words = txt.map((w, i) => ({ w, s: 0, a: i * .4, b: i * .4 + .35 })), ed = () => ({ words, segs: [{ s: 0, a: 0, b: 10, on: true }], cuts: [], ov: [], E: {} }), B = Edit.subs(ed());
+  assert.equal(B[0].t, 'Hallo zusammen.'); assert.ok(B.length >= 4 && B.every((b, i) => b.t.length <= 74 && b.b > b.a && (!i || b.a >= B[i - 1].b - 1e-6)), JSON.stringify(B)); assert.equal(B.map(b => b.t).join(' '), txt.join(' ')); assert.match(B[1].t, /,$/, 'getrennt am Komma');
+  assert.match(Edit.srt(B, 2), /^1\n00:00:00,000 --> 00:00:00,[45]\d\d\nHallo zusammen\.\n\n2\n/); assert.ok(Edit.srt(B).split('\n').every(l => l.length <= 46)); assert.equal(Edit.srt([{ t: 'x', a: 3599.9996, b: 3661 }]).split('\n')[1], '01:00:00,000 --> 01:01:01,000');
+  const e = ed(), d = { 'Danke dir.': 'Thank you.' }; Edit.shift(e, txt.length - 2, txt.length - 1, 0); assert.equal(Edit.subs(e)[0].t, 'Danke dir.'); assert.match(Edit.srt(Edit.subs(e), 1, d), /^1\n00:00:00,0\d\d.*\nThank you\.\n$/, 'nur Übersetztes');
+  Edit.setWords(e, 0, 1, false); assert.ok(!Edit.subs(e).some(b => /Hallo/.test(b.t))); assert.deepEqual(J(Edit.subs({ words: [], segs: [] })), []);
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { project: 'p', title: 'A', edit: { ...ed(), files: [], heard: true } }); await s.set('posts', 'b', { project: 'p', title: 'B' });
+  const r = await call(s, 'subtitles', { id: 'a', lang: 'en' }); assert.equal(r.zeilen[0].text, 'Hallo zusammen.'); const t = await call(s, 'subtitles', { id: 'a', lang: 'en', lines: [{ nr: 0, text: 'Hi everyone.' }], show: true }); assert.equal(t.zeilen[0].uebersetzung, 'Hi everyone.'); assert.equal(t.im_bild, true);
+  const p = await s.get('posts', 'a'); assert.deepEqual([p.subs.en['Hallo zusammen.'], p.edit.E.lang, /^mcp-/.test(p.edit.rev)], ['Hi everyone.', 'en', true]); assert.match((await call(s, 'subtitles', { id: 'a', lang: 'en', lines: [{ nr: 99, text: 'x' }] })).fehler, /gibt es nicht/); assert.match((await call(s, 'subtitles', { id: 'b', lang: 'en' })).fehler, /keinen Schnitt/);
+});

@@ -335,6 +335,18 @@ test('Anfänge testen: Text und Satz wählen, Claude schlägt vor, jede Fassung 
   await page.evaluate(o => { Object.assign(X, o); X.ord = null; keepEdit(); const p = S.posts[X.id]; delete p.anf; delete p.anfs; save('posts', p); edDraw() }, keep); await until('Nicht aufgeräumt', anf, a => !a.length);
 });
 
+test('Untertitel: als Datei speichern, Claude übersetzt, prüfen, im Bild zeigen, nach dem Kürzen fehlt nur das Neue', async () => {
+  const id = await page.evaluate(() => X.id), keep = await page.evaluate(() => { const old = plain({ words: X.words, segs: X.segs, cuts: X.cuts }), d = Math.min(2, X.srcs[0].dur), t = 'Hallo ihr alle zusammen. Heute geht es endlich los.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); edDraw(); return old });
+  const file = async sel => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); return [d.suggestedFilename(), fs.readFileSync(await d.path(), 'utf8')] };
+  await page.click('[data-a="et"][data-id="unter"]'); if (!await page.isVisible('[data-a="subsave"][data-id=""]')) await page.click('[data-fold="sprachen"] summary'); let [n, t] = await file('[data-a="subsave"][data-id=""]'); assert.match(n, /Untertitel\.srt$/); assert.match(t, /^1\n00:00:00,000 --> .*\nHallo ihr alle zusammen\.\n\n2\n/);
+  await page.selectOption('#sublang', 'es'); await page.click('[data-a="subtr"][data-id=""]'); await until('Übersetzung fehlt', () => read('posts', id), p => p.subs?.es?.['Heute geht es endlich los.'] === 'EN Heute geht es endlich los.');
+  await page.click('[data-a="subedit"][data-id="es"]'); await page.fill('[data-sub="es"] >> nth=0', 'Hola a todos.'); await page.click('[data-a="closedlg"]'); [n, t] = await file('[data-a="subsave"][data-id="es"]'); assert.match(n, /_es\.srt$/); assert.match(t, /Hola a todos\.\n\n2\n.*\nEN Heute/);
+  // Im Bild: Der dunkle Kasten der Übersetzung verändert das Bild
+  const shot = () => page.evaluate(async () => { await seekTo(.4); const c = document.querySelector('#ev'); return c.toDataURL() }), was = await shot(); await page.selectOption('#subshow', 'es'); assert.equal(await page.evaluate(() => env().subs[0].t), 'Hola a todos.'); assert.notEqual(await shot(), was);
+  await page.evaluate(() => { change(() => Edit.setWords(X, 4, 4, false)); edDraw() }); await page.waitForSelector('#ep:has-text("Eine Zeile fehlt")'); assert.equal(await page.evaluate(() => env().subs.length), 1); await page.click('[data-a="subtr"][data-id="es"]'); await until('Nicht nachgeholt', () => page.evaluate(() => env().subs.length), v => v === 2); assert.equal(await page.evaluate(() => env().subs[0].t), 'Hola a todos.', 'Geprüftes bleibt');
+  await page.evaluate(o => { Object.assign(X, o); X.E.lang = ''; keepEdit(); const p = S.posts[X.id]; delete p.subs; save('posts', p); EA.et('text') }, keep); await until('Nicht aufgeräumt', () => read('posts', id), p => !p.subs && !p.edit.E.lang);
+});
+
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');

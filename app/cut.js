@@ -135,12 +135,16 @@ function frame(c,W,H,E,t,pl,vid,top){ // E: Einstellungen, vid: Video-Element od
  else if(g){const e=smooth(gt/.25)*(1-smooth((gt-g.dur+.3)/.3));if(g.scrim){c.fillStyle=`rgba(8,7,12,${(g.scrim*e).toFixed(3)})`;c.fillRect(0,0,W,H)}Motion.draw(c,W,H,gt,g.spec,P)}
  if(E.hook&&E.hookText&&t<E.hookDur&&!g){const q=clamp(t/.25,0,1),o=clamp((E.hookDur-t)/.2,0,1),e=1-(1-q)**3;let S=74*u;c.font=`${wt} ${S}px ${f}`;const L=[];let l="";for(const w of E.hookText.split(/\s+/)){const n=l?l+" "+w:w;if(c.measureText(n).width>W*.74&&l){L.push(l);l=w}else l=n}if(l)L.push(l);
   const lh=S*1.42,y0=(tall?H*.16:H*.08);c.save();c.globalAlpha=e*o;c.translate(0,(1-e)*-60*u);c.textAlign="center";c.textBaseline="alphabetic";L.forEach((s,k)=>{const w=c.measureText(s).width+S*.8;c.fillStyle=P.accent;c.beginPath();c.roundRect((W-w)/2,y0+k*lh,w,lh+1,S*.2);c.fill()});c.fillStyle=Motion.con(P.accent,P.main)>=4.5?P.main:Motion.on(P.accent);L.forEach((s,k)=>c.fillText(s,W/2,y0+k*lh+S*1.05));c.restore()}
+ const o2=E.subs&&cover<.5?E.subs.find(x=>t>=x.a-.02&&t<x.b):null;if(o2)second(c,W,H,E,o2.t,u,on?.b.how==="halb"&&tall_?.5:E.capY??.68);
  if(E.cap&&E.groups&&cover<.5){const g=E.groups.find(g=>t>=g.a-.02&&t<g.b);if(g)caption(c,W,H,on?.b.how==="halb"&&tall_?{...E,capY:.5}:E,t,g,u,f,wt)}
  if(E.bar&&T){c.fillStyle="rgba(255,255,255,.35)";c.fillRect(0,H-10*u,W,10*u);c.fillStyle=capColor(E);c.fillRect(0,H-10*u,W*clamp(t/T,0,1),10*u)}
  badge(c,W,H,E,t);
 }
 // Werbekennzeichnung oben links, unter der Leiste der Apps. ad: {text, sec}, ohne sec bleibt sie das ganze Video stehen (siehe kooperationen.js)
 function badge(c,W,H,E,t){if(!E.ad||E.ad.sec&&t>=E.ad.sec)return;const u=Math.min(W,H)/1080,S=38*u,x=W*.055,y=H*(H>W*1.3?.1:.045);c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";c.font=`700 ${S}px "Schibsted Grotesk",sans-serif`;c.textAlign="left";c.textBaseline="middle";const w=c.measureText(E.ad.text).width;c.fillStyle="rgba(0,0,0,.78)";c.beginPath();c.roundRect(x,y,w+S*1.1,S*1.7,S*.35);c.fill();c.fillStyle="#fff";c.fillText(E.ad.text,x+S*.55,y+S*.9);c.restore()}
+// Übersetzung als ganzer Satz in höchstens drei Zeilen. Zeigt das Video beides, steht sie unter den Untertiteln, sonst an ihrer Stelle
+function second(c,W,H,E,text,u,y0){const both=E.cap&&E.groups,f='"Schibsted Grotesk",sans-serif',mx=W*(H>W*1.5?.74:.8);let S=(both?44:58)*u,L;const fit=()=>{c.font=`650 ${S}px ${f}`;L=[];let l="";for(const w of text.split(" ")){const n=l?l+" "+w:w;if(l&&c.measureText(n).width>mx){L.push(l);l=w}else l=n}L.push(l)};fit();while(L.length>3&&S>24*u){S*=.9;fit()}
+ const lh=S*1.34,cap=(E.capSize||78)*u,h=L.length*lh+S*.5,y=Math.min(H*.97-h,both?H*y0+cap*1.5:H*y0-h/2),w=Math.max(...L.map(s=>c.measureText(s).width));c.save();c.textAlign="center";c.textBaseline="alphabetic";c.fillStyle="rgba(12,12,16,.74)";c.beginPath();c.roundRect(W/2-w/2-S*.55,y,w+S*1.1,h,S*.34);c.fill();c.fillStyle="#fff";L.forEach((s,i)=>c.fillText(s,W/2,y+S*.25+lh*i+S*1.0));c.restore()}
 // Ohne Projektfarbe wäre Weiß auf Weiß keine Hervorhebung, dann leuchtet sie gelb
 const capColor=E=>/^#[0-9a-f]{6}$/i.test(E.capCol||"")?E.capCol:E.P.own?E.P.accent:"#ffe04a";
 function caption(c,W,H,E,t,g,u,f,wt0){

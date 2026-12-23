@@ -77,6 +77,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen. Unter „Mehr“ merkst du dir Fassungen und holst sie auch Tage später zurück, vor einem Schnitt durch Claude passiert das von selbst. Drehst du einen Teil neu, bleibt der Schnitt der anderen Teile erhalten. Die Reiter folgen der Arbeit: Text, Look, Untertitel, Bild, Grafik, Clips, Ton. Musik legst du unter „Ton“ darunter, beim nächsten Video steht sie zum Antippen bereit. Findest du etwas nicht, tipp es in die Suche (Strg K), zum Beispiel „Endkarte“, und ContentOS springt hin.
 
+**Untertitel in anderen Sprachen.** Claude übersetzt deine Untertitel in acht Sprachen, du liest einmal drüber. Als Datei (SRT) lädst du sie bei YouTube, LinkedIn und Facebook mit hoch, für Instagram und TikTok blendet ContentOS sie unter deinen Untertiteln oder allein im Video ein. Kürzt du danach noch etwas, muss nur das Geänderte neu übersetzt werden. Auch die gesprochene Fassung gibt es als Datei.
+
 **Mehrere Anfänge testen.** Ob jemand bleibt, entscheidet sich in den ersten Sekunden. Unter „Mehr“ im Schnitt legst du bis zu vier Anfänge für dasselbe Video an: anderer Text im Bild, auf Wunsch ein anderer Satz zuerst. Claude schlägt welche vor. ContentOS speichert jede Fassung als eigene Datei, zum Beispiel für Test-Reels bei Instagram, und sagt dir unter „Ergebnis“, welcher Anfang vorn liegt und ob das schon verlässlich ist.
 
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
@@ -189,6 +191,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
 | `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
+| `app/sprachen.js` | Untertitel als Datei und in anderen Sprachen |
 | `app/stimme.js` | Entfernt Rauschen aus der Stimme |
 | `app/vorbild.js` | Misst ein Beispielvideo und macht daraus eine Schnittvorlage |
 | `app/gesicht.js` | Findet das Gesicht in der Aufnahme |
