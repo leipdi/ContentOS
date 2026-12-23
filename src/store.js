@@ -6,16 +6,17 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { Merge } from './shared.js';
+import { Medien } from './medien.js';
 
 export const COLS = ['projects', 'posts', 'stats', 'formats', 'inspo', 'config'];
 export const dataDir = () => path.resolve(process.env.CONTENTOS_DATA || path.join(os.homedir(), 'ContentOS-Daten'));
-const okId = id => typeof id === 'string' && /^[\w@+][\w.@+-]{0,149}$/.test(id) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(id);
+export const okId = id => typeof id === 'string' && /^[\w@+][\w.@+-]{0,149}$/.test(id) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const uid = () => Date.now().toString(36) + randomBytes(3).toString('hex');
 export class DataError extends Error { constructor(code, msg) { super(msg); this.code = code } }
 
 export class Store {
-  constructor(dir = dataDir()) { this.dir = dir; this.log = process.env.CONTENTOS_LOG || ''; for (const c of [...COLS, 'assets', 'verlauf', 'verlauf/bilder', 'papierkorb', '.sperren']) mkdirSync(path.join(dir, c), { recursive: true }) }
+  constructor(dir = dataDir()) { this.dir = dir; this.log = process.env.CONTENTOS_LOG || ''; for (const c of [...COLS, 'assets', 'verlauf', 'verlauf/bilder', 'papierkorb', '.sperren']) mkdirSync(path.join(dir, c), { recursive: true }); this.medien = new Medien(dir) }
   file(col, id) {
     if (!COLS.includes(col)) throw new DataError('invalid_argument', `Unbekannter Bereich: ${col}`);
     if (!okId(id)) throw new DataError('invalid_argument', `Ungültige Kennung: ${id}`);
@@ -56,7 +57,7 @@ export class Store {
     const next = { ...doc, id, v: Math.max(Number(cur?.v) || 0, Number(doc.v) || 0) + 1 }, text = JSON.stringify(next, null, 1);
     if (text.length > 1024 * 1024) throw new DataError('invalid_argument', 'Der Eintrag ist zu groß');
     if (this.log) await this.note(col, id, cur, next);
-    await write(this.file(col, id), text); if (!cur) await this.undrop(col, id); return next;
+    await write(this.file(col, id), text); if (!cur) { await this.undrop(col, id); if (col === 'posts') await this.medien.restored(id, next.edit?.from) } return next;
   }
   // Sperre pro Eintrag, gilt auch zwischen Oberfläche und MCP-Server. Eine liegengebliebene Sperre verfällt nach 10 Sekunden
   async lock(col, id, fn) {
@@ -76,7 +77,7 @@ export class Store {
     await this.lock(col, id, () => this.drop(col, id));
   }
   // Nur innerhalb von lock aufrufen
-  async drop(col, id) { try { await retry(() => fs.rename(this.file(col, id), path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e } }
+  async drop(col, id) { const was = col === 'posts' && await this.get(col, id).catch(() => null); try { await retry(() => fs.rename(this.file(col, id), path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e; return } if (col === 'posts') await this.medien.dropped(id, was?.edit?.from) }
   // Hat jemand den Eintrag gelöscht, oder fehlt nur die Datei? Der Abgleich gibt nur echtes Löschen an andere Geräte weiter
   async dropped(col, id) { return !!await this.trash(col, id) }
   // Der Eintrag ist wieder da: das frühere Löschen gilt nicht mehr. Die Kopien bleiben als alte Fassungen liegen
@@ -100,7 +101,8 @@ export class Store {
     const files = (await fs.readdir(path.join(this.dir, 'verlauf'))).filter(f => f.endsWith('.json')).sort();
     if (!files.includes(day() + '.json')) await this.snapshot();
     for (const f of files.slice(0, Math.max(0, files.length - 30))) await fs.rm(path.join(this.dir, 'verlauf', f)).catch(() => {});
-    const old = Date.now() - 30 * 864e5; for (const f of await fs.readdir(path.join(this.dir, 'papierkorb'))) if (Number(f.split('_')[0]) < old) await fs.rm(path.join(this.dir, 'papierkorb', f)).catch(() => {});
+    const old = Date.now() - 30 * 864e5; for (const f of await fs.readdir(path.join(this.dir, 'papierkorb'))) if (Number(f.split('_')[0]) < old) await fs.rm(path.join(this.dir, 'papierkorb', f), { recursive: true }).catch(() => {});
+    await this.medien.tidy();
   }
   async history() {
     const out = []; for (const f of (await fs.readdir(path.join(this.dir, 'verlauf'))).filter(f => f.endsWith('.json')).sort().reverse()) try { const d = JSON.parse(await fs.readFile(path.join(this.dir, 'verlauf', f), 'utf8')); out.push({ file: f, label: new Date(d.am).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + (f.includes('_konto') ? ' (vor dem Verbinden mit dem Konto)' : f.includes('_') ? ' (vor dem Zurückholen)' : ''), posts: d.posts.length, fehlt: d.fehlt?.length || 0 }) } catch {}
@@ -128,7 +130,7 @@ export class Store {
 }
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
 // Unter Windows sperren Virenscanner, Editoren oder Obsidian Dateien oft für einen Moment (EPERM, EBUSY). Dann kurz warten und noch einmal.
-async function retry(fn) { for (let i = 0; ; i++) try { return await fn() } catch (e) { if (i >= 6 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; await wait(40 * 2 ** i) } }
+export async function retry(fn) { for (let i = 0; ; i++) try { return await fn() } catch (e) { if (i >= 6 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; await wait(40 * 2 ** i) } }
 export async function write(file, text) {
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`; await fs.writeFile(tmp, text);
   try { await retry(() => fs.rename(tmp, file)) } catch (e) { try { await fs.writeFile(file, text) } finally { await fs.rm(tmp, { force: true }).catch(() => {}) } }

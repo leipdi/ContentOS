@@ -11,7 +11,7 @@ try {
   ({ a, p } = await start()); ok('Fenster zeigt ContentOS', await p.title() === 'ContentOS', p.url());
   ok('Seite kommt nicht an Node heran', await p.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined')); ok('Spracherkennung darf mehrere Kerne nutzen', await p.evaluate(() => crossOriginIsolated));
   await p.evaluate(() => { save('projects', { ...blank(TPL_PROJ[0]), id: 'test', name: 'Test' }); setPid('test') }); await p.waitForTimeout(1500); ok('Projekt liegt als Datei im Datenordner', fs.existsSync(path.join(data, 'projects', 'test.json')));
-  await p.evaluate(() => idb.set('probe', new Blob(['hallo'])));
+  await p.evaluate(() => idb.set('probe', new Blob(['hallo']))); await p.evaluate(() => idb.set('aufnahme', { 0: { blob: new Blob(['film'], { type: 'video/mp4' }), len: 1 } })); ok('Aufnahme liegt als Datei im Datenordner', fs.readdirSync(path.join(data, 'aufnahmen', 'aufnahme')).some(f => f.endsWith('.mp4')));
 
   const k = await p.evaluate(async () => ({ h264: (await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8e6, framerate: 30 })).supported, h264lesen: (await VideoDecoder.isConfigSupported({ codec: 'avc1.640028' })).supported, aac: (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 })).supported, hevc: (await VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90', codedWidth: 1920, codedHeight: 1080 })).supported, webgpu: !!navigator.gpu }));
   ok('Video speichern als H.264', k.h264 && k.h264lesen, JSON.stringify(k)); if (process.platform !== 'linux') ok('Ton speichern als AAC', k.aac);
@@ -33,7 +33,7 @@ try {
   // Sofort nach einer Änderung schließen: sie muss trotzdem in der Datei ankommen
   const zu = a.waitForEvent('close'); await p.evaluate(() => { save('projects', { ...S.projects.test, tone: 'kurz vor Schluss' }) }); await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await zu;
   ok('Letzte Änderung übersteht das Schließen', JSON.parse(fs.readFileSync(path.join(data, 'projects', 'test.json'))).tone === 'kurz vor Schluss');
-  ({ a, p } = await start()); ok('Aufnahmen und Projekt sind nach dem Neustart noch da', await p.evaluate(async () => (await (await idb.get('probe')).text()) === 'hallo' && S.projects.test.name === 'Test')); await a.close(); a = null;
+  ({ a, p } = await start()); ok('Aufnahmen und Projekt sind nach dem Neustart noch da', await p.evaluate(async () => (await (await idb.get('probe')).text()) === 'hallo' && (await (await idb.get('aufnahme'))[0].blob.text()) === 'film' && S.projects.test.name === 'Test')); await a.close(); a = null;
 
   ok('Anschluss ist nach dem Beenden wieder frei', await new Promise(r => { const s = http.createServer().once('error', () => r(false)).listen(+PORT, '127.0.0.1', () => s.close(() => r(true))) }));
 } catch (e) { ok('Ablauf', false, e.stack) } finally { await a?.close().catch(() => {}) } process.exit(bad ? 1 : 0);

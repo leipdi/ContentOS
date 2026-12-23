@@ -2,7 +2,7 @@
 // Er hört nur auf diesen Computer (127.0.0.1). Fremde Webseiten im Browser werden über Host-, Origin- und Kopfzeilen-Prüfung abgewiesen.
 import http from 'node:http';
 import fs from 'node:fs/promises';
-import { existsSync, realpathSync } from 'node:fs';
+import { createReadStream, existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,7 @@ import { handle, VERSION } from './mcp.js';
 import { connect, config } from './connect.js';
 import { Sync } from './sync.js';
 import { CloudError } from './cloud.js';
+import { typeOf } from './medien.js';
 import { TikTok, TikTokError } from './tiktok.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
@@ -47,6 +48,7 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
         if (seg[1] === 'agent' && M === 'POST') { const q = JSON.parse((await body(req, 1e6)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); const line = o => res.write(JSON.stringify(o) + '\n');
           try { line({ type: 'done', ...await agent({ prompt: q.prompt, history: q.history, context: q.context, dir: store.dir, signal: ac.signal, on: line }) }) } catch (e) { line({ type: 'error', code: e instanceof ClaudeError ? e.code : 'upstream_error', changes: e.changes || [] }) } return res.end() }
         if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
+        if (seg[1] === 'medien') return await medien(store.medien, req, res, url, seg, send);
         if (seg[1] === 'status') { recheck(); const claude = await version(); return send(res, 200, { version: VERSION, claude, login: claude ? await loggedIn() : null, data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
@@ -66,6 +68,8 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
       if (e instanceof CloudError) return send(res, 400, { code: 'konto_' + e.code });
       if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, e.code === 'not_found' ? 404 : 400, { code: e.code || 'invalid_argument', message: e.message });
       if (e.code === 'ENOENT') return send(res, 404, { code: 'not_found' });
+      if (e.code === 'ENOSPC') return send(res, 507, { code: 'voll' });
+      if (e.code === 'ERR_STREAM_PREMATURE_CLOSE' || e.code === 'ECONNRESET') return res.destroy();
       console.error(e); send(res, 500, { code: 'unavailable', message: e.message });
     }
   });
@@ -95,6 +99,16 @@ async function konto(sync, M, what, q) {
   if (M === 'POST' && what === 'streit') return sync.decide(q);
   throw new DataError('not_found', 'Unbekannt');
 }
+
+// Aufnahmen und fertige Videos. Sie werden durchgereicht, nie ganz in den Speicher geladen
+async function medien(m, req, res, url, [, , id, file], send) {
+  const M = req.method, at = url.searchParams.get('at'), teil = url.searchParams.get('teil');
+  if (!id) { if (M === 'GET') return send(res, 200, await m.space()); if (M === 'DELETE') { await m.empty(); return send(res, 204) } }
+  else if (!file) { if (M === 'GET') return send(res, 200, await m.get(id)); if (M === 'PUT') return send(res, 200, await m.set(id, JSON.parse((await body(req, 1e5)).toString()))); if (M === 'POST') return send(res, 200, await m.add(id, req, req.headers['content-type'], teil === null ? undefined : clampTeil(teil))) }
+  else { const f = m.at(id, file); if (M === 'POST') return send(res, 200, await m.grow(id, file, Number(at), req)); if (M === 'GET') { const { size } = await fs.stat(f); res.writeHead(200, { 'Content-Type': typeOf(file), 'Content-Length': size, 'Cache-Control': 'no-store' }); return createReadStream(f).on('error', () => res.destroy()).pipe(res) } }
+  send(res, 405, { code: 'method' });
+}
+const clampTeil = t => { if (!/^\d{1,3}$/.test(t)) throw new DataError('invalid_argument', 'Ungültiger Teil'); return Number(t) };
 
 // TikTok. App-Schlüssel und Ausweise bleiben im Server
 async function tiktokApi(tiktok, req, url, port) {

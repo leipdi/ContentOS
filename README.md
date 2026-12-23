@@ -30,7 +30,7 @@ Mehr brauchst du nicht. ContentOS startet leer: Beim ersten Öffnen führen dich
 - **Deinstallieren:** unter Windows in den Einstellungen unter „Apps“, auf dem Mac die App aus „Programme“ in den Papierkorb legen. Deine Inhalte im Ordner `ContentOS-Daten` bleiben liegen.
 - **Speichern:** Fertige Videos liegen im Ordner „Downloads“. Unter Windows zeigt die Alt-Taste das Menü.
 - **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H) oder vom Mac (einschalten unter Systemeinstellungen, „Tastatur“). Die Spracherkennung für Videos ist auch in der App dabei.
-- **Umstieg von der Browser-Version:** Projekte, Posts und Schnitte sind sofort da. Aufnahmen, die im Browser liegen, ziehen nicht mit um, exportiere sie vorher. Drück in der App einmal neu auf „Mit Claude verbinden“.
+- **Umstieg von der Browser-Version:** Projekte, Posts und Schnitte sind sofort da. Ältere Aufnahmen liegen noch im Browser: Öffne ContentOS dort nach dem Update einmal, dann ziehen sie in den Ordner um und sind auch in der App da. Drück in der App einmal neu auf „Mit Claude verbinden“.
 
 ## Ohne Installation starten
 
@@ -149,7 +149,8 @@ Im Ordner `ContentOS-Daten` in deinem Benutzerordner (Mac: `/Users/<du>`, Window
 
 - `verlauf` enthält einen Stand pro Tag, 30 Tage lang, dazu deine Bilder. Zurückholen geht in den Einstellungen unter „Sicherung“. Ist eine Datei beschädigt, sagt ContentOS dir das.
 - `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage. Ändern du und Claude gleichzeitig dasselbe Feld, gilt deine Fassung und der Stand davor landet auch dort.
-- Videoaufnahmen aus ContentOS liegen im Browser, nicht in diesem Ordner. Exportiere, was du behalten willst.
+- `aufnahmen` enthält pro Post, was du in ContentOS aufgenommen hast, und das zuletzt gespeicherte fertige Video. Schon während der Aufnahme wird mitgeschrieben: Bricht etwas ab, fehlt höchstens etwa die letzte Sekunde. Verworfenes liegt 30 Tage im Papierkorb. Wie viel Platz das belegt, steht in den Einstellungen unter „Sicherung“.
+- Der tägliche Stand in `verlauf` enthält keine Videos. Kopierst du den ganzen Ordner auf eine andere Festplatte, ist alles gesichert.
 - Videos, die du auswählst, werden nicht kopiert. Chrome merkt sich nur, wo sie liegen. Verschiebst du sie, wählst du sie neu aus, der Schnitt bleibt gespeichert.
 
 Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
@@ -173,6 +174,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/motion.js`, `app/szenen.js`, `app/sfx.js` | Grafiken, weitere Vorlagen und Geräusche |
 | `app/film.js`, `app/filmui.js` | Video nur aus Grafiken: Regeln (gemeinsam mit dem Server) und Oberfläche |
+| `app/medien.js`, `src/medien.js` | Aufnahmen und fertige Videos als Dateien ablegen und wiederfinden |
 | `app/ears.js` | Spracherkennung |
 | `app/skriptcheck.js` | Skript-Check und eigenes Sprechtempo |
 | `app/bot.js` | Claude-Leiste in der App |

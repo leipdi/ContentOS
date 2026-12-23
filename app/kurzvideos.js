@@ -54,7 +54,7 @@ sAfter.schnitt = async p => {
 // Die Zeitleiste zeigt das ganze Original. Für den Anfang gleich auf die eigene Stelle zoomen
 function clipZoom() { const on = X.segs.filter(g => g.on); if (!on.length) return; const o = srcOff(), a = o[on[0].s] + on[0].a, len = o[on.at(-1).s] + on.at(-1).b - a; X.zoom = clampN(srcTotal() / (len * 1.4), 1, 60); drawWave(); const w = $('#wv'); if (w) { w.scrollLeft = (a - len * .2) / srcTotal() * TL.W; drawWave() } }
 // Wird die Aufnahme im Original verworfen oder neu gedreht, behält sie das erste kurze Video, das sie noch braucht
-function passTakes(id) { const L = Object.values(S.posts).filter(p => p.edit?.from === id), t = R.pid === id && Object.keys(R.takes).length ? { ...R.takes } : null; if (!L.length || !t) return; idb.set(L[0].id, t); for (const p of L) { if (p === L[0]) delete p.edit.from; else p.edit.from = L[0].id; save('posts', p) } }
+function passTakes(id) { const L = Object.values(S.posts).filter(p => p.edit?.from === id), t = R.pid === id && Object.keys(R.takes).length ? { ...R.takes } : null; if (!L.length || !t) return; idb.set(L[0].id, t).catch(() => oops(FULL)); for (const p of L) { if (p === L[0]) delete p.edit.from; else p.edit.from = L[0].id; save('posts', p) } }
 
 Object.assign(MORE.click, {
   clips: () => { pause(); X.clips = { list: withTitles(Edit.clips(X.words, X.segs)) }; clipSheet() },

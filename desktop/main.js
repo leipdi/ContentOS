@@ -65,6 +65,8 @@ function show() {
   win.once('ready-to-show', () => win.show());
   win.on('close', () => { try { writeFileSync(f, JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized() })) } catch {} });
   win.on('closed', () => { win = null });
+  // Läuft noch eine Aufnahme oder ein Export, hält die Oberfläche das Fenster fest. Im Browser fragt dann der Browser nach, hier wir
+  win.webContents.on('will-prevent-unload', e => { if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'ContentOS arbeitet noch', detail: 'Gerade wird aufgenommen oder ein Video gespeichert. Wenn du jetzt schließt, bricht das ab.', buttons: ['Weiterarbeiten', 'Trotzdem schließen'], defaultId: 0, cancelId: 0 }) === 1) e.preventDefault() });
   // Fremde Seiten öffnen sich im normalen Browser, nie in der App
   const out = u => { if (/^https:\/\//.test(u)) shell.openExternal(u) };
   win.webContents.setWindowOpenHandler(({ url: u }) => { out(u); return { action: 'deny' } });
