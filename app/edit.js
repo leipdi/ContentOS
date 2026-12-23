@@ -95,7 +95,10 @@ const pieces=(segs,ord)=>!ord?.length?segs:blocks(segs,ord).flatMap(k=>segs.flat
 function playLines(ed){if(!ed.ord?.length)return lines(ed.words);const B=blocks(ed.segs,ed.ord),L=B.map(()=>[]);ed.words.forEach((w,i)=>L[blockAt(B,w.s,(w.a+w.b)/2)]?.push(i));
  return L.flatMap(I=>{const out=[];for(const i of I){const r=out.at(-1);if(r&&r[1]===i-1)r[1]=i;else out.push([i,i])}return out.flatMap(([a,z])=>lines(ed.words.slice(a,z+1)).map(l=>({...l,i:l.i+a,j:l.j+a})))})}
 // Zeitraum r {s,a,b} vor die Stelle to {s,t} setzen, ohne to ans Ende
-function arrange(ed,r,to){let B=blocks(ed.segs,ed.ord);const split=(s,t)=>{if(!isFinite(t)||B.some(k=>k.s===s&&k.a===t))return;const i=blockAt(B,s,t);if(i>=0)B.splice(i,1,{...B[i],b:t},{...B[i],a:t})};
+function arrange(ed,r,to){let B=blocks(ed.segs,ed.ord);
+ // Gespeicherte Zeiten sind gerundet: knapp neben einer Naht ist dieselbe Naht, sonst blieben Splitter von wenigen Millisekunden
+ const snap=(s,t)=>B.find(k=>k.s===s&&Math.abs(k.a-t)<.05)?.a??t;r={...r,a:snap(r.s,r.a),b:snap(r.s,r.b)};if(to)to={...to,t:snap(to.s,to.t)};
+const split=(s,t)=>{if(!isFinite(t)||B.some(k=>k.s===s&&k.a===t))return;const i=blockAt(B,s,t);if(i>=0)B.splice(i,1,{...B[i],b:t},{...B[i],a:t})};
  split(r.s,r.a);split(r.s,r.b);if(to)split(to.s,to.t);const mine=k=>k.s===r.s&&k.a>=r.a&&k.a<r.b,M=B.filter(mine),R=B.filter(k=>!mine(k));if(!M.length||to&&mine({s:to.s,a:to.t}))return false;
  const at=to?R.findIndex(k=>k.s===to.s&&k.a===to.t):R.length;R.splice(at,0,...M);
  const out=R.reduce((L,k)=>{const l=L.at(-1);if(l&&l.s===k.s&&l.b===k.a)l.b=k.b;else L.push({...k});return L},[]),old=JSON.stringify(ed.ord||null),natural=out.every((k,i)=>!i||out[i-1].s<k.s||out[i-1].s===k.s&&out[i-1].a<k.a);

@@ -307,6 +307,8 @@ test('Reihenfolge: Sätze nach vorn, Zeilen tauschen, Clips tauschen, Kürzungen
   Edit.shift(e, 6, 9, 0); Edit.setWords(e, 7, 7, false); assert.equal(say(e)[0], 'Der ist einfach.'); assert.ok(Edit.shift(e, 10, 11, 0)); assert.equal(say(e)[0], 'Danke dir.'); assert.equal(Edit.shift(e, 6, 9, 1) && say(e)[1], 'Hallo zusammen.');
   // Claude, auch mit unsinnigem Ziel
   const r = Edit.direct(ed(), { move: [{ from: 6, to: 9, before: 0 }, { from: 2, to: 5, before: 3 }, { from: 0, to: 1, before: 99 }] }, { GFX, STYLES, id: () => 'n' }); assert.equal(say(r.edit)[0], 'Der Trick ist einfach.'); assert.equal(r.log.length, 2); assert.match(Edit.transcript(r.edit), /^6\.0s: Der\[6\]/); assert.equal(Edit.clip(r.edit, 2, 5, { id: () => 'n', from: 'x' }).ord, undefined);
+  // Gespeicherte Zeiten sind gerundet, daraus dürfen keine Splitter entstehen
+  const g = ed(); g.words.forEach((w, i) => { w.a = i * 1.0123; w.b = w.a + .8 }); Edit.shift(g, 6, 9, 0); g.words.forEach(w => { w.a = +w.a.toFixed(2); w.b = +w.b.toFixed(2) }); assert.ok(Edit.move(g, 2, 5, 6)); assert.deepEqual(J(say(g)), ['Heute geht es los.', 'Der Trick ist einfach.', 'Hallo zusammen.', 'Danke dir.']); assert.ok(Edit.plan(g.segs, g.ord).every(p => p.len > .1));
   // Zwei Clips
   const z = { words: [], segs: [{ s: 0, a: 0, b: 4, on: true }, { s: 1, a: 0, b: 3, on: true }, { s: 2, a: 0, b: 2, on: true }] }; assert.ok(Edit.shiftSource(z, 2, -1)); assert.deepEqual(J(Edit.sources(z)), [0, 2, 1]); assert.ok(Edit.shiftSource(z, 0, 1)); assert.deepEqual(J(Edit.sources(z)), [2, 0, 1]); assert.equal(Edit.shiftSource(z, 1, 1), false); assert.deepEqual(J(Edit.plan(z.segs, z.ord).map(p => [p.s, p.at])), [[2, 0], [0, 2], [1, 6]]);
 });

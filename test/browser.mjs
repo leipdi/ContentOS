@@ -290,7 +290,7 @@ test('Reihenfolge: Satz an den Anfang, Zeile tauschen, gespeichert, nach dem Neu
   await mark(6, 9); await page.click('[data-a="wmove"][data-id="1"]'); assert.deepEqual(await lines(), ['0', '6', '2']); await page.click('#toast button'); assert.deepEqual(await lines(), ['6', '0', '2']);
   await until('Reihenfolge nicht gespeichert', () => read('posts', id), p => p.edit.ord?.length > 1);
   await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length && X.ord?.length); assert.deepEqual(await lines(), ['6', '0', '2']);
-  await claude('edit_video', { id, move: [{ from: 2, to: 5, before: 6 }] }); await until('Claude hat nichts verschoben', lines, l => l.join() === '2,6,0');
+  await until('Seite noch nicht bereit', () => page.evaluate(() => !X.busy && X.rev === S.posts[X.id].edit.rev && !dirty.size), Boolean); await claude('edit_video', { id, move: [{ from: 2, to: 5, before: 6 }] }); await until('Claude hat nichts verschoben', lines, l => l.join() === '2,6,0');
   assert.ok(Math.abs(await page.evaluate(() => Cut.total(pl())) - len) < .1); await page.click('[data-a="ordreset"]'); assert.deepEqual(await lines(), ['0', '2', '6']);
   await page.evaluate(o => { Object.assign(X, o); keepEdit(); edDraw() }, keep); await until('Reihenfolge noch da', () => read('posts', id), p => !p.edit.ord);
 });
@@ -310,10 +310,10 @@ test('Gesicht im Bild halten: Quervideo, Angebot annehmen, das Gesicht steht in 
   const spots = () => page.evaluate(async () => { pause(); const o = [], T = Cut.total(pl()); for (const t of [T * .2, T * .85]) { await seekTo(t); const c = document.querySelector('#ev'), k = document.createElement('canvas'); k.width = c.width; k.height = c.height; await Cut.frame(k.getContext('2d'), k.width, k.height, { ...env(), cap: false, bar: false }, t, pl(), X.srcs[0].video); const F = await Gesicht.look({ src: k, w: k.width, h: k.height }); o.push(F.sort((a, b) => b.q - a.q)[0]?.x ?? -1) } return o });
   for (const x of await spots()) assert.ok(x > .35 && x < .65, `Gesicht steht bei ${x}`);
   await until('Gesicht nicht gespeichert', () => read('posts', id), p => p.edit?.face?.[0]?.length > 9 && p.edit.E.follow);
-  await page.click('[data-a="et"][data-id="bild"]'); assert.equal(await page.locator('[data-e="fx"]').count(), 0); await page.uncheck('[data-face]'); assert.ok((await spots()).some(x => x < .35 || x > .65)); await page.check('[data-face]'); await page.waitForFunction(() => X.E.follow);
+  await page.click('[data-a="et"][data-id="bild"]'); assert.equal(await page.locator('[data-e="fx"]').count(), 0); await page.click('[data-face]'); assert.ok((await spots()).some(x => x < .35 || x > .65)); await page.click('[data-face]'); await page.waitForFunction(() => X.E.follow);
   await page.goto(back); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(id => X.id !== id, id);
   // In einer Aufnahme ohne Gesicht bleibt alles, wie es war
-  await page.click('[data-a="et"][data-id="bild"]'); await page.check('[data-face]'); await page.waitForSelector('#toast:has-text("kein Gesicht")', { timeout: 60000 }); assert.deepEqual(await page.evaluate(() => [!!X.E.follow, !!X.face]), [false, false]); await page.click('[data-a="et"][data-id="text"]');
+  await page.click('[data-a="et"][data-id="bild"]'); await page.click('[data-face]'); await page.waitForSelector('#toast:has-text("kein Gesicht")', { timeout: 60000 }); await page.waitForSelector('[data-face]'); assert.deepEqual(await page.evaluate(() => [!!X.E.follow, !!X.face]), [false, false]); await page.click('[data-a="et"][data-id="text"]');
 });
 
 test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {

@@ -56,7 +56,9 @@ const Gesicht = (() => {
     if (seen.length < Math.max(2, (seen.length + miss) * .15)) return null;
     // Sind mehrere Gesichter zu sehen, gilt das, das insgesamt am größten und sichersten ist. Danach bleibt es bei diesem
     const lead = seen.flatMap(o => o.F.map(f => ({ ...f, t: o.t }))).sort((a, b) => b.q * b.s - a.q * a.s)[0], out = new Map, near = (F, p) => F.map(f => [Math.hypot(f.x - p.x, f.y - p.y) - Math.min(.1, f.q / 2000), f]).sort((a, b) => a[0] - b[0])[0], i0 = seen.findIndex(o => o.t === lead.t);
-    for (const dir of [1, -1]) { let p = lead; for (let i = i0; seen[i]; i += dir) { const [d, f] = near(seen[i].F, p); if (d < .12 + .25 * Math.abs(seen[i].t - p.t)) { out.set(seen[i].t, f); p = { ...f, t: seen[i].t } } } }
+    for (const dir of [1, -1]) { let p = lead; for (let i = i0; seen[i]; i += dir) { const [d, f] = near(seen[i].F, p); // Steht es plötzlich woanders, etwa nach einem Schnitt im Video, zählt das, wenn es auch im nächsten Bild noch dort ist
+      const nx = seen[i + dir], stays = nx && nx.F.some(g => Math.hypot(g.x - f.x, g.y - f.y) < .1 && Math.abs(g.s - f.s) < .12) && f.q > lead.q * .25 && !nx.F.some(g => Math.hypot(g.x - p.x, g.y - p.y) < .12);
+      if (d < .12 + .25 * Math.abs(seen[i].t - p.t) || stays) { out.set(seen[i].t, f); p = { ...f, t: seen[i].t } } } }
     const L = [...out].sort((a, b) => a[0] - b[0]), mid = (i, k) => { const v = L.slice(Math.max(0, i - 1), i + 2).map(x => x[1][k]).sort((a, b) => a - b); return v[v.length >> 1] };
     return L.flatMap(([t], i) => [+t.toFixed(2), +mid(i, 'x').toFixed(3), +mid(i, 'y').toFixed(3)]);
   }
