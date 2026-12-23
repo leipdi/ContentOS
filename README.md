@@ -74,12 +74,13 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Mediakit.** Eine Seite für Anfragen bei Firmen, mit Followern, mittleren Aufrufen und deinen besten Posts, in deinen Farben. Speichern als PDF oder Bild.
 
 **33 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
+**34 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen, Vorher und Nachher mit Schieber und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
 
 **Video ohne Kamera.** Im Schritt „Schnitt“ baut ContentOS aus deinem Skript ein ganzes Video nur aus Grafiken, jede Szene passend zum Satz. Du sortierst die Szenen, änderst Texte und Übergänge, sprichst auf Wunsch eine Stimme dazu, nach der sich die Szenen richten, und legst Musik darunter. Claude baut es auf Zuruf um.
 
 **Karussells, die sich bewegen.** Aus deinen Folien wird auf Wunsch ein Video, das von selbst weiterwischt, mit Balken oben wie bei einer Story.
 
-**Sechs Looks**, neun Arten Untertitel, Farbstimmungen, Zooms, sechs Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
+**Sieben Looks**, zwölf Arten Untertitel, Farbstimmungen, Zooms, sechs Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
 
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
 

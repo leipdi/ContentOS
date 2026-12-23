@@ -198,6 +198,20 @@ feier(g){
  bits(false);
  if(R){const p=spring(prog(t,.05,.8)),h=R.ls.length*R.lh,y=center(g,h);c.save();c.globalAlpha*=cl(t*8);c.translate(W/2,y+h/2);c.scale(.5+.5*p,.5+.5*p);c.rotate((1-p)*-.12);c.textAlign="center";F(g,R.s);R.ls.forEach((l,i)=>g.txt(l,0,-h/2+R.s*.82+i*R.lh,R.s,g.ink));c.restore();c.textAlign="left"}
  bits(true);
+},
+// Zwei Bilder übereinander. Die Linie schwingt erst zur Probe und fährt dann ganz hinüber
+schieber(g){
+ const{c,t,D,u,A,v,W,P}=g,R=v.text?fit(c,v.text,A.w,A.h*.2,g.f,g.wt,110*u):null,th=R?R.ls.length*R.lh+50*u:0,x=A.x,w=W-A.x*2,y=A.y+th,h=A.h-th,p=out(prog(t,.05,.6));
+ const at=t<.9?.5:t<D*.62?.5+.32*Math.sin((t-.9)/(D*.62-.9)*Math.PI*2):.5-.44*io(prog(t,D*.62,D*.24)),X=x+w*(1-(1-at)*p);
+ const pic=(id,col,s)=>{const I=id&&P.pic?.(id);if(!I){c.fillStyle=col;c.fillRect(x,y,w,h);c.fillStyle="#ffffff";F(g,52*u,600);c.textAlign="center";c.fillText("Bild auswählen",s,y+h/2);c.textAlign="left";return}const k=Math.max(w/I.naturalWidth,h/I.naturalHeight),a=I.naturalWidth*k,b=I.naturalHeight*k;c.drawImage(I,x+(w-a)/2,y+(h-b)/2,a,b)};
+ if(R)rise(g,R.ls,x,A.y+R.s*.82,R.s,R.lh,g.ink,.05);
+ c.save();plain(c);c.globalAlpha*=cl(t*5);c.beginPath();c.roundRect(x,y,w,h,40*u);c.clip();
+ const half=(a,b,f)=>{if(b<=a)return;c.save();c.beginPath();c.rect(a,y,b-a,h);c.clip();f();c.restore()};
+ half(x,X,()=>pic(v.src,"#8a8a94",x+w*.25));half(X,x+w,()=>pic(v.src2,"#5d5d68",x+w*.75));
+ const S=50*u,tag=(s,left)=>{if(!s)return;F(g,S,700);const m=c.measureText(s).width+S*1.1,tx=left?x+30*u:x+w-30*u-m,room=left?(X-tx)/m:(tx+m-X)/m,o=cl((room-.9)*5)*cl((t-.4)*4);if(o<=0)return;c.save();c.globalAlpha*=o;c.fillStyle=left?"rgba(12,11,16,.72)":g.hi;rr(c,tx,y+30*u,m,S*1.7,S*.4);c.fillStyle=left?"#ffffff":g.hiInk;c.fillText(s,tx+S*.55,y+30*u+S*1.2);c.restore()};
+ tag(v.a,true);tag(v.b,false);
+ if(p>0&&X>x&&X<x+w){c.fillStyle="#ffffff";c.fillRect(X-5*u,y,10*u,h);const r=52*u,yy=y+h*.6;c.beginPath();c.arc(X,yy,r,0,7);c.fill();c.strokeStyle="#16131f";c.lineWidth=9*u;c.lineCap=c.lineJoin="round";c.beginPath();for(const d of[-1,1]){c.moveTo(X+d*12*u,yy-15*u);c.lineTo(X+d*28*u,yy);c.lineTo(X+d*12*u,yy+15*u)}c.stroke()}
+ c.restore();
 }
 });
 

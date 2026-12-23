@@ -64,7 +64,7 @@ function direct(ed,d,{GFX,STYLES,id}){
  if(d.strong){e.words.forEach(w=>delete w.k);for(const x of d.strong)span(x,(i,j)=>{for(let k=i;k<=j;k++)e.words[k].k=1})}
  for(const x of d.fix||[])if(Number.isInteger(x.i)&&e.words[x.i]&&String(x.w||"").trim())e.words[x.i].w=String(x.w).trim().slice(0,60);
  if(d.clearGraphics)e.ov=[];
- for(const g of d.graphics||[])try{const o=graphic(g,e.words,GFX,id);if(o.tpl==="bild"&&!o.v.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}
+ for(const g of d.graphics||[])try{const o=graphic(g,e.words,GFX,id);if(needsPic(GFX[o.tpl])&&!o.v.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}
   const w=g.at!=null?e.words[g.at]:null;if(w&&!kept(e.segs,w)){log.push(`Grafik bei Wort ${g.at} übersprungen: die Stelle ist rausgeschnitten`);continue}
   const hit=e.ov.find(x=>x.s===o.s&&x.t<o.t+o.d&&o.t<x.t+x.d);if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o)}catch(x){log.push(x.message)}
  e.ov.sort((a,b)=>a.s-b.s||a.t-b.t);
@@ -74,7 +74,7 @@ function direct(ed,d,{GFX,STYLES,id}){
  if(!e.segs.some(g=>g.on)){log.push("Es wäre nichts übrig geblieben, die Kürzungen wurden nicht übernommen");e.segs=ed.segs;e.cuts=ed.cuts}
  return{edit:e,log}}
 // Kurzanleitung für Claude, aus der Liste der Vorlagen erzeugt
-const help=GFX=>Object.entries(GFX).filter(([k])=>k!=="bild").map(([k,t])=>`${k}: ${t.use}. Felder: ${t.fields.map(([f,l])=>`${f} (${l})`).join(", ")}`).join("\n");
+const help=GFX=>Object.entries(GFX).filter(([,t])=>!needsPic(t)).map(([k,t])=>`${k}: ${t.use}. Felder: ${t.fields.map(([f,l])=>`${f} (${l})`).join(", ")}`).join("\n");
 /* Transkript mit Wortnummern, wie Claude es liest. Rausgeschnittenes steht in ~Tilden~ */
 function transcript(ed){return lines(ed.words).map(l=>{let o="",off=false;for(let i=l.i;i<=l.j;i++){const w=ed.words[i],k=kept(ed.segs,w);if(!k&&!off){o+=" ~";off=true}else if(k&&off){o+="~ ";off=false}else o+=" ";o+=`${w.w}[${i}]`}return`${l.a.toFixed(1)}s${l.s?` (Clip ${l.s+1})`:""}:${o}${off?"~":""}`}).join("\n")}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));

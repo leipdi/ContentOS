@@ -26,6 +26,8 @@ const TPL_PROJ=[
 
 // Grafiken fürs Video. Diese Liste nutzen die Motion-Seite, der Schnitt und Claude über MCP.
 // Felder: [Kennung, Beschriftung, Eingabe, Beispiel]. mode: "voll" ersetzt das Bild, "ueber" liegt über dem Video. scrim: wie stark das Video dahinter abgedunkelt wird
+// Vorlagen mit eigenem Bild kann nur die Person füllen, nicht Claude
+const needsPic=t=>t.fields.some(f=>f[2]==="image");
 const GFX={
 hook:{name:"Hook-Titel",g:"Text",dur:3,mode:"ueber",scrim:.45,snd:"wusch",use:"Kernsatz groß im Bild, ein Wort markiert",fields:[["text","Text","textarea","Das macht jeder falsch"],["mark","Markiertes Wort","input","falsch"]]},
 wort:{name:"Wort für Wort",g:"Text",dur:3.5,mode:"voll",snd:"tick",use:"Kurzer Satz, Stück für Stück bildfüllend. Stücke mit Zeilenumbruch trennen",fields:[["text","Eine Zeile pro Bild","textarea","Nicht\nmehr\nposten.\nBesser\nposten."]]},
@@ -59,6 +61,7 @@ symbol:{name:"Symbol",g:"Szenen",dur:3,mode:"ueber",scrim:.45,snd:"plopp",use:"E
 zeigen:{name:"Pfeil und Kreis",g:"Szenen",dur:2.5,mode:"ueber",scrim:0,snd:"wusch",use:"Von Hand gezeichneter Hinweis auf etwas im Video. Die Stelle legt die Person selbst fest",fields:[["form","Form","select:Pfeil rechts,Pfeil links,Kreis,Kasten,Unterstrich,Kreuz","Pfeil rechts"],["text","Text","input","Genau hier"]]},
 feier:{name:"Konfetti",g:"Szenen",dur:3.5,mode:"ueber",scrim:.3,snd:"bumm",use:"Konfetti für Erfolge und Meilensteine, mit kurzem Text",fields:[["text","Text","input","Geschafft!"]]},
 bild:{name:"Bild oder Screenshot",g:"Szenen",dur:4,mode:"voll",snd:"wusch",use:"Eigenes Bild im Handyrahmen, im Fenster oder randlos. Braucht ein hochgeladenes Bild, Claude kann es nicht selbst einsetzen",fields:[["src","Bild","image",""],["frame","Rahmen","select:Handy,Fenster,Randlos","Handy"],["text","Titel","input",""]]},
+schieber:{name:"Vorher und Nachher",g:"Szenen",dur:5,mode:"voll",snd:"wusch",use:"Zwei eigene Bilder übereinander, eine Linie fährt darüber und zeigt den Unterschied. Braucht hochgeladene Bilder",fields:[["src","Bild vorher","image",""],["src2","Bild nachher","image",""],["a","Beschriftung vorher","input","Vorher"],["b","Beschriftung nachher","input","Nachher"],["text","Titel","input",""]]},
 ende:{name:"Endkarte",g:"Szenen",dur:3.5,mode:"voll",snd:"wusch",use:"Aufforderung am Schluss mit Logo und Profilname",fields:[["text","Aufforderung","input","Folge für mehr"],["sub","Name oder Handle","input",""]]}};
 // Ein Tipp stellt Schnitt, Untertitel und Bild zusammen ein. Alles bleibt danach einzeln änderbar
 const STYLES={
@@ -67,6 +70,7 @@ gross:{name:"Ein Wort",use:"Ein großes Wort nach dem anderen",E:{feel:"knall",p
 ruhig:{name:"Ruhig",use:"Lässt Luft, schlichte Untertitel, langsamer Zoom",E:{feel:"weich",pause:.7,sens:.6,zoom:false,push:true,hit:false,capStyle:"plain",capSize:64,capMax:5,capY:.74,capUp:false,grade:"warm",bar:false}},
 erklaer:{name:"Erklären",use:"Gut lesbar im Kasten, Fortschritt unten",E:{feel:"federnd",pause:.45,sens:.5,zoom:true,push:false,hit:false,capStyle:"box",capSize:66,capMax:5,capY:.72,capUp:false,grade:"klar",bar:true}},
 kino:{name:"Kino",use:"Schwarze Balken, feine Schrift, gedeckte Farben",E:{feel:"weich",pause:.8,sens:.65,zoom:false,push:true,hit:false,capStyle:"fein",capSize:54,capMax:6,capY:.78,capUp:false,grade:"kino",bar:false}},
-karaoke:{name:"Mitlesen",use:"Die Farbe läuft mit der Stimme durch den Satz",E:{feel:"federnd",pause:.4,sens:.5,zoom:true,push:false,hit:true,capStyle:"karaoke",capSize:78,capMax:4,capY:.68,capUp:false,grade:"natur",bar:false}}};
+karaoke:{name:"Mitlesen",use:"Die Farbe läuft mit der Stimme durch den Satz",E:{feel:"federnd",pause:.4,sens:.5,zoom:true,push:false,hit:true,capStyle:"karaoke",capSize:78,capMax:4,capY:.68,capUp:false,grade:"natur",bar:false}},
+zettel:{name:"Handgemacht",use:"Jedes Wort klebt als Streifen im Bild, Grafiken wackeln wie von Hand",E:{feel:"hand",pause:.35,sens:.5,zoom:true,push:false,hit:false,capStyle:"etikett",capSize:74,capMax:4,capY:.68,capUp:false,grade:"natur",bar:false}}};
 // Übergänge zwischen zwei Clips im Schnitt
 const TURNS={hart:"Harter Schnitt",zoom:"Zoom",schwenk:"Schwenk",flaeche:"Farbfläche",kreis:"Kreis",blitz:"Blitz",blende:"Abblenden"};

@@ -65,7 +65,7 @@ function place(ov,pl,P){const T=total(pl);return(ov||[]).map(o=>{const G=GFX[o.t
 
 /* ---------- Bild ---------- */
 const GRADES={natur:["Natürlich",""],klar:["Klar","contrast(1.07) saturate(1.14)"],warm:["Warm","sepia(.16) saturate(1.18) contrast(1.03)"],kino:["Kino","contrast(1.13) saturate(.8) brightness(.95)"],sw:["Schwarzweiß","grayscale(1) contrast(1.12)"]};
-const CAPS={mark:"Markiert",karaoke:"Mitlesen",color:"Farbwort",pop:"Aufpoppen",gross:"Ein Wort",tippen:"Getippt",box:"Kasten",plain:"Schlicht",fein:"Fein"};
+const CAPS={mark:"Markiert",karaoke:"Mitlesen",color:"Farbwort",pop:"Aufpoppen",gross:"Ein Wort",tippen:"Getippt",box:"Kasten",plain:"Schlicht",fein:"Fein",strich:"Unterstrichen",etikett:"Etikett",steigen:"Aufsteigen"};
 const asPic=v=>!v?null:v.src&&v.w?v:{src:v,w:v.videoWidth,h:v.videoHeight,rot:0};
 function pic(c,m,x,y,w,h){if(!m.rot)return c.drawImage(m.src,x,y,w,h);const q=m.rot%180;c.save();c.translate(x+w/2,y+h/2);c.rotate(m.rot*Math.PI/180);c.drawImage(m.src,q?-h/2:-w/2,q?-w/2:-h/2,q?h:w,q?w:h);c.restore()}
 // Unscharfer Hintergrund: klein weichzeichnen und groß ziehen, das ist um ein Vielfaches schneller als ein Weichzeichner in voller Größe
@@ -115,9 +115,9 @@ function badge(c,W,H,E,t){if(!E.ad||E.ad.sec&&t>=E.ad.sec)return;const u=Math.mi
 const capColor=E=>/^#[0-9a-f]{6}$/i.test(E.capCol||"")?E.capCol:E.P.own?E.P.accent:"#ffe04a";
 function caption(c,W,H,E,t,g,u,f,wt0){
  const P=E.P,st=E.capStyle,hi=capColor(E),hiInk=Motion.con(hi,P.main)>=4.5?P.main:Motion.on(hi),big=st==="gross",thin=st==="fein",wt=thin?600:wt0,S0=(E.capSize||78)*u*(big?1.75:1),mx=W*(big?.86:.84),cur=g.words.findLastIndex(w=>t>=w.a-.02);
- const it=g.words.map(w=>({w,s:E.capUp?w.w.toUpperCase():big?w.w.replace(/[.,;:]+$/,""):w.w,k:!!w.ref?.k})),M=S=>{c.font=`${wt} ${S}px ${f}`;const sp=c.measureText(" ").width*(st==="mark"?1.25:1);it.forEach(x=>{x.m=x.k&&!big&&st!=="box"&&!thin?1.14:1;if(x.m!==1)c.font=`${wt} ${S*x.m}px ${f}`;x.W=c.measureText(x.s).width;if(x.m!==1)c.font=`${wt} ${S}px ${f}`});return sp},len=(L,sp)=>L.reduce((a,x)=>a+x.W+sp,-sp);
+ const it=g.words.map(w=>({w,s:E.capUp?w.w.toUpperCase():big?w.w.replace(/[.,;:]+$/,""):w.w,k:!!w.ref?.k})),M=S=>{c.font=`${wt} ${S}px ${f}`;const sp=c.measureText(" ").width*(st==="mark"?1.25:st==="etikett"?1.75:1);it.forEach(x=>{x.m=x.k&&!big&&st!=="box"&&st!=="etikett"&&!thin?1.14:1;if(x.m!==1)c.font=`${wt} ${S*x.m}px ${f}`;x.W=c.measureText(x.s).width;if(x.m!==1)c.font=`${wt} ${S}px ${f}`});return sp},len=(L,sp)=>L.reduce((a,x)=>a+x.W+sp,-sp);
  let S=S0,sp=M(S),L=[it];if(len(it,sp)>mx&&it.length>2){let b=1,d=1e9;for(let i=1;i<it.length;i++){const q=Math.abs(len(it.slice(0,i),sp)-len(it.slice(i),sp));if(q<d){d=q;b=i}}L=[it.slice(0,b),it.slice(b)]}const mw=Math.max(...L.map(l=>len(l,sp)));if(mw>mx){S*=mx/mw;sp=M(S)}
- const lh=S*1.32,y=H*(E.capY??.68)-(L.length-1)*lh*.5,e=1-(1-clamp((t-g.a)/.14,0,1))**3,ov=big?1+.12*Math.sin(Math.PI*clamp((t-g.a)/.22,0,1)):1,z=(big?.6+.4*e:st==="tippen"||thin?1:.9+.1*e)*ov;
+ const lh=S*1.32,y=H*(E.capY??.68)-(L.length-1)*lh*.5,e=1-(1-clamp((t-g.a)/.14,0,1))**3,ov=big?1+.12*Math.sin(Math.PI*clamp((t-g.a)/.22,0,1)):1,z=(big?.6+.4*e:["tippen","etikett","steigen"].includes(st)||thin?1:.9+.1*e)*ov;
  c.save();c.translate(W/2,y);c.scale(z,z);c.textAlign="left";c.textBaseline="alphabetic";c.lineJoin="round";if(thin)c.globalAlpha=e;
  if(st==="box"){const w=Math.max(...L.map(l=>len(l,sp)));c.fillStyle=P.own?P.main:"rgba(16,15,20,.86)";c.beginPath();c.roundRect(-w/2-S*.4,-S*1.06,w+S*.8,S*1.5+(L.length-1)*lh,S*.26);c.fill()}
  const base=st==="box"?Motion.on(P.own?P.main:"#101014"):"#ffffff";
@@ -127,6 +127,12 @@ function caption(c,W,H,E,t,g,u,f,wt0){
   else if(st==="karaoke"){put(base);const p=clamp((t-q.w.a)/Math.max(.05,q.w.b-q.w.a),0,1);if(p>0){c.save();c.beginPath();c.rect(x-s*.05,yy-s*1.1,(q.W+s*.1)*p,s*1.5);c.clip();c.fillStyle=hi;c.fillText(q.s,x,yy);c.restore()}}
   else if(st==="pop"){if(past){const p=clamp((t-q.w.a+.02)/.2,0,1),k=p<1?1-Math.exp(-6*p)*Math.cos(9*p):1;c.save();c.translate(x+q.W/2,yy-s*.33);c.scale(.5+.5*k,.5+.5*k);c.translate(-x-q.W/2,-yy+s*.33);put(q.k||now?hi:base);c.restore()}}
   else if(st==="tippen"){if(past){const n=Math.ceil(q.s.length*clamp((t-q.w.a+.03)/Math.max(.06,(q.w.b-q.w.a)*.6),0,1)),all=q.s;q.s=all.slice(0,n);put(q.k?hi:base);if(now){const w=c.measureText(q.s).width;c.fillStyle=hi;c.fillRect(x+w+s*.06,yy-s*.82,s*.09,s*1)}q.s=all}}
+  // Ein Strich wie von Hand zieht sich unter dem gesprochenen Wort entlang
+  else if(st==="strich"){put(q.k?hi:base);const p=clamp((t-q.w.a+.02)/.18,0,1),o=now?1:past?1-clamp((t-q.w.b)/.2,0,1):0;if(p>0&&o>0){c.save();c.globalAlpha*=o;c.lineCap="round";for(const[col,w]of[["rgba(0,0,0,.9)",.22],[hi,.12]]){c.strokeStyle=col;c.lineWidth=s*w;c.beginPath();c.moveTo(x,yy+s*.25);c.quadraticCurveTo(x+q.W*p*.5,yy+s*.14,x+q.W*p,yy+s*.22);c.stroke()}c.restore()}}
+  // Jedes Wort klebt als eigener Streifen im Bild, leicht versetzt
+  else if(st==="etikett"){if(past){const p=1-(1-clamp((t-q.w.a+.03)/.16,0,1))**3,m=q.k||now;c.save();c.translate(x+q.W/2,yy-s*.33);c.rotate((i%2?1:-1)*.022);c.scale(1.25-.25*p,1.25-.25*p);c.globalAlpha*=p;c.fillStyle=m?hi:"#ffffff";c.beginPath();c.roundRect(-q.W/2-s*.15,-s*.6,q.W+s*.3,s*1.2,s*.08);c.fill();c.fillStyle=m?hiInk:"#16131f";c.fillText(q.s,-q.W/2,s*.33);c.restore()}}
+  // Wörter steigen hinter einer unsichtbaren Kante hoch
+  else if(st==="steigen"){if(past){const p=1-(1-clamp((t-q.w.a+.03)/.24,0,1))**4;c.save();c.beginPath();c.rect(x-s*.2,yy-s*1.15,q.W+s*.4,s*1.5);c.clip();c.translate(0,(1-p)*s*1.4);put(q.k||now?hi:base);c.restore()}}
   else if(st==="gross")put(q.k?hi:base);
   else if(st==="color")put(now||q.k?hi:base);
   else put(q.k?hi:base);
