@@ -73,7 +73,9 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Skript-Check.** Beim Schreiben zeigt ContentOS, was sich schlecht sprechen lässt: lange Sätze, Füllwörter, Schriftdeutsch, Werbesprache und Teile, die länger dauern als geplant. Ein Klick markiert die Stelle. Das Tempo misst es an deinen geschnittenen Videos.
 
-**Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen. Die Reiter folgen der Arbeit: Text, Look, Untertitel, Bild, Grafik, Clips, Ton. Findest du etwas nicht, tipp es in die Suche (Strg K), zum Beispiel „Endkarte“, und ContentOS springt hin.
+**Aufnehmen, Teil für Teil.** Dein Text steht über dem Kamerabild und läuft bei langen Teilen im Sprechtempo mit. Du siehst, wie lange du schon sprichst und wie viel geplant war, und ob das Mikrofon dich hört. Kamera und Mikrofon wählst du aus. Mit der Leertaste startest und stoppst du. Jede Aufnahme kannst du gleich ansehen, einzeln verwerfen oder neu machen, und die alte lässt sich zurückholen. Ist alles im Kasten, geht es mit laufender Kamera zum nächsten fertigen Skript. Filmst du mit dem Handy, wird der Laptop zum Teleprompter: Er läuft in deinem Sprechtempo und lässt sich für eine Glasscheibe spiegeln.
+
+**Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen. Unter „Mehr“ merkst du dir Fassungen und holst sie auch Tage später zurück, vor einem Schnitt durch Claude passiert das von selbst. Drehst du einen Teil neu, bleibt der Schnitt der anderen Teile erhalten. Die Reiter folgen der Arbeit: Text, Look, Untertitel, Bild, Grafik, Clips, Ton. Musik legst du unter „Ton“ darunter, beim nächsten Video steht sie zum Antippen bereit. Findest du etwas nicht, tipp es in die Suche (Strg K), zum Beispiel „Endkarte“, und ContentOS springt hin.
 
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 
@@ -208,6 +210,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `src/neues.js` | Fragt bei GitHub, ob es eine neue Version gibt |
 | `app/medien.js`, `src/medien.js` | Aufnahmen und fertige Videos als Dateien ablegen und wiederfinden |
 | `app/ears.js` | Spracherkennung |
+| `app/fassungen.js` | Fassungen im Schnitt merken und zurückholen |
 | `app/skriptcheck.js` | Skript-Check und eigenes Sprechtempo |
 | `app/bot.js` | Claude-Leiste in der App |
 | `app/kommentare.js` | Aus Kommentaren werden Ideen |

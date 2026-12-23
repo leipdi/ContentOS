@@ -1,6 +1,6 @@
 // Aufnahmen und fertige Videos als Dateien: ablegen, verwerfen, zurückholen, aufräumen, und zwar über den echten Server
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { createServer } from '../src/server.js'; import { Store } from '../src/store.js';
+import { createServer } from '../src/server.js'; import { Store } from '../src/store.js'; import { usesOf } from '../src/medien.js';
 
 const setup = async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), store = new Store(dir), srv = await createServer({ store }), base = `http://localhost:${srv.address().port}/api/medien`;
@@ -42,6 +42,7 @@ test('Eigene Clips im Schnitt: einzeln dazu und weg, bleiben für kurze Videos l
   const { store, call, up, has, bin } = await setup(t), take = await up('p', 'take'), a = await up('p', 'hof', '', 'video/quicktime'), b = await up('p', 'baum'); assert.match(a, /\.mov$/);
   await call('PUT', '/p', { takes: { 0: { file: take } } }); await call('PUT', '/p', { zusatz: { [a]: { name: 'Hof.mov', len: 3 } } }); let l = (await call('PUT', '/p', { zusatz: { [b]: { name: 'Baum.mp4' } } })).d;
   assert.deepEqual(Object.keys(l.zusatz), [a, b]); assert.equal(l.zusatz[a].name, 'Hof.mov'); assert.ok(l.takes[0]); await call('PUT', '/p', { zusatz: { [b]: null } }); assert.ok(has('p', a) && !has('p', b)); assert.equal(bin().length, 1);
+  const m = await up('p', 'musik', '', 'audio/mpeg'); assert.match(m, /\.mp3$/); await call('PUT', '/p', { zusatz: { [m]: { name: 'Ruhig.mp3' } } }); await call('PUT', '/p', { zusatz: { [m]: null } });
   await call('PUT', '/p', { zusatz: { [b]: { name: 'Baum.mp4' } } }); assert.ok(has('p', b), 'Rückgängig holt die Datei zurück'); assert.equal((await call('PUT', '/p', { zusatz: { '../x.mp4': {} } })).code, 400);
   await store.set('posts', 'p', { title: 'Lang' }); await store.set('posts', 'k', { title: 'Kurz', edit: { br: [{ id: '1', f: a, p: 'p' }] } }); await store.del('posts', 'p'); assert.ok(has('p', a)); await store.del('posts', 'k'); assert.ok(!has('p', a));
 });
@@ -55,4 +56,8 @@ test('Papierkorb: Platz zählen, leeren, nach 30 Tagen von selbst', async t => {
 test('Aufnahmen: fremde Seiten und krumme Pfade kommen nicht durch', async t => {
   const { base, call } = await setup(t); assert.equal((await fetch(base)).status, 403); assert.equal((await fetch(base, { headers: { 'X-ContentOS': '1', Origin: 'https://example.com' } })).status, 403);
   for (const p of ['/..%2Fposts', '/a/..%2F..%2Fconfig.json', '/a/liste.json', '/a?teil=x']) assert.equal((await call('POST', p, new Blob(['x']))).code, 400, p);
+});
+
+test('Musik und Clips aus Fassungen zählen als benutzt', () => {
+  assert.deepEqual(usesOf({ edit: { from: 'a', br: [{ p: 'b' }], mus: { p: 'c' } }, film: { mus: { p: 'd' } }, cutv: [{ edit: { br: [{ p: 'e' }], mus: { p: 'f' } } }] }).sort(), ['a', 'b', 'c', 'd', 'e', 'f']); assert.deepEqual(usesOf(null), []);
 });

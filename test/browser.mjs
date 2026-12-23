@@ -130,6 +130,18 @@ test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemel
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
 });
 
+test('Zurückgenommen, während noch gespeichert wird: Das Zurücknehmen gilt', async () => {
+  const { id } = await post('Neuer Titel'), was = (await read('posts', id)).tags;
+  // Die Antwort des Servers kommt einmal vor, einmal nach der Meldung über den neuen Stand
+  for (const wait of [0, 900]) {
+    await page.route('**/api/db/posts/**', async r => { const x = await r.fetch(); await new Promise(k => setTimeout(k, wait)); await r.fulfill({ response: x }) });
+    await page.evaluate(id => { const p = S.posts[id]; p.tags = '#kurz'; save('posts', p); flush('posts/' + id) }, id);
+    await until('Nicht angekommen', () => read('posts', id), p => p.tags === '#kurz'); if (wait) await page.waitForTimeout(300);
+    await page.evaluate(([id, v]) => { const p = S.posts[id]; if (v === undefined) delete p.tags; else p.tags = v; save('posts', p) }, [id, was]);
+    await until('Zurückgenommenes kommt wieder', () => read('posts', id), p => p.tags === was); await page.waitForTimeout(1200); assert.equal(await page.evaluate(id => S.posts[id].tags, id), was); await page.unroute('**/api/db/posts/**');
+  }
+});
+
 test('Skript-Check: Hinweis antippen markiert die Stelle, Überschreiben räumt ihn weg', async () => {
   await stage('skript'); await page.fill('#b-1', 'Das ist eigentlich ganz leicht und klappt bei jedem Brett sofort'); await page.click('#skc [data-a="skgo"]:has-text("eigentlich")');
   await page.keyboard.type('wirklich'); assert.match(await page.inputValue('#b-1'), /^Das ist wirklich ganz/); await page.waitForSelector('#skc p:has-text("Nichts aufgefallen")');
@@ -147,6 +159,10 @@ test('Löschen und zurückholen', async () => {
   await page.goto(`http://localhost:${port}/#p-${id}`); await page.click('.sthead details.menu summary'); await page.click('[data-a="delpost"]');
   await until('Post nicht gelöscht', () => post('Kann weg'), p => !p);
   await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', () => post('Kann weg'), Boolean);
+});
+
+test('Meldungen überleben, dass ihr Fenster neu gefüllt wird', async () => {
+  await page.evaluate(() => { sheet('Eins', ''); toast('Erste'); DG.innerHTML = ''; toast('Zweite') }); await page.waitForSelector('#toast:has-text("Zweite")'); await page.evaluate(() => { sheet('Zwei', ''); DG.close(); toast('Dritte') }); await page.waitForSelector('body > #toast:has-text("Dritte")');
 });
 
 test('Papierkorb: Gelöschtes Tage später wiederfinden, über die Einstellungen', async () => {
@@ -209,10 +225,54 @@ test('Aufnahme liegt als Datei im Ordner. Bricht eine ab, ist sie bis dahin gere
   await stage('aufnahme'); await page.waitForSelector('#toast:has-text("gerettet")'); const a = await until('Nicht gerettet', () => stock(id), l => l.takes?.[0]); assert.ok(a.takes[0].len > 2, JSON.stringify(a)); assert.ok(!a.offen);
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); assert.ok(await page.evaluate(() => X.srcs[0].dur) > 2);
   // Verwerfen und zurückholen, dann den Post löschen und zurückholen
-  await stage('aufnahme'); await page.click('[data-a="deltakes"]'); await until('Nicht verworfen', () => stock(id), l => !Object.keys(l.takes).length); await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurück', () => stock(id), l => l.takes?.[0]?.file === a.takes[0].file);
+  await stage('aufnahme'); await page.click('[data-a="deltake"]'); await until('Nicht verworfen', () => stock(id), l => !Object.keys(l.takes).length); await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurück', () => stock(id), l => l.takes?.[0]?.file === a.takes[0].file);
   await page.evaluate(id => A.delpost(id), id); await until('Aufnahme bleibt liegen', () => fs.existsSync(folder(id)), x => !x); await page.click('#toast button:has-text("Rückgängig")'); await until('Aufnahme nicht zurück', () => stock(id), l => l.takes?.[0]);
   await page.evaluate(id => del('posts', id), id); await until('Post noch da', () => post('Abgebrochen'), p => !p);
   await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.waitForSelector('#platz:has-text("im Papierkorb")'); await page.click('#platzweg'); await page.click('#platzweg'); await page.waitForSelector('#platz:not(:has-text("Dazu"))'); assert.ok(!fs.readdirSync(path.join(data, 'papierkorb')).some(f => /_medien/.test(f))); assert.ok(stock(blitz).takes[0]);
+});
+
+test('Einen Teil neu drehen: der übrige Schnitt bleibt', async () => {
+  const back = page.url(); await claude('create_posts', { posts: [{ title: 'Nachgedreht', beats: [{ name: 'Hook', text: 'Das ist der Anfang vom Video' }, { name: 'Ende', text: 'Und hier kommt der Schluss dazu' }] }] }); const { id } = await until('Post fehlt', () => post('Nachgedreht'), Boolean);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('aufnahme'); await page.click('[data-a="cam"]'); await page.waitForSelector('#camctl:not([hidden])');
+  const film = async i => { await page.click(`[data-a="beat"][data-id="${i}"]`); await page.click('#recb'); await page.waitForSelector('#cam.on'); await page.waitForTimeout(3200); await page.click('#recb'); await page.waitForSelector(`#takes [data-id="${i}"].has`); await until('Aufnahme nicht abgelegt', () => page.evaluate(() => Medien.busy()), b => !b) }; await film(0); await film(1);
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(() => { change(() => { X.words.find(w => w.s === 0).k = 1; X.ov = [0, 1].map(s => ({ id: 'g' + s, tpl: 'hook', s, t: .5, d: 1, mode: 'ueber', v: { text: 'Teil ' + s, mark: '' } })) }); edDraw() }); await until('Schnitt nicht gespeichert', () => read('posts', id), p => p.edit?.ov?.length === 2);
+  await stage('aufnahme'); await page.click('[data-a="cam"]'); await page.waitForSelector('#camctl:not([hidden])'); await film(1); await stage('schnitt'); await page.waitForSelector('#toast:has-text("Der übrige Schnitt ist geblieben")', { timeout: 30000 });
+  const { edit } = await until('Schnitt nicht übernommen', () => read('posts', id), p => p.edit.ov.length === 1); assert.equal(edit.ov[0].id, 'g0'); assert.ok(edit.words.find(w => w.k)?.s === 0); assert.ok(edit.words.some(w => w.s === 1) && edit.segs.some(g => g.s === 1 && g.on));
+  // Versehentlich „Überall gepostet“ und ein anderer Aufbau lassen sich zurücknehmen
+  await stage('posten'); await page.click('[data-a="allposted"]'); await until('Nicht gepostet', () => read('posts', id), p => p.status === 'live'); await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurückgenommen', () => read('posts', id), p => p.status !== 'live' && !p.posted);
+  await stage('skript'); await page.selectOption('#p-format', 'drei'); await until('Aufbau nicht gewechselt', () => read('posts', id), p => p.beats.length === 5); await page.click('#toast button:has-text("Rückgängig")'); await until('Aufbau nicht zurück', () => read('posts', id), p => p.beats.length === 2 && p.beats[1].x.startsWith('Und hier'));
+  await page.evaluate(id => { go('heute'); del('posts', id) }, id); await page.goto(back);
+});
+
+test('Aufnahme mit der Leertaste, Uhr, ansehen, einzeln verwerfen. Musik ist nach dem Neuladen noch da', async () => {
+  const back = page.url(); await claude('create_posts', { posts: [{ title: 'Mit Musik', beats: [{ name: 'Hook', text: 'Kurz und gut', seconds: 2 }, { name: 'Ende', text: 'Danke' }] }] }); const { id } = await until('Post fehlt', () => post('Mit Musik'), Boolean), takes = () => Object.keys(stock(id).takes || {}).join();
+  const cut = async () => { await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }) }, tune = { name: 'Ruhig.wav', mimeType: 'audio/wav', buffer: fs.readFileSync(tone) }, undo = () => page.click('#toast button:has-text("Rückgängig")');
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('aufnahme'); await page.click('[data-a="cam"]'); await page.waitForSelector('#camctl:not([hidden])');
+  // Noch einmal drücken bricht das Herunterzählen ab
+  await page.keyboard.press('Space'); await page.waitForSelector('#count:not([hidden])'); await page.keyboard.press('Space'); await page.waitForSelector('#count', { state: 'hidden' }); await page.waitForTimeout(900); assert.ok(!await page.$('#cam.on'));
+  // Zwei Mikrofone zur Auswahl, der Pegel schlägt aus
+  await page.waitForSelector('[data-dev="mic"]'); await page.waitForFunction(() => R.loud > .05);
+  for (const i of [0, 1]) { await page.keyboard.press('Space'); await page.waitForSelector('#cam.on'); if (!i) { await page.waitForSelector('#rect.over'); assert.match(await page.textContent('#rect'), /^0:0\d von 0:02$/) } else await page.waitForTimeout(1500); await page.keyboard.press('Space'); await page.waitForSelector(`#takes [data-id="${i}"].has`) }
+  await until('Nicht abgelegt', takes, t => t === '0,1');
+  await page.click('[data-a="seetake"][data-id="0"]'); await page.waitForFunction(() => document.querySelector('#seev')?.currentTime > .1); await page.click('dialog [data-a="closedlg"].pri');
+  await page.click('[data-a="deltake"][data-id="0"]'); await until('Nicht verworfen', takes, t => t === '1'); await undo(); await until('Nicht zurück', takes, t => t === '0,1');
+  // Alle Teile fertig: Das nächste Skript steht bereit, die Kamera bleibt an
+  await claude('create_posts', { posts: [{ title: 'Gleich danach', beats: [{ name: 'Hook', text: 'Weiter geht es' }] }] }); await page.waitForFunction(() => Object.values(S.posts).some(p => p.title === 'Gleich danach')); await page.evaluate(() => { const p = Object.values(S.posts).find(p => p.title === 'Gleich danach'); p.status = 'skript'; p.date = '2000-01-01'; save('posts', p); drawTakes(cur()) });
+  await page.click('#nextshoot button'); await page.waitForFunction(() => cur()?.title === 'Gleich danach' && !document.querySelector('#camctl')?.hidden && R.stream?.active); await until('Nicht als gedreht gemerkt', () => read('posts', id), p => p.status === 'dreh'); await page.evaluate(id => { const x = S.id; openPost(id, 'aufnahme'); del('posts', x) }, id); await page.waitForFunction(id => S.id === id && document.querySelector('#takes .has'), id);
+  await cut(); await page.click('[data-a="et"][data-id="ton"]'); await page.setInputFiles('#mfile', tune); await until('Musik nicht gemerkt', () => read('posts', id), p => p.edit?.mus?.name === 'Ruhig.wav');
+  await page.reload(); await cut(); await page.waitForFunction(() => X.music?.buf?.duration > 1); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="nomusic"]'); await until('Musik noch da', () => read('posts', id), p => !p.edit.mus); await undo(); await until('Musik nicht zurück', () => read('posts', id), p => p.edit.mus); await page.waitForFunction(() => X.music?.buf);
+  // In einem anderen Post steht sie zum Antippen bereit
+  assert.equal(await page.evaluate(id => { const was = S.id; S.id = 'x'; const n = Musik.old(0); S.id = was; return n?.p === id && n.name }, id), 'Ruhig.wav');
+  // Dasselbe im Video ohne Kamera
+  await page.evaluate(() => FA.fopen()); await page.click('.film [data-a="ftab"][data-id="ton"]'); await page.setInputFiles('#fmusic', tune); await until('Musik im Video ohne Kamera nicht gemerkt', () => read('posts', id), p => p.film?.mus); await page.reload(); await stage('schnitt'); await page.waitForFunction(() => F.music?.buf);
+  const { edit, film } = await read('posts', id); assert.ok(stock(id).zusatz[edit.mus.f] && stock(id).zusatz[film.mus.f]);
+  await page.evaluate(id => { go('heute'); del('posts', id) }, id); await page.goto(back);
+});
+
+test('Teleprompter: zählt herunter, läuft im Sprechtempo, hält am Ende an', async () => {
+  const st = () => page.evaluate(() => ({ y: TP.y, end: tpEnd(), on: TP.raf > 0, wpm: tpWpm() })), back = page.url(); await page.goto(`http://localhost:${port}/#p-${blitz}`); await stage('aufnahme'); await page.click('[data-a="prompter"]'); const a = await st();
+  await page.keyboard.press('Space'); await page.waitForSelector('#tpc:not([hidden])'); await until('Läuft nicht', st, s => s.on && s.y > 5); await page.keyboard.press('ArrowRight'); assert.equal((await st()).wpm, a.wpm + 10); await page.keyboard.press('Space'); assert.ok(!(await st()).on);
+  await page.evaluate(() => { TD.querySelector('.txt').scrollTop = tpEnd() - 30 }); await page.waitForTimeout(150); await page.keyboard.press('Space'); await until('Hält am Ende nicht an', st, s => !s.on && s.y >= s.end); await page.click('[data-a="tpclose"]'); await page.goto(back);
 });
 
 test('Alte Aufnahmen aus dem Browser ziehen in den Ordner um, unbekannte bleiben liegen', async () => {
@@ -240,6 +300,14 @@ test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () =>
   // Auch dann, wenn die App den Post gerade selbst speichern wollte, ohne dass sich etwas geändert hat
   await page.evaluate(() => save('posts', S.posts[X.id])); await claude('edit_video', { id: blitz, remove: [[8, 8]], strong: [6] });
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
+});
+
+test('Fassungen: Stand merken, weiterschneiden, nach dem Neuladen zurückholen', async () => {
+  const words = () => page.evaluate(() => X.segs.filter(g => g.on).length + '/' + X.E.style + '/' + X.ov.length), open = async () => { await page.click('.ed .menu.up summary'); await page.click('[data-a="fsopen"]') };
+  await page.waitForSelector('#ev'); const was = await words(); await open(); await page.fill('[data-s="fassung"] input', 'Erste Fassung'); await page.click('[data-s="fassung"] button'); await page.waitForSelector('dialog .item:has-text("Erste Fassung")'); await page.click('[data-s="fassung"] button'); await page.waitForSelector('#toast:has-text("schon gemerkt")'); await page.keyboard.press('Escape');
+  await page.evaluate(() => { change(() => { X.ov = []; X.E.style = 'anders'; X.segs.forEach((g, i) => g.on = i === 1) }); edDraw() }); const id = await page.evaluate(() => X.id); await until('Nicht gespeichert', () => read('posts', id), p => p.edit.E.style === 'anders' && p.cutv?.length === 1);
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); const now = await words(); assert.notEqual(now, was); await open(); await page.click('[data-a="fsback"]'); await page.waitForSelector('#toast:has-text("ist wieder da")'); assert.equal(await words(), was);
+  await page.click('#toast button'); assert.equal(await words(), now); await open(); await page.click('[data-a="fsback"]'); assert.equal(await words(), was); await open(); await page.click('[data-a="fsdel"]'); await until('Nicht entfernt', () => read('posts', id), p => !p.cutv); await page.keyboard.press('Escape');
 });
 
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
@@ -381,7 +449,7 @@ test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Origi
 test('Suche springt zu jeder Funktion im Schnitt und klappt den Bereich auf', async () => {
   await page.keyboard.press('Control+k'); await page.fill('#cmdq', 'endkarte'); await page.keyboard.press('Enter'); await page.waitForSelector('.found [data-e="end"]'); assert.equal(await page.evaluate(() => X.tab), 'grafik');
   // Kein Ziel darf ins Leere zeigen, sonst findet man etwas, das es nicht gibt
-  assert.deepEqual(await page.evaluate(() => edFind().filter(f => { $$('.found').forEach(e => e.classList.remove('found')); f.f(); return !$('.found') }).map(f => f.t)), []);
+  assert.deepEqual(await page.evaluate(() => edFind().filter(f => { $$('.found').forEach(e => e.classList.remove('found')); f.f(); const ok = $('.found') || DG.open; if (DG.open) DG.close(); return !ok }).map(f => f.t)), []);
   await page.evaluate(() => { for (const k of ['pausen', 'wort', 'rand', 'clips']) X['f_' + k] = false; EA.et('text') });
 });
 

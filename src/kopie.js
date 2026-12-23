@@ -16,7 +16,7 @@ import { COLS, DataError, okId, retry, write } from './store.js';
 import { usesOf } from './medien.js';
 import { privateFile, readPrivate, writePrivate } from './cloud.js';
 
-const BOX = 'ContentOS-Sicherung', KEEP = 30, DAY = 864e5, SPARE = 200e6, PIC = /^[\w-]+\.(png|jpg|webp|svg)$/, FILM = /^[a-z0-9]+\.(mp4|mov|webm|m4a|ogg|bin)$/;
+const BOX = 'ContentOS-Sicherung', KEEP = 30, DAY = 864e5, SPARE = 200e6, PIC = /^[\w-]+\.(png|jpg|webp|svg)$/, FILM = /^[a-z0-9]+\.(mp4|mov|webm|m4a|ogg|mp3|wav|flac|aac|bin)$/;
 const day = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` };
 const json = async f => { try { return JSON.parse(await fs.readFile(f, 'utf8')) } catch { return null } };
 const list = d => fs.readdir(d).catch(() => []), isDir = p => { try { return statSync(p).isDirectory() } catch { return false } };
@@ -144,7 +144,7 @@ export class Kopie {
     let neu = 0, videos = 0, fehlt = 0; const take = async (from, to) => { const tmp = to + '.tmp'; try { await fs.copyFile(from, tmp); await retry(() => fs.rename(tmp, to)); return true } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); if (e.code === 'ENOSPC') throw e; fehlt++; return false } };
     for (const n of await list(path.join(box, 'bilder'))) if (PIC.test(n) && !existsSync(path.join(s.dir, 'assets', n))) await take(path.join(box, 'bilder', n), path.join(s.dir, 'assets', n));
     // Aufnahmen vor den Posts, damit sie beim Erscheinen schon da sind. Die Liste kommt zuletzt, erst dann gilt eine Aufnahme als vollständig
-    const need = new Set(d.posts.flatMap(p => [p.id, ...usesOf(p.edit)]).filter(okId));
+    const need = new Set(d.posts.flatMap(p => [p.id, ...usesOf(p)]).filter(okId));
     for (const p of need) {
       const from = path.join(box, 'aufnahmen', p), to = path.join(s.medien.dir, p), L = await json(path.join(from, 'liste.json')); if (!L || existsSync(path.join(to, 'liste.json'))) continue;
       await fs.mkdir(to, { recursive: true }); const good = async x => x && FILM.test(x.file || '') && (existsSync(path.join(to, x.file)) || await take(path.join(from, x.file), path.join(to, x.file))), out = {};
