@@ -321,7 +321,8 @@ test('Rauschen entfernen: wirkt beim Abspielen und im fertigen Ton, Rückgängig
   const was = await pauses(); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="clean2"][data-id="2"]'); await page.waitForSelector('#ep:has-text("Dezibel leiser")', { timeout: 30000 }); assert.ok(await pauses() < was - 6, 'Pausen sind nicht leiser');
   // Beim Abspielen läuft das Video stumm und daneben der saubere Ton
   await page.evaluate(() => { X.t = 0; return playIt() }); await until('Sauberer Ton läuft nicht', () => page.evaluate(() => X.play && X.av?.muted && X.srcs[0].clean.els?.some(a => !a.paused && a.currentTime > .1)), Boolean); await page.evaluate(() => pause()); assert.ok(await page.evaluate(() => X.srcs[0].clean.els.every(a => a.paused)));
-  await page.click('[data-a="undo"]'); assert.ok(Math.abs(await pauses() - was) < .5); await until('Rückgängig nicht gespeichert', () => read('posts', id), p => !p.edit.E.clean);
+  await page.click('[data-a="undo"]'); assert.ok(Math.abs(await pauses() - was) < .5); // Erst wenn nichts mehr aussteht: Auf der Festplatte kann noch der Stand von vor dem Entrauschen liegen, und bei gleichzeitigen Änderungen gilt die eigene
+  await until('Rückgängig nicht gespeichert', () => page.evaluate(() => dirty.size), n => !n); assert.ok(!(await read('posts', id)).edit.E.clean);
   if (await page.evaluate(() => X.words.length)) { await claude('edit_video', { id, denoise: 'leicht' }); await until('Claude hat es nicht eingestellt', () => page.evaluate(() => X.E.clean === 1 && X.srcs[0].clean?.k === 1), Boolean, 20000) }
   await page.evaluate(() => { X.srcs[0].audio = WAS; change(() => X.E.clean = 0); Stimme.free(X.srcs[0]); EA.et('text') }); await until('Noch eingeschaltet', () => read('posts', id), p => !p.edit.E.clean);
 });
