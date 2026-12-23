@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { fakeSupabase } from './falsches-supabase.js';
 import { fakeTikTok } from './falsches-tiktok.js';
+import { fakeYouTube } from './falsches-youtube.js';
 import { fakeClips } from './falsche-clips.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,8 +36,8 @@ async function until(what, get, right, ms = 8000) {
 }
 const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
 const free = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
-let tiktok, clips;
-const start = async () => { tiktok ??= await fakeTikTok(); clips ??= await fakeClips(); server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url, CONTENTOS_CLIPS: clips.url }) };
+let tiktok, youtube, clips;
+const start = async () => { tiktok ??= await fakeTikTok(); youtube ??= await fakeYouTube(); clips ??= await fakeClips(); server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url, CONTENTOS_YOUTUBE: youtube.url, CONTENTOS_CLIPS: clips.url }) };
 const launch = async (data, port, env) => {
   const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_NEU: 'aus', CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
@@ -75,7 +76,7 @@ before(async () => {
   browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
   page = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', acceptDownloads: true }));
 });
-after(async () => { await browser?.close(); tiktok?.close(); clips?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
+after(async () => { await browser?.close(); tiktok?.close(); youtube?.close(); clips?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
 // Bei einem Fehler hilft ein Bild. GitHub hebt den Ordner auf
 afterEach(async t => { const e = errors; errors = []; if (!t.passed && process.env.CONTENTOS_BILDER) { fs.mkdirSync(process.env.CONTENTOS_BILDER, { recursive: true }); await page?.screenshot({ path: path.join(process.env.CONTENTOS_BILDER, t.name.replace(/[^\p{L}\p{N}]+/gu, '-') + '.png') }).catch(() => {}) } assert.deepEqual(e, [], 'Fehler in der Seite') });
 
@@ -649,6 +650,28 @@ test('TikTok: einrichten, anmelden, Videos zuordnen, Dashboard umschalten, Entwu
   // Beim zweiten Holen ist alles zugeordnet, die Zahlen ändern sich ohne Nachfrage
   tiktok.videos[0].view_count = 1500; await page.click('.head [data-a="ttget"]'); await until('Neue Zahlen fehlen', () => read('posts', id), p => p.metrics.tiktok.views === 1500); assert.equal(await page.locator('#dlg[open]').count(), 0);
   await page.evaluate(id => { setOut(id, new Blob([new Uint8Array(5000)], { type: 'video/mp4' }), 'video.mp4'); openPost(id, 'posten') }, id); await page.click('[data-a="ttdraft"]'); await page.waitForSelector('#toast:has-text("Entwurf ist da")'); assert.equal(tiktok.uploads.at(-1).size, 5000);
+  await page.evaluate(() => { dashSet({ ch: '', days: 30 }) });
+});
+
+test('YouTube: einrichten, Zahlen mit Sehdauer, hochladen und planen, trennen', async () => {
+  const { gespeichert } = await claude('save_project', { name: 'Backstube' }), morgen = new Date(Date.now() + 864e5), ymd = new Date(morgen - morgen.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const [{ id }] = (await claude('create_posts', { project: gespeichert, posts: [{ title: 'Brot ohne Kneten', caption: 'So einfach geht Brot.' }] })).angelegt, ago = n => new Date(Date.now() - n * 864e5).toISOString();
+  youtube.followers = 730; youtube.videos = [['a', 'Brot ohne Kneten', 4000, 31, 82, 2], ['b', 'Sauerteig ansetzen', 1500, 22, 61, 5], ['c', 'Brötchen über Nacht', 900, 95, 104, 9]].map(([id, title, views, watch, kept, n]) => ({ id, title, views, watch, kept, minutes: Math.round(views * watch / 60), likes: 40, comments: 3, shares: 5, publishedAt: ago(n) }));
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr-kanaele`); await page.waitForSelector('#ytp [data-a]'); await page.evaluate(id => { S.pid = id; render() }, gespeichert); await page.click('#ytp [data-a="ytsetup"]');
+  await page.fill('#yt-key', 'falsch'); await page.fill('#yt-secret', youtube.secret); await page.click('[form="yt-form"]'); await page.waitForSelector('#yt-msg:has-text("Client-ID ist unvollständig")'); await page.fill('#yt-key', youtube.key); await page.click('[form="yt-form"]');
+  const [win] = await Promise.all([page.context().waitForEvent('page'), page.click('#yt-go')]); await win.waitForSelector('h1:has-text("YouTube ist verbunden")'); await win.close();
+  await page.waitForSelector('.imrow >> nth=2'); await page.click('[data-a="imapply"]'); await until('YouTube-Zahlen fehlen', () => read('posts', id), p => p.metrics?.youtube?.watch === 31 && p.metrics.youtube.kept === 82 && p.ext.youtube === 'a');
+  await page.evaluate(() => go('zahlen')); await page.click('[data-a="dashch"][data-id="youtube"] >> nth=0'); await page.waitForSelector('.kpis:has-text("730")'); await page.waitForSelector('.kpis.watch:has-text("vom Video angesehen")'); await page.waitForSelector('h2:has-text("Am längsten angesehen")');
+  // Hochladen: Vorgabe ist privat, die Angabe zu Kindern ist Pflicht, der Fortschritt steht beim Post
+  const neu = (await claude('create_posts', { project: gespeichert, posts: [{ title: 'Pizzateig', caption: 'Drei Zutaten #pizza', channels: ['youtube'], date: ymd, time: '18:00' }] })).angelegt[0].id; await page.waitForFunction(id => S.posts[id], neu);
+  await page.evaluate(id => { setOut(id, new Blob([new Uint8Array(9e6)], { type: 'video/mp4' }), 'video.mp4'); openPost(id, 'posten') }, neu); await page.click('[data-a="ytup"]'); assert.equal(await page.inputValue('#yt-title'), 'Pizzateig'); assert.equal(await page.isChecked('[name="see"][value="private"]'), true); assert.equal(await page.textContent('#yt-send'), 'Privat hochladen');
+  await page.click('#yt-send'); assert.equal(youtube.uploads.length, 0, 'ohne Angabe zu Kindern geht nichts los'); await page.check('#yt-kids-nein'); await page.check('[name="see"][value="plan"]'); assert.equal(await page.textContent('#yt-send'), 'Hochladen und Veröffentlichung planen'); await page.fill('#yt-title', 'Pizzateig in fünf Minuten'); await page.click('#yt-send');
+  await page.waitForSelector('#yt-job:has-text("Geplant, wird am")'); const u = youtube.uploads.at(-1); assert.equal(u.size, 9e6); assert.deepEqual([u.meta.snippet.title, u.meta.snippet.tags, u.meta.status.privacyStatus, new Date(u.meta.status.publishAt).getTime()], ['Pizzateig in fünf Minuten', ['pizza'], 'private', new Date(`${ymd}T18:00`).getTime()]);
+  await until('Der Post merkt sich das Video nicht', () => read('posts', neu), p => p.hoch?.youtube?.id === u.id && p.caps?.youtube?.title === 'Pizzateig in fünf Minuten' && !p.posted?.youtube);
+  // Inzwischen veröffentlicht: Beim nächsten Holen gilt der Post als gepostet
+  youtube.videos.push({ id: u.id, title: 'Pizzateig in fünf Minuten', views: 12, publishedAt: new Date().toISOString() }); await page.evaluate(() => { dashSet({ ch: 'youtube' }); go('zahlen') }); await page.click('.head [data-a="ytget"]'); await until('Der Post gilt nicht als gepostet', () => read('posts', neu), p => p.status === 'live' && p.posted.youtube && p.metrics.youtube.views === 12);
+  // Trennen löscht die Zahlen auf Wunsch, mit Rückweg
+  await page.evaluate(() => goSet('kanaele')); await page.click('#ytp [data-a="ytleave"]'); await page.click('[data-s="ytleave"] button.pri'); await until('Zahlen sind noch da', () => read('posts', id), p => !p.metrics?.youtube); await page.click('#toast button'); await until('Zahlen kamen nicht zurück', () => read('posts', id), p => p.metrics?.youtube?.views === 4000);
   await page.evaluate(() => { dashSet({ ch: '', days: 30 }) });
 });
 

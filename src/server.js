@@ -17,6 +17,7 @@ import { trashList, takeBack } from './papierkorb.js';
 import { news } from './neues.js';
 import { Kopie } from './kopie.js';
 import { TikTok, TikTokError } from './tiktok.js';
+import { YouTube, YouTubeError } from './youtube.js';
 import { Clips, ClipError } from './clips.js';
 import { Readable } from 'node:stream';
 
@@ -25,9 +26,17 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
-export function createServer({ store = new Store(), port = 0, sync = new Sync(store), tiktok = new TikTok(store.dir), kopie = new Kopie(store), clips = new Clips(store.dir) } = {}) {
+export function createServer({ store = new Store(), port = 0, sync = new Sync(store), tiktok = new TikTok(store.dir), youtube = new YouTube(store.dir), kopie = new Kopie(store), clips = new Clips(store.dir) } = {}) {
   const clients = new Set(), tell = o => clients.forEach(r => r.write(`data: ${JSON.stringify(o)}\n\n`));
   const stopWatch = store.watch((c, ids) => { tell({ c, ids }); sync.touch(c, ids); kopie.touch() });
+  youtube.on = post => tell({ youtube: post });
+  // Der Server trägt das fertige Hochladen selbst ein. So steht es beim Post, auch wenn das Fenster inzwischen zu ist
+  youtube.done = async (id, hoch) => {
+    if (await store.get('posts', id)) await store.change('posts', id, p => {
+      const n = { ...p, hoch: { ...p.hoch, youtube: hoch }, ext: { ...p.ext, youtube: hoch.id } }; if (hoch.privacy !== 'public') return n; n.posted = { ...p.posted, youtube: true };
+      if (n.status !== 'live' && n.channels?.length && n.channels.every(c => n.posted[c])) { const d = new Date(), t = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); n.status = 'live'; if (!n.date || n.date > t) n.date = t } return n;
+    });
+  };
   kopie.on = () => tell({ kopie: true });
   sync.on = o => tell(o.images ? { bilder: true } : { konto: o }); sync.busy = () => clients.size > 0;
   const beat = setInterval(() => clients.forEach(r => r.write(': \n\n')), 25000); beat.unref();
@@ -44,7 +53,9 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
       if (seg[0] === 'mcp') { if (M !== 'POST') return send(res, 405, { code: 'method' }); const m = JSON.parse((await body(req, 4e6)).toString()), r = await handle(m, store); return r ? send(res, r.error?.code === -32022 ? 400 : r.error?.code === -32601 && m.params?._meta?.['io.modelcontextprotocol/protocolVersion'] ? 404 : 200, r) : send(res, 202) }
       if (seg[0] === '_blob' && M === 'GET') { const f = seg[1] || ''; if (!/^[\w-]+\.(png|jpg|webp|svg)$/.test(f)) return send(res, 404, {}); const d = await fs.readFile(path.join(store.dir, 'assets', f)); res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" }); return res.end(d) }
       // Hierher schickt TikTok den Browser nach der Anmeldung zurück. Gültig nur mit der Kennung, die ContentOS kurz vorher vergeben hat
-      if (seg[0] === 'tiktok' && M === 'GET') { let ok = true; try { await tiktok.finish(url.searchParams) } catch (e) { if (!(e instanceof TikTokError)) throw e; ok = false; tiktok.problem = e } tell({ tiktok: true }); res.writeHead(200, { 'Content-Type': TYPE['.html'], 'Cache-Control': 'no-store' }); return res.end(`<!doctype html><html lang="de"><meta name="viewport" content="width=device-width"><title>TikTok</title><body style="font:18px system-ui;max-width:32em;margin:18vh auto;padding:0 20px"><h1>${ok ? 'TikTok ist verbunden' : 'Das hat nicht geklappt'}</h1><p>${ok ? 'Du kannst dieses Fenster schließen und in ContentOS weitermachen.' : 'Schließ dieses Fenster. In ContentOS steht, woran es lag.'}</p>`) }
+      if (seg[0] === 'tiktok' && M === 'GET') return welcome(res, 'TikTok', tiktok, TikTokError, url, () => tell({ tiktok: true }));
+      // Google nennt für Programme auf dem Computer die Adresse ohne Pfad. Eine Rückkehr erkennt man an Kennung und Antwort
+      if (!seg.length && M === 'GET' && url.searchParams.has('state') && (url.searchParams.has('code') || url.searchParams.has('error'))) return welcome(res, 'YouTube', youtube, YouTubeError, url, () => tell({ youtube: true }));
       if (seg[0] === 'api') {
         if (seg[1] === 'events' && M === 'GET') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(': ok\n\n'); clients.add(res); return req.on('close', () => clients.delete(res)) }
         if (req.headers['x-contentos'] !== '1') return send(res, 403, { code: 'forbidden' });
@@ -64,19 +75,21 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
         if (seg[1] === 'konto') return send(res, 200, await konto(sync, M, seg[2], M === 'POST' ? JSON.parse((await body(req, 1e5)).toString() || '{}') : null));
         if (seg[1] === 'tiktok') return send(res, 200, await tiktokApi(tiktok, req, url, p));
+        if (seg[1] === 'youtube') return send(res, 200, await youtubeApi(youtube, req, url, p));
         if (seg[1] === 'clips') return await clipsApi(clips, req, res, url, seg[2], send);
         if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });
         return send(res, 404, { code: 'not_found' });
       }
       if (M !== 'GET') return send(res, 405, { code: 'method' });
       const f = path.join(APP, seg.length ? seg.join('/') : 'index.html'); if (!f.startsWith(APP) || !TYPE[path.extname(f)]) return send(res, 404, {});
-      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="qr.js"></script>\n<script src="konto.js"></script>\n<script src="tiktok.js"></script>\n<script src="main.js">').replace('</head>', '<link rel="stylesheet" href="konto.css">\n</head>'));
+      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="qr.js"></script>\n<script src="konto.js"></script>\n<script src="tiktok.js"></script>\n<script src="youtube.js"></script>\n<script src="main.js">').replace('</head>', '<link rel="stylesheet" href="konto.css">\n</head>'));
       res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'no-cache' }); res.end(d);
     } catch (e) {
       if (res.headersSent) return res.end();
       if (e instanceof ClaudeError) return send(res, e.code === 'rate_limited' ? 429 : 502, { code: e.code, message: e.message });
       if (e instanceof ClipError) return send(res, 400, { code: e.code });
       if (e instanceof TikTokError) return send(res, 400, { code: 'tiktok_' + e.code, said: e.said });
+      if (e instanceof YouTubeError) return send(res, 400, { code: 'youtube_' + e.code, said: e.said });
       if (e instanceof CloudError) return send(res, 400, { code: 'konto_' + e.code });
       if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, e.code === 'not_found' ? 404 : 400, { code: e.code || 'invalid_argument', message: e.message });
       if (e.code === 'ENOENT') return send(res, 404, { code: 'not_found' });
@@ -144,6 +157,12 @@ async function medien(m, req, res, url, [, , id, file], send) {
 }
 const clampTeil = t => { if (!/^\d{1,3}$/.test(t)) throw new DataError('invalid_argument', 'Ungültiger Teil'); return Number(t) };
 
+// Seite nach der Anmeldung bei TikTok oder Google
+async function welcome(res, name, k, Err, url, tell) {
+  let ok = true; try { await k.finish(url.searchParams) } catch (e) { if (!(e instanceof Err)) throw e; ok = false; k.problem = e } tell(); res.writeHead(200, { 'Content-Type': TYPE['.html'], 'Cache-Control': 'no-store' });
+  res.end(`<!doctype html><html lang="de"><meta name="viewport" content="width=device-width"><title>${name}</title><body style="font:18px system-ui;max-width:32em;margin:18vh auto;padding:0 20px"><h1>${ok ? name + ' ist verbunden' : 'Das hat nicht geklappt'}</h1><p>${ok ? 'Du kannst dieses Fenster schließen und in ContentOS weitermachen.' : 'Schließ dieses Fenster. In ContentOS steht, woran es lag.'}</p>`);
+}
+
 // TikTok. App-Schlüssel und Ausweise bleiben im Server
 async function tiktokApi(tiktok, req, url, port) {
   const what = url.pathname.split('/')[3] || '', M = req.method, project = url.searchParams.get('project') || '';
@@ -157,6 +176,22 @@ async function tiktokApi(tiktok, req, url, port) {
   if (what === 'zahlen') return tiktok.numbers(project);
   if (what === 'stand') return tiktok.progress(project, q.id);
   if (what === 'trennen') { await tiktok.leave(project); return tiktok.status(project) }
+  throw new DataError('not_found', 'Unbekannt');
+}
+
+// YouTube. Schlüssel und Ausweise bleiben im Server
+async function youtubeApi(yt, req, url, port) {
+  const what = url.pathname.split('/')[3] || '', M = req.method, project = url.searchParams.get('project') || '';
+  if (!project) throw new DataError('invalid_argument', 'Projekt fehlt');
+  if (M === 'GET' && !what) return yt.status(project);
+  if (M === 'POST' && what === 'hochladen') return yt.upload(project, url.searchParams.get('karte'), req, { size: Number(req.headers['content-length']), type: req.headers['content-type'] });
+  if (M !== 'POST') throw new DataError('not_found', 'Unbekannt');
+  const q = JSON.parse((await body(req, 1e5)).toString() || '{}');
+  if (what === 'einrichten') { await yt.setApp(project, q.key, q.secret); return yt.status(project) }
+  if (what === 'beginnen') return { url: await yt.begin(project, `http://127.0.0.1:${port}`) };
+  if (what === 'zahlen') return yt.numbers(project);
+  if (what === 'vorbereiten') return yt.prepare(project, q.post, q);
+  if (what === 'trennen') { await yt.leave(project); return yt.status(project) }
   throw new DataError('not_found', 'Unbekannt');
 }
 
