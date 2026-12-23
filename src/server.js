@@ -10,14 +10,18 @@ import { Store, DataError, uid } from './store.js';
 import { ask, agent, sweep, version, loggedIn, recheck, ClaudeError } from './claude.js';
 import { handle } from './mcp.js';
 import { connect, config } from './connect.js';
+import { Sync } from './sync.js';
+import { CloudError } from './cloud.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
-export function createServer({ store = new Store(), port = 0 } = {}) {
-  const clients = new Set(); const stopWatch = store.watch((c, ids) => clients.forEach(r => r.write(`data: ${JSON.stringify({ c, ids })}\n\n`)));
+export function createServer({ store = new Store(), port = 0, sync = new Sync(store) } = {}) {
+  const clients = new Set(), tell = o => clients.forEach(r => r.write(`data: ${JSON.stringify(o)}\n\n`));
+  const stopWatch = store.watch((c, ids) => { tell({ c, ids }); sync.touch(c, ids) });
+  sync.on = o => tell(o.images ? { bilder: true } : { konto: o }); sync.busy = () => clients.size > 0;
   const beat = setInterval(() => clients.forEach(r => r.write(': \n\n')), 25000); beat.unref();
   const send = (res, code, o) => { if (o === undefined) { res.writeHead(code); return res.end() } res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) };
   const srv = http.createServer(async (req, res) => {
@@ -43,23 +47,39 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
         if (seg[1] === 'status') { recheck(); const claude = await version(); return send(res, 200, { claude, login: claude ? await loggedIn() : null, data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
+        if (seg[1] === 'konto') return send(res, 200, await konto(sync, M, seg[2], M === 'POST' ? JSON.parse((await body(req, 1e5)).toString() || '{}') : null));
         if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });
         return send(res, 404, { code: 'not_found' });
       }
       if (M !== 'GET') return send(res, 405, { code: 'method' });
       const f = path.join(APP, seg.length ? seg.join('/') : 'index.html'); if (!f.startsWith(APP) || !TYPE[path.extname(f)]) return send(res, 404, {});
-      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="main.js">'));
+      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="konto.js"></script>\n<script src="main.js">').replace('</head>', '<link rel="stylesheet" href="konto.css">\n</head>'));
       res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'no-cache' }); res.end(d);
     } catch (e) {
       if (res.headersSent) return res.end();
       if (e instanceof ClaudeError) return send(res, e.code === 'rate_limited' ? 429 : 502, { code: e.code, message: e.message });
+      if (e instanceof CloudError) return send(res, 400, { code: 'konto_' + e.code });
       if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, e.code === 'not_found' ? 404 : 400, { code: e.code || 'invalid_argument', message: e.message });
       if (e.code === 'ENOENT') return send(res, 404, { code: 'not_found' });
       console.error(e); send(res, 500, { code: 'unavailable', message: e.message });
     }
   });
-  srv.on('close', () => { stopWatch(); clearInterval(beat) });
-  return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, '127.0.0.1', () => ok(srv)) });
+  srv.on('close', () => { stopWatch(); clearInterval(beat); sync.stop() });
+  return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, '127.0.0.1', () => { sync.start(); ok(srv) }) });
+}
+
+// Konto und Abgleich. Ausweise und Schlüssel bleiben im Server, die Oberfläche bekommt nur den Stand
+async function konto(sync, M, what, q) {
+  if (M === 'GET' && !what) return sync.status();
+  if (M === 'GET' && what === 'streit') return sync.disputes();
+  if (M === 'GET' && what === 'code') { const a = await sync.cloud.account(); return { code: a ? 'contentos-' + Buffer.from(JSON.stringify([a.url, a.key, a.email])).toString('base64url') : '' } }
+  if (M === 'GET' && what === 'einrichtung') return { sql: await fs.readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8') };
+  if (M === 'POST' && what === 'anmelden') return sync.login(q);
+  if (M === 'POST' && what === 'beginnen') return sync.begin();
+  if (M === 'POST' && what === 'jetzt') { sync.tries = 0; sync.scan = true; return sync.run() }
+  if (M === 'POST' && what === 'abmelden') return sync.logout();
+  if (M === 'POST' && what === 'streit') return sync.decide(q);
+  throw new DataError('not_found', 'Unbekannt');
 }
 
 // Unter Windows und auf dem Mac als eigenes Fenster ohne Browserleiste (Edge oder Chrome), sonst im normalen Browser

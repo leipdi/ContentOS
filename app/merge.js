@@ -48,5 +48,55 @@ var Merge = (() => {
     if (fresh.v !== undefined) local.v = fresh.v;
     return changed;
   }
-  return { diff, empty, apply, adopt, equal, fields };
+
+  /* ---- Drei Fassungen zusammenführen, für den Abgleich zwischen Geräten ---- */
+  // Gleicher Inhalt, auch wenn die Felder in anderer Reihenfolge stehen
+  const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const sorted = x => Array.isArray(x) ? x.map(sorted) : isObj(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sorted(x[k])])) : x;
+  const like = (a, b) => same(a, b) || (a && b && typeof a === 'object' && typeof b === 'object' ? same(sorted(a), sorted(b)) : false);
+  const blank = x => x === undefined || x === null || x === '' || (typeof x === 'object' && !Object.keys(x).length);
+  // Ein Schnitt passt nur als Ganzes zusammen (Wörter, Stellen, Grafiken), deshalb nie halb mischen
+  const WHOLE = ['edit'];
+  // Listen, bei denen beide Seiten etwas ergänzen dürfen
+  const GROW = ['learn', 'shots', 'series', 'channels', 'pillars', 'off', 'fmtOff'];
+  // Nebensachen, für die niemand gefragt werden will. Hier gilt die Fassung aus dem Konto
+  const MINOR = ['order', 'created', 'review', 'ext', 'blitz', 'saved', 'coverT'];
+  const tag = x => isObj(x) ? x.id ?? x.k ?? x.n ?? null : null;
+
+  // was: letzter gemeinsamer Stand, here: dieses Gerät, there: das andere. Liefert {x} oder null, wenn ein Mensch entscheiden muss
+  function join(was, here, there, field) {
+    if (like(here, there) || like(there, was)) return { x: here };
+    if (like(here, was)) return { x: there };
+    if (was === undefined && blank(here)) return { x: there };
+    if (was === undefined && blank(there)) return { x: here };
+    if (WHOLE.includes(field)) return null;
+    if (isObj(here) && isObj(there)) {
+      const x = {}, old = isObj(was) ? was : {};
+      for (const k of new Set([...Object.keys(there), ...Object.keys(here)])) { const r = join(old[k], here[k], there[k]); if (!r) return null; if (r.x !== undefined) x[k] = r.x }
+      return { x };
+    }
+    if (!Array.isArray(here) || !Array.isArray(there)) return null;
+    // Gleich viele Teile mit gleichem Namen, zum Beispiel ein Skript: Teil für Teil
+    if (Array.isArray(was) && was.length === here.length && was.length === there.length && was.every((w, i) => tag(w) !== null && tag(w) === tag(here[i]) && tag(w) === tag(there[i]))) {
+      const x = []; for (let i = 0; i < was.length; i++) { const r = join(was[i], here[i], there[i]); if (!r) return null; x.push(r.x) } return { x };
+    }
+    // Beide haben nur etwas angehängt
+    if (!GROW.includes(field)) return null;
+    const old = was === undefined ? [] : was, starts = l => Array.isArray(old) && old.every((w, i) => like(w, l[i]));
+    if (!starts(here) || !starts(there)) return null;
+    const more = there.slice(old.length), mine = here.slice(old.length).filter(h => !more.some(m => like(m, h)));
+    if (mine.some(h => isObj(h) && h.id != null && more.some(m => m.id === h.id))) return null;
+    return { x: [...old, ...more, ...mine] };
+  }
+  // Ganzer Eintrag. Bei Streit behält doc die Fassung von hier, gemeldet werden Feld und beide Fassungen
+  function three(was, here, there) {
+    const doc = {}, conflicts = [];
+    for (const k of fields(there, here)) {
+      const r = join(was?.[k], here[k], there[k], k) || (MINOR.includes(k) ? { x: there[k] } : null), x = r ? r.x : here[k];
+      if (!r) conflicts.push({ field: k, here: here[k], there: there[k] });
+      if (x !== undefined) doc[k] = x;
+    }
+    return { doc, conflicts };
+  }
+  return { diff, empty, apply, adopt, equal, fields, like, three };
 })();

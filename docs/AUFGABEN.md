@@ -4,22 +4,14 @@ Von oben nach unten abarbeiten. Neue Ideen unten unter „Ideen“ sammeln.
 
 ## Als Nächstes
 
-### 1. Konto und Abgleich zwischen Geräten (Supabase)
+### 1. Konto und Abgleich mit dem echten Supabase verbinden
 
-Ziel: Auf jedem Gerät mit E-Mail anmelden und dieselben Projekte, Posts und Schnitte sehen. ContentOS läuft weiter lokal und auch ohne Internet.
+Gebaut und mit nachgestellten Geräten geprüft, siehe `docs/ABGLEICH.md`. Es fehlt der erste echte Durchlauf:
 
-- [ ] Datenbank als SQL-Datei `supabase/schema.sql`: Tabelle für Einträge (Nutzer, Bereich, Kennung, Inhalt, Version, geändert am, gelöscht am) und privater Speicher für Bilder
-- [ ] Zugriffsregeln (RLS): jeder liest und schreibt nur eigene Einträge. Rechte ausdrücklich vergeben, die automatische Freigabe ist im Projekt ausgeschaltet
-- [ ] Anmeldung in den Einstellungen. Project URL und Publishable key trägt der Nutzer dort ein, sie stehen nicht im Repo
-- [ ] Anmeldedaten außerhalb von Repo und Datenordner ablegen, damit sie nicht in Sicherungen landen
-- [ ] Abgleich im Server, damit auch Änderungen über MCP ankommen. Ohne Internet sammeln, später nachholen
-- [ ] Derselbe Post auf zwei Geräten geändert: nachfragen, nie still überschreiben
-- [ ] Löschen übertragen, Papierkorb bleibt auf jedem Gerät
-- [ ] Erste Anmeldung mit vorhandenen Inhalten auf beiden Seiten: zusammenführen, vorher Sicherung anlegen
-- [ ] Anzeige: abgeglichen, wartet, Fehler. Verständlicher Hinweis, wenn das kostenlose Supabase-Projekt schläft
-- [ ] Tests: zwei Geräte, Konflikt, offline, zweites Konto sieht nichts
-
-Fertig, wenn ein Post vom Windows-PC auf dem Mac erscheint und ein zweites Konto ihn nicht lesen kann.
+- [ ] Eigenes Supabase-Projekt nach der Anleitung in den Einstellungen einrichten („Konto und Geräte“)
+- [ ] Ein Post vom Windows-PC erscheint auf dem zweiten Gerät
+- [ ] Auf beiden Geräten dasselbe ändern, die Frage beantworten
+- [ ] Prüfen, ob die Beschriftungen bei Supabase noch zur Anleitung passen
 
 Nicht dabei: Videos abgleichen. Der geheime Schlüssel (`sb_secret_…`) wird nirgends gebraucht.
 
@@ -51,6 +43,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
+- [x] Konto und Abgleich zwischen Geräten: Datenbank mit Zugriffsregeln, Anmeldung mit Verbindungscode, Abgleich auch nach Offline-Zeiten, Nachfrage bei zwei Fassungen
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts

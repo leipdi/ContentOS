@@ -1,0 +1,32 @@
+name: Konto
+# Startet ein echtes Supabase auf dem Testrechner, spielt supabase/schema.sql ein und prüft Zugriffsregeln und Abgleich.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['supabase/**', 'src/sync.js', 'src/cloud.js', 'src/store.js', 'app/merge.js', 'test/konto.mjs', '.github/workflows/konto.yml']
+permissions:
+  contents: read
+jobs:
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Supabase starten
+        run: |
+          mkdir "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init < /dev/null
+          supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,postgres-meta,mailpit
+      # Zweimal, weil die Anleitung sagt: mehrmals ausführen schadet nicht
+      - name: Einrichtung einspielen und testen
+        run: |
+          eval "$(supabase status --workdir "$RUNNER_TEMP/sb" -o env | grep -E '^(API_URL|DB_URL|PUBLISHABLE_KEY|ANON_KEY)=' | sed 's/^/export /')"
+          for i in 1 2; do psql "$DB_URL" -q -v ON_ERROR_STOP=1 -f supabase/schema.sql; done
+          sleep 2
+          CONTENTOS_TEST_URL="$API_URL" CONTENTOS_TEST_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" npm run test:konto
