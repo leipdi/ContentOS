@@ -91,6 +91,10 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Aus Kommentaren werden Ideen.** Kopier die Kommentare unter einem Post und füg sie in ContentOS ein. Es sucht die Fragen und Wünsche heraus, zählt gleiche zusammen und macht daraus Ideen mit fertiger Gliederung. Im Schnitt steht der Kommentar schon in der Sprechblase.
 
+**Dashboards.** Unter „Zahlen“ siehst du alle Kanäle nebeneinander oder jeden für sich: Follower, Aufrufe, Reaktionen, beste Posts, für 30 Tage, 90 Tage oder alles. Die Zahlen kommen aus den Dateien der Plattformen, aus Screenshots oder direkt von TikTok.
+
+**TikTok verbinden.** In den Einstellungen unter „TikTok“ führt dich ContentOS durch die Einrichtung. Danach holt es Follower, Aufrufe, Likes, Kommentare und Geteilt von selbst und schickt ein fertiges Video als Entwurf an deine TikTok-App. Gepostet wird dort, von dir. Du brauchst dafür eine eigene, kostenlose App bei TikTok im Testmodus. Schlüssel und Anmeldung bleiben auf deinem Computer. Mit einem echten TikTok-Konto ist das noch nicht ausprobiert.
+
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
 **Auf mehreren Geräten.** Mit einem eigenen, kostenlosen Supabase-Projekt siehst du dieselben Projekte, Posts und Schnitte auf all deinen Computern. Ohne Internet arbeitest du weiter, später wird nachgeholt. Haben zwei Geräte dasselbe geändert, fragt ContentOS dich.
@@ -153,6 +157,8 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/kurzvideos.js` | Aus einem langen Video mehrere kurze |
 | `app/muster.js` | Vergleicht Posts miteinander und prüft auf Zufall |
 | `app/mediakit.js` | Eine Seite für Firmen als PDF oder Bild |
+| `app/dashboard.js` | Zahlen: alle Kanäle im Vergleich und einzeln |
+| `src/tiktok.js`, `app/tiktok.js` | TikTok: anmelden, Zahlen holen, Entwurf schicken |
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/motion.js`, `app/szenen.js`, `app/sfx.js` | Grafiken, weitere Vorlagen und Geräusche |
 | `app/film.js`, `app/filmui.js` | Video nur aus Grafiken: Regeln (gemeinsam mit dem Server) und Oberfläche |

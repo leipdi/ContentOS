@@ -40,6 +40,8 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `app/shared.js`, `app/edit.js` und `app/merge.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
 - Ein Schnitt ist Text und Zahlen, nie ein verändertes Video. Neue Schnittfunktionen gehören zuerst in `edit.js`, dann in Oberfläche und MCP.
 - `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
+- `src/tiktok.js` spricht mit TikTok, `app/tiktok.js` ist die Oberfläche dazu, beides pro Projekt. Geprüft gegen `test/falsches-tiktok.js`. Es gibt bewusst kein direktes Veröffentlichen, nur Entwürfe.
+- `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.
 - `handy/` ist die Handyseite: statisch, ohne Server, spricht direkt mit Supabase. `handy/bauen.mjs` stellt sie zusammen und nimmt `app/shared.js` und `app/merge.js` mit. Sie wird nur von Hand über den Ablauf „Handyseite“ veröffentlicht.
 - `desktop/main.js` ist die Hülle für die Windows-App: Fenster, Menü, Rechte, Downloads. Sie startet denselben Server aus `src/`. `bauen.mjs` beschreibt den Installer, `test/desktop.mjs` prüft ihn auf GitHub („Desktop-App“).
 
@@ -52,7 +54,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
 - Ein neuer Bereich in `store.js` (`COLS`) muss auch in `supabase/schema.sql` erlaubt werden, sonst weist die Datenbank ihn ab.
 - Neue Listen, an die zwei Geräte etwas anhängen dürfen, gehören in `GROW` in `app/merge.js`. Sonst fragt der Abgleich nach.
-- Die Anmeldung liegt in `~/.contentos` und darf weder in den Datenordner noch in die Oberfläche gelangen.
+- Die Anmeldungen (Supabase, TikTok samt App-Schlüssel) liegen in `~/.contentos` und dürfen weder in den Datenordner noch in die Oberfläche gelangen.
 - Der Server hört nur auf `127.0.0.1` und prüft Host, Origin und `X-ContentOS: 1`. Das nicht lockern.
 - Die Köpfe `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` braucht die Spracherkennung. Fremde Skripte laden damit nur eingeschränkt.
 - Claude-Knöpfe laufen mit `--safe-mode`. Die Claude-Leiste nicht, weil `--safe-mode` MCP abschaltet. Ihre Schutzschalter stehen in `src/claude.js` in `agent()`.

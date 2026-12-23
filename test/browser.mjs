@@ -14,6 +14,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { fakeSupabase } from './falsches-supabase.js';
+import { fakeTikTok } from './falsches-tiktok.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(work, 'daten'), tone = path.join(work, 'stimme.wav');
@@ -33,7 +34,8 @@ async function until(what, get, right, ms = 8000) {
 }
 const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
 const free = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
-const start = async () => { server = await launch(data, port) };
+let tiktok;
+const start = async () => { tiktok ??= await fakeTikTok(); server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url }) };
 const launch = async (data, port, env) => {
   const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
@@ -72,7 +74,7 @@ before(async () => {
   browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
   page = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', acceptDownloads: true }));
 });
-after(async () => { await browser?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
+after(async () => { await browser?.close(); tiktok?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
 // Bei einem Fehler hilft ein Bild. GitHub hebt den Ordner auf
 afterEach(async t => { const e = errors; errors = []; if (!t.passed && process.env.CONTENTOS_BILDER) { fs.mkdirSync(process.env.CONTENTOS_BILDER, { recursive: true }); await page?.screenshot({ path: path.join(process.env.CONTENTOS_BILDER, t.name.replace(/[^\p{L}\p{N}]+/gu, '-') + '.png') }).catch(() => {}) } assert.deepEqual(e, [], 'Fehler in der Seite') });
 
@@ -440,6 +442,22 @@ test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geän
   const asks = (await page.getAttribute('#kontobtn', 'class')) === 'warn' ? page : two; await asks.click('#kontobtn'); await asks.waitForSelector('.kstreit'); assert.match(await asks.textContent('.kstreit'), /Vom ersten Gerät/); await asks.click('.kstreit .kduo > div:has-text("Vom zweiten Gerät") button'); await until('Frage noch offen', () => asks.locator('#kontobtn.warn').count(), c => !c); await meet();
   for (const f of [() => read('posts', id), () => read2(id)]) { const p = await until('Wahl nicht übernommen', f, p => p.title === 'Vom zweiten Gerät' && p.caption === 'Nebenbei', 40000); assert.ok(p) }
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('[data-a="kaus"]'); await page.click('[data-a="kaus"]'); await page.waitForSelector('#kontop [data-a="ksetup"]'); assert.equal((await posts()).length, mine.length);
+});
+
+test('TikTok: einrichten, anmelden, Videos zuordnen, Dashboard umschalten, Entwurf schicken', async () => {
+  const { gespeichert } = await claude('save_project', { name: 'Tanzschule' }), [{ id }] = (await claude('create_posts', { project: gespeichert, posts: [{ title: 'Drei Schritte für den Anfang' }] })).angelegt, day = n => Math.floor(Date.now() / 1000) - n * 86400;
+  tiktok.videos = [{ id: '7500000000000000001', create_time: day(2), title: '', video_description: 'Drei Schritte für den Anfang #tanzen', view_count: 1200, like_count: 90, comment_count: 4, share_count: 12 }, { id: '7500000000000000002', create_time: day(9), title: '', video_description: 'Schuhe kaufen', view_count: 300, like_count: 9, comment_count: 0, share_count: 1 }]; tiktok.followers = 480;
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.waitForSelector('#ttp [data-a]'); await page.evaluate(id => { S.pid = id; render() }, gespeichert); await page.click('#ttp [data-a="ttsetup"]');
+  await page.fill('#tt-key', tiktok.key); await page.fill('#tt-secret', tiktok.secret); await page.click('[data-s="ttkeys"] button.pri');
+  const [popup] = await Promise.all([page.context().waitForEvent('page'), page.click('#tt-go')]); await popup.waitForSelector('h1:has-text("TikTok ist verbunden")'); await popup.close();
+  // Zahlen kommen gleich nach dem Anmelden: ein Video gehört zu einem Post, das andere wird angelegt
+  await page.waitForSelector('.imrow >> nth=1'); assert.equal(await page.inputValue('[data-impick="0"]'), id); await page.click('[data-a="imapply"]');
+  await until('TikTok-Zahlen fehlen', () => read('posts', id), p => p.metrics?.tiktok?.views === 1200 && p.ext.tiktok === '7500000000000000001'); await until('Follower fehlen', () => read('stats'), s => Object.values(s).some(x => x.project === gespeichert && x.followers === 480));
+  await page.evaluate(() => go('zahlen')); await page.click('[data-a="dashch"][data-id="tiktok"] >> nth=0'); await page.waitForSelector('.kpis:has-text("480")'); await page.click('[data-a="dashdays"][data-id="90"]'); assert.equal(await page.locator('.cols > div').count(), 14);
+  // Beim zweiten Holen ist alles zugeordnet, die Zahlen ändern sich ohne Nachfrage
+  tiktok.videos[0].view_count = 1500; await page.click('.head [data-a="ttget"]'); await until('Neue Zahlen fehlen', () => read('posts', id), p => p.metrics.tiktok.views === 1500); assert.equal(await page.locator('#dlg[open]').count(), 0);
+  await page.evaluate(id => { setOut(id, new Blob([new Uint8Array(5000)], { type: 'video/mp4' }), 'video.mp4'); openPost(id, 'posten') }, id); await page.click('[data-a="ttdraft"]'); await page.waitForSelector('#toast:has-text("Entwurf ist da")'); assert.equal(tiktok.uploads.at(-1).size, 5000);
+  await page.evaluate(() => { dashSet({ ch: '', days: 30 }) });
 });
 
 test('Handy: per QR-Bild anmelden, Idee ohne Internet festhalten, Text kopieren und abhaken, am Computer kommt es an', async t => {
