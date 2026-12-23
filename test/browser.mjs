@@ -151,6 +151,12 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
   assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
 });
 
+test('Mediakit: ausfüllen und als PDF speichern', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.fill('#n-followers', '1234'); await page.click('#numf .pri'); await page.click('[data-a="kit"]'); await page.fill('#kit-mail', 'post@example.org');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#kitf .pri')]); assert.match(file.suggestedFilename(), /Mediakit\.pdf$/); const raw = fs.readFileSync(await file.path()); assert.equal(raw.subarray(0, 5).toString(), '%PDF-'); assert.ok(raw.length > 20000);
+  await until('Angaben nicht gespeichert', async () => Object.values(await read('projects')), L => L.some(p => p.kit?.mail === 'post@example.org')); await page.click('[data-a="closedlg"]');
+});
+
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
   const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);

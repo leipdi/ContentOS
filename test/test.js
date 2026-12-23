@@ -4,11 +4,13 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
 const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Kit = vm.runInNewContext((await fs.readFile(path.join(here, '../app/mediakit.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Kit', { TextEncoder, Uint8Array });
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -115,6 +117,15 @@ test('MCP: Schnitt lesen und ändern', async () => {
   const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
   const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
   assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
+});
+test('Mediakit: mittlere Werte pro Kanal, gültiges PDF', () => {
+  const m = (views, likes) => ({ instagram: { views, likes } }), L = [m(100, 10), m(300, 30), m(90000, 90), { tiktok: { views: 50 } }].map(metrics => ({ status: 'live', date: '2026-06-01', metrics })); L.push({ status: 'live', date: '2026-01-01', metrics: m(5, 5) }, { status: 'idee', date: '2026-06-01', metrics: m(7, 7) });
+  const R = Kit.channels(L, [{ channel: 'instagram', date: '2026-05-02', followers: 900 }, { channel: 'instagram', date: '2026-05-01', followers: 800 }], ['instagram', 'tiktok', 'youtube'], '2026-05-01');
+  assert.deepEqual(R.map(r => [r.channel, r.followers, r.posts, r.views, r.rate]), [['instagram', 900, 3, 300, 10], ['tiktok', null, 1, 50, null]]);
+  const jpg = new Uint8Array([255, 216, 1, 2, 3, 255, 217]), pdf = Buffer.from(Kit.pdf(jpg, 10, 20, 'Mediakit Öl')), txt = pdf.toString('latin1'); assert.match(txt, /^%PDF-1\.4/); assert.match(txt, /%%EOF\n$/); assert.ok(txt.includes('004D') && txt.includes('00D6'));
+  // Jede Adresse im Verzeichnis muss genau auf ihr Objekt zeigen, sonst meldet das PDF-Programm einen Fehler
+  const x = +txt.match(/startxref\n(\d+)/)[1]; assert.equal(txt.slice(x, x + 4), 'xref'); [...txt.slice(x).matchAll(/^(\d{10}) 00000 n/gm)].forEach((r, i) => assert.ok(txt.slice(+r[1]).startsWith(`${i + 1} 0 obj`)));
+  const at = txt.indexOf('stream\n') + 7; assert.deepEqual([...pdf.subarray(at, at + jpg.length)], [...jpg]);
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);
