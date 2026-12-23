@@ -5,11 +5,13 @@
 import test, { before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { fakeSupabase } from './falsches-supabase.js';
@@ -33,8 +35,8 @@ async function until(what, get, right, ms = 8000) {
 const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
 const free = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
 const start = async () => { server = await launch(data, port) };
-const launch = async (data, port) => {
-  const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js') }, stdio: ['ignore', 'pipe', 'inherit'] });
+const launch = async (data, port, env) => {
+  const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
   return server;
 };
@@ -389,4 +391,33 @@ test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geän
   const asks = (await page.getAttribute('#kontobtn', 'class')) === 'warn' ? page : two; await asks.click('#kontobtn'); await asks.waitForSelector('.kstreit'); assert.match(await asks.textContent('.kstreit'), /Vom ersten Gerät/); await asks.click('.kstreit .kduo > div:has-text("Vom zweiten Gerät") button'); await until('Frage noch offen', () => asks.locator('#kontobtn.warn').count(), c => !c); await meet();
   for (const f of [() => read('posts', id), () => read2(id)]) { const p = await until('Wahl nicht übernommen', f, p => p.title === 'Vom zweiten Gerät' && p.caption === 'Nebenbei', 40000); assert.ok(p) }
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('[data-a="kaus"]'); await page.click('[data-a="kaus"]'); await page.waitForSelector('#kontop [data-a="ksetup"]'); assert.equal((await posts()).length, mine.length);
+});
+
+test('Handy: per QR-Bild anmelden, Idee ohne Internet festhalten, Text kopieren und abhaken, am Computer kommt es an', async t => {
+  // Die Handyseite liegt sonst im Netz. Hier liefert sie ein kleiner Server aus, der auch Supabase durchreicht, denn die Nachbildung kennt keine fremden Seiten
+  const S = await fakeSupabase(), dir = path.join(work, 'handy'), port2 = await free(), web = await free(), TYPE = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
+  execFileSync(process.execPath, ['handy/bauen.mjs', dir]); const site = http.createServer(async (q, s) => {
+    const p = q.url.split('?')[0]; if (/^\/(auth|rest)\//.test(p)) { const b = []; for await (const d of q) b.push(d); const { host, connection, 'content-length': _, ...headers } = q.headers; try { const r = await fetch(S.url + q.url, { method: q.method, headers, body: b.length ? Buffer.concat(b) : undefined }); s.writeHead(r.status, { 'Content-Type': 'application/json' }); return s.end(r.status === 204 ? '' : await r.text()) } catch { return s.destroy() } }
+    try { const f = p === '/' ? 'index.html' : path.basename(p); const d = fs.readFileSync(path.join(dir, f)); s.writeHead(200, { 'Content-Type': TYPE[f.split('.').pop()] || 'text/html; charset=utf-8' }); s.end(d) } catch { s.writeHead(404); s.end() }
+  }); await new Promise(r => site.listen(web, '127.0.0.1', r));
+  const home = `http://localhost:${web}/`, pc = await launch(path.join(work, 'pc'), port2, { CONTENTOS_HANDY: home }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', permissions: ['clipboard-read', 'clipboard-write'] });
+  t.after(async () => { await ctx.close(); const end = new Promise(r => pc.once('exit', r)); pc.kill(); await end; site.closeAllConnections(); site.close(); S.close() }); S.user('ich@test.de', 'geheim');
+  const api = async (p, body, method = body ? 'POST' : 'GET') => fetch(`http://localhost:${port2}/api/${p}`, { method, headers: { 'X-ContentOS': '1' }, body: body && JSON.stringify(body) }).then(r => r.status === 204 ? null : r.json()), heute = new Date().toLocaleDateString('sv');
+  await api('konto/anmelden', { url: S.url, key: S.key, email: 'ich@test.de', password: 'geheim' }); await api('konto/beginnen', {});
+  await api('db/projects/pr', { name: 'Mobil', channels: ['instagram', 'youtube'], order: 0 }, 'PUT'); await api('db/posts/po', { project: 'pr', title: 'Heute dran', status: 'bereit', date: heute, time: '18:00', channels: ['instagram', 'youtube'], caption: 'Für alle', tags: '#eins', caps: { youtube: { title: 'Titel YT', text: 'Nur YT' } }, beats: [{ k: 'Hook', s: 3, x: '<b>Los</b>' }], edit: { segs: [] } }, 'PUT'); await api('konto/jetzt', {});
+  const desk = await ctx.newPage(); desk.on('pageerror', e => errors.push(e.message)); await desk.goto(`http://localhost:${port2}/#mehr`); await desk.click('#kontop [data-a="kcode"]'); await desk.waitForSelector('#dlg svg.qr'); if (process.env.CONTENTOS_BILDER) await desk.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-qr.png' }); const code = await desk.textContent('#dlg .cmdbox code'); await desk.close();
+  // Die Testadresse von Supabase ist hier die Seite selbst
+  const [, key, mail] = JSON.parse(Buffer.from(code.slice(10), 'base64url')), hash = 'contentos-' + Buffer.from(JSON.stringify([home.slice(0, -1), key, mail])).toString('base64url');
+  const h = await ctx.newPage(); h.setDefaultTimeout(10000); h.on('pageerror', e => errors.push(e.message)); h.on('console', m => { if (/Content Security/.test(m.text())) errors.push(m.text()) }); await h.goto(home + '#' + hash); assert.equal(new URL(h.url()).hash, '', 'Der Code darf nicht im Verlauf bleiben');
+  assert.equal(await h.inputValue('#mail'), 'ich@test.de'); await h.fill('#pw', 'falsch'); await h.click('#login .pri'); await h.waitForSelector('#msg:has-text("stimmt nicht")'); await h.fill('#pw', 'geheim'); await h.click('#login .pri');
+  await h.waitForSelector('.row:has-text("Heute dran")'); assert.ok(!(await h.evaluate(() => JSON.stringify(localStorage))).includes('geheim'), 'Passwort darf nicht gespeichert werden'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-plan.png' });
+  await h.click('.row'); assert.equal(await h.textContent('.text >> nth=0'), '<b>Los</b>'); await h.click('.karte:has-text("YouTube") [data-a="copy"]'); assert.equal(await h.evaluate(() => navigator.clipboard.readText()), 'Nur YT\n\n#eins'); await h.click('[data-a="copytitle"]'); assert.equal(await h.evaluate(() => navigator.clipboard.readText()), 'Titel YT'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-post.png', fullPage: true });
+  await api('db/posts/po', { set: { caption: 'Am Computer geändert' }, from: { caption: 'Für alle' }, drop: [] }, 'PATCH'); await api('konto/jetzt', {});
+  await h.check('[data-post="instagram"]'); await h.check('[data-post="youtube"]'); await h.click('[data-a="back"]'); await h.waitForSelector('.leer');
+  // Ohne Internet: die Seite geht trotzdem auf, die Idee wartet und kommt später an
+  await h.evaluate(() => navigator.serviceWorker.ready); await ctx.setOffline(true); S.down = 'weg'; await h.reload(); await h.click('nav [data-id="ideen"]'); await h.fill('#text', 'Unterwegs eingefallen\nMit zweiter Zeile'); await h.click('#idee .pri'); await h.waitForSelector('.row:has-text("Unterwegs eingefallen")'); await h.waitForSelector('#info:has-text("Eine Änderung wartet")'); if (process.env.CONTENTOS_BILDER) await h.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-ideen.png' });
+  S.down = null; await ctx.setOffline(false); await until('Idee nicht übertragen', () => h.locator('#info').isHidden(), x => x); await api('konto/jetzt', {});
+  const L = await until('Am Computer fehlt etwas', async () => Object.values(await api('db/posts')), l => l.some(p => p.title === 'Unterwegs eingefallen') && l.some(p => p.status === 'live')), po = L.find(p => p.title === 'Heute dran'), idee = L.find(p => p.title === 'Unterwegs eingefallen');
+  assert.deepEqual([po.posted, po.date, po.caption], [{ instagram: true, youtube: true }, heute, 'Am Computer geändert']); assert.ok(po.edit, 'Der Schnitt muss erhalten bleiben'); assert.deepEqual([idee.project, idee.status, idee.beats[0].x], ['pr', 'idee', 'Unterwegs eingefallen\nMit zweiter Zeile']);
+  await h.click('#aus'); await h.click('#aus'); await h.waitForSelector('#login'); assert.equal(await h.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('handy.') && k !== 'handy.projekt').length), 0);
 });

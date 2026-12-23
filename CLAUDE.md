@@ -40,6 +40,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `app/shared.js`, `app/edit.js` und `app/merge.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
 - Ein Schnitt ist Text und Zahlen, nie ein verändertes Video. Neue Schnittfunktionen gehören zuerst in `edit.js`, dann in Oberfläche und MCP.
 - `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
+- `handy/` ist die Handyseite: statisch, ohne Server, spricht direkt mit Supabase. `handy/bauen.mjs` stellt sie zusammen und nimmt `app/shared.js` und `app/merge.js` mit. Sie wird nur von Hand über den Ablauf „Handyseite“ veröffentlicht.
 - `desktop/main.js` ist die Hülle für die Windows-App: Fenster, Menü, Rechte, Downloads. Sie startet denselben Server aus `src/`. `bauen.mjs` beschreibt den Installer, `test/desktop.mjs` prüft ihn auf GitHub („Desktop-App“).
 
 ## Stolperfallen

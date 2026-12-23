@@ -1,0 +1,29 @@
+name: Handyseite
+# Veröffentlicht die Handyseite auf GitHub Pages. Startet nur von Hand, damit nichts ungefragt ins Netz geht.
+# Vorher auf GitHub unter Settings, Pages als Quelle „GitHub Actions“ wählen.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: handyseite
+jobs:
+  veroeffentlichen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node handy/bauen.mjs seite
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: seite
+      - id: pages
+        uses: actions/deploy-pages@v4
