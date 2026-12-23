@@ -66,6 +66,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Bildschirm aufnehmen, mit Kamera oder allein (echter Bildschirm und Mac noch nicht geprüft)
 - [x] Untertitel als Datei speichern, von Claude übersetzen lassen und die Übersetzung im Video zeigen (mit echtem Claude noch nicht geprüft)
 - [x] Mehrere Anfänge für dasselbe Video testen und vergleichen, welcher besser läuft
 - [x] Rauschen, Lüfter und Brummen aus der Stimme entfernen (mit künstlicher Stimme geprüft, mit echten Handyvideos noch nicht)

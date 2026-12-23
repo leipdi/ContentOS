@@ -1,6 +1,6 @@
 // Desktop-App: startet den Server aus src/ und zeigt die Oberfläche in einem eigenen Fenster.
 // Hier steht nur, was ein Fenster braucht. Alles andere bleibt in app/ und src/ und läuft auch ohne diese Hülle.
-import { app, BrowserWindow, Menu, Notification, dialog, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, Menu, Notification, desktopCapturer, dialog, session, shell, systemPreferences } from 'electron';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from '../src/server.js';
@@ -31,7 +31,7 @@ async function serve() {
 }
 
 function rights() {
-  const s = session.defaultSession, ok = new Set(['media', 'fileSystem', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage', 'notifications']);
+  const s = session.defaultSession, ok = new Set(['media', 'fileSystem', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage', 'notifications', 'display-capture']);
   s.setPermissionRequestHandler(async (_, what, done, d) => {
     if (!ok.has(what) || !ours(d.requestingUrl)) return done(false);
     // Der Mac fragt für Kamera und Mikrofon selbst noch einmal nach. Mit der nachgestellten Kamera der Tests nicht nötig
@@ -39,6 +39,14 @@ function rights() {
     done(true);
   });
   s.setPermissionCheckHandler((_, what, origin) => ok.has(what) && ours(origin));
+  // Bildschirm aufnehmen. Neuere Macs zeigen ihre eigene Auswahl, sonst fragen wir bei mehreren Bildschirmen, welcher gemeint ist
+  s.setDisplayMediaRequestHandler(async (r, done) => {
+    const none = () => { try { done(null) } catch {} };
+    if (!ours(r.securityOrigin || r.frame?.url)) return none();
+    const L = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).catch(() => []); if (!L.length) return none();
+    const n = L.length < 2 ? 0 : (await dialog.showMessageBox(win, { type: 'question', message: 'Welchen Bildschirm aufnehmen?', buttons: [...L.map((_, i) => `Bildschirm ${i + 1}`), 'Abbrechen'], cancelId: L.length })).response;
+    if (L[n]) done({ video: L[n] }); else none();
+  }, { useSystemPicker: true });
   // Fertige Videos landen ohne Nachfrage in den Downloads, wie im Browser
   s.on('will-download', (_, item) => {
     const { name, ext } = path.parse(item.getFilename()), dir = app.getPath('downloads'); let f = path.join(dir, name + ext);

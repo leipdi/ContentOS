@@ -400,3 +400,15 @@ test('Untertitel als Datei: ganze Sätze, Tempo, Übersetzung passt auch nach de
   const r = await call(s, 'subtitles', { id: 'a', lang: 'en' }); assert.equal(r.zeilen[0].text, 'Hallo zusammen.'); const t = await call(s, 'subtitles', { id: 'a', lang: 'en', lines: [{ nr: 0, text: 'Hi everyone.' }], show: true }); assert.equal(t.zeilen[0].uebersetzung, 'Hi everyone.'); assert.equal(t.im_bild, true);
   const p = await s.get('posts', 'a'); assert.deepEqual([p.subs.en['Hallo zusammen.'], p.edit.E.lang, /^mcp-/.test(p.edit.rev)], ['Hi everyone.', 'en', true]); assert.match((await call(s, 'subtitles', { id: 'a', lang: 'en', lines: [{ nr: 99, text: 'x' }] })).fehler, /gibt es nicht/); assert.match((await call(s, 'subtitles', { id: 'b', lang: 'en' })).fehler, /keinen Schnitt/);
 });
+test('Bildschirm läuft mit: Schnitte gelten auch dort, andere Clips liegen darüber, Claude kürzt ihn nur', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), m = { id: 'm', kind: 'video', f: 's.webm', name: 'Bildschirm', s: 0, t: 0, d: 10, a: 0, len: 9.8, how: 'halb', mit: true }, seg = (a, b, on = true) => ({ s: 0, a, b, on }), go = (L, S, ord) => J(Edit.cover(L, Edit.plan(S, ord)).map(o => [o.b.id, o.at, o.dur, o.a]));
+  assert.deepEqual(go([m], [seg(0, 2), seg(2, 5, false), seg(5, 10)]), [['m', 0, 2, 0], ['m', 2, 5, 5]]);
+  assert.deepEqual(go([m], [seg(0, 4), seg(4, 10)]), [['m', 0, 10, 0]], 'ohne Lücke ein Stück');
+  const k = { id: 'k', kind: 'bild', src: 'x', s: 0, t: 3, d: 2, how: 'voll' }; assert.deepEqual(go([m, k], [seg(0, 10)]).map(o => o.slice(0, 3)), [['m', 0, 3], ['k', 3, 2], ['m', 5, 5]]); assert.deepEqual(go([k], [seg(0, 10)]), [['k', 3, 2, null]]);
+  assert.deepEqual(go([{ ...m, len: 6 }], [seg(0, 10)]), [['m', 0, 6, 0]], 'endet er deutlich früher, bist wieder du zu sehen');
+  assert.deepEqual(J(Edit.part(m, 4, 7)), { ...m, t: 4, d: 3, a: 4 });
+  const words = 'eins zwei drei vier fünf'.split(' ').map((w, i) => ({ w, s: 0, a: i * 2, b: i * 2 + 1.5 })), e = { words, segs: [seg(0, 10)], cuts: [], ov: [], br: [m], E: {} }, D = { GFX: [], STYLES: {}, id: () => 'n' };
+  let r = Edit.direct(e, { clips: [{ id: 'm', at: 1, to: 2, how: 'ganz' }] }, D); assert.deepEqual(J(r.edit.br[0]), { ...m, t: 1.95, d: 3.6, a: 1.95, how: 'ganz' });
+  r = Edit.direct(e, { clips: [{ id: 'm', start: 4 }] }, D); assert.equal(r.edit.br[0].a, 0); assert.equal(r.log.length, 1);
+  assert.equal(Edit.clip({ ...e, heard: true }, 2, 3, { id: () => 'n', from: 'lang', hook: '' }).br.length, 1, 'kommt mit in kurze Videos');
+});

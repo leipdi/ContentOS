@@ -351,6 +351,26 @@ test('Untertitel: als Datei speichern, Claude übersetzt, prüfen, im Bild zeige
   await page.evaluate(o => { Object.assign(X, o); X.E.lang = ''; keepEdit(); const p = S.posts[X.id]; delete p.subs; save('posts', p); EA.et('text') }, keep); await until('Nicht aufgeräumt', () => read('posts', id), p => !p.subs && !p.edit.E.lang);
 });
 
+test('Bildschirm aufnehmen: läuft mit der Kamera mit, macht jeden Schnitt mit, lässt sich teilen, geht auch ohne Kamera', async () => {
+  const vorher = await page.evaluate(() => X.id), neu = async t => { await page.click('#quickbtn'); await page.fill('#qd', t); await page.click('#dlg form button.pri'); const { id } = await until('Idee nicht gespeichert', () => post(t), Boolean); await page.goto(`http://localhost:${port}/#p-${id}`); await stage('aufnahme'); return id };
+  const dreh = async () => { await page.click('#recb'); await page.waitForSelector('.cam.on'); await page.waitForTimeout(3500); await page.click('#recb'); await page.waitForSelector('.tk .has') };
+  const id = await neu('Am Bildschirm zeigen'), liste = () => JSON.parse(fs.readFileSync(path.join(data, 'aufnahmen', id, 'liste.json'), 'utf8'));
+  await page.click('[data-a="cam"]'); await page.click('#scrb:has-text("Bildschirm dazu")'); await page.waitForSelector('#scrv:not([hidden])'); await dreh();
+  const L = await until('Bildschirm nicht abgelegt', async () => fs.existsSync(path.join(data, 'aufnahmen', id, 'liste.json')) ? liste() : {}, l => l.takes?.[0]?.schirm); assert.ok(L.zusatz[L.takes[0].schirm.file].size > 1000);
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); let e = (await until('Bildschirm liegt nicht im Schnitt', () => read('posts', id), p => p.edit?.br?.length === 1)).edit; assert.deepEqual([e.br[0].mit, e.br[0].how, e.br[0].t], [true, 'halb', 0]);
+  // Beide Aufnahmen dauern gleich lang, sonst läuft das Bild der Stimme davon
+  await page.waitForFunction(() => Covers.placed(pl()).length); const [film, scr] = await page.evaluate(() => [X.srcs[0].dur, X.bm.get(X.br[0].f).dur]); assert.ok(Math.abs(film - scr) < .35, `${film} ${scr}`);
+  // Mitten heraus geschnitten: Der Bildschirm springt an derselben Stelle weiter
+  const c = await page.evaluate(() => { const d = X.srcs[0].dur; X.cuts = []; X.segs = [{ s: 0, a: 0, b: 1, on: true }, { s: 0, a: 1, b: 2, on: false }, { s: 0, a: 2, b: d, on: true }]; X.env = null; keepEdit(); edDraw(); return Covers.placed(pl()).map(o => [o.at, o.a]) }); assert.deepEqual(c, [[0, 0], [1, 2]]);
+  await page.click('[data-a="et"][data-id="clips"]'); await page.click('[data-a="brsel"]'); await page.evaluate(() => seekTo(.6)); await page.click('[data-a="brsplit"]'); await page.click('[data-a="brdel"]');
+  e = (await until('Teilen nicht gespeichert', () => read('posts', id), p => p.edit.br?.length === 1 && p.edit.br[0].d < 1)).edit; assert.ok(Math.abs(e.br[0].d - .6) < .05); await page.click('#toast button'); await until('Nicht zurückgeholt', () => read('posts', id), p => p.edit.br?.length === 2);
+  const r = await page.evaluate(async () => { await Covers.ready(); const r = await Cut.render(X.srcs, X.segs, env(), { W: 270, H: 480 }); return [r.dur, Cut.total(pl())] }); assert.ok(Math.abs(r[0] - r[1]) < 1.2, String(r));
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.br.length === 2 && Covers.placed(pl()).length);
+  // Ohne Kamera: der Bildschirm ist selbst das Video und bleibt ganz zu sehen
+  const b = await neu('Nur der Bildschirm'); await page.click('[data-a="scronly"]'); await page.waitForSelector('#camctl:not([hidden])'); assert.equal(await page.isVisible('#scrb'), false); await dreh(); await until('Nicht gemerkt', () => read('posts', b), p => p.schirm === true);
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); const q = (await until('Schnitt fehlt', () => read('posts', b), p => p.edit)).edit; assert.deepEqual([q.E.fit, q.br], ['fit', undefined]);
+  await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && X.srcs.length, vorher, { timeout: 30000 });
+});
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');

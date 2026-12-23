@@ -15,14 +15,14 @@ const Medien=(()=>{
   const file=async(id,b,again)=>!again&&known.get(b)?.[id]||(mark(b,id,(await send(id,b)).file),known.get(b)[id]);
   // Ablegen. Fehlt eine Datei, die schon da sein müsste, wird sie noch einmal übertragen
   async function store(id,make){try{return await put(id,await make(false))}catch(e){if(e?.code!=="fehlt")throw e;return put(id,await make(true))}}
-  const takesOf=(id,T)=>async again=>{const takes={};for(const[k,t]of Object.entries(T||{}))takes[k]={file:await file(id,t.blob,again),len:t.len};return{takes}};
+  const takesOf=(id,T)=>async again=>{const takes={};for(const[k,t]of Object.entries(T||{}))takes[k]={file:await file(id,t.blob,again),len:t.len,...(t.screen?{schirm:{file:t.screen.f,len:t.screen.len}}:{})};return{takes}};
   const oneOf=(id,k,blob,name)=>async again=>({[k]:{file:await file(id,blob,again),name}});
   const voice=k=>k.startsWith("v-")?k.slice(2):"";
   return{
     on,busy:()=>busy>0,
     async get(k){const v=voice(k),id=v||k;return turn(id,async()=>{
       const L=await list(id);if(v)return L.stimme?{blob:await load(id,L.stimme)}:box.get(k);
-      const T={};for(const[i,x]of Object.entries(L.takes||{}))try{T[i]={blob:await load(id,x),len:x.len}}catch{console.warn("Aufnahme fehlt:",id,x.file)}
+      const T={};for(const[i,x]of Object.entries(L.takes||{}))try{T[i]={blob:await load(id,x),len:x.len,...(x.schirm?{screen:{f:x.schirm.file,len:x.schirm.len}}:{})}}catch{console.warn("Aufnahme fehlt:",id,x.file)}
       return L.takes?T:box.get(k)}).catch(e=>{console.warn(e);return box.get(k)})},
     set(k,x){const v=voice(k),id=v||k;return job(()=>turn(id,async()=>{await store(id,v?oneOf(id,"stimme",x.blob):takesOf(id,x));await box.del(k)}))},
     del(k){const v=voice(k),id=v||k;return job(()=>turn(id,async()=>{await put(id,v?{stimme:null}:{takes:{}});await box.del(k)}))},
@@ -33,7 +33,7 @@ const Medien=(()=>{
     async addClip(id,blob,name,len){if(!on()){const k="c-"+uid();await box.set(k,{blob});return k}return job(()=>turn(id,async()=>{const f=(await send(id,blob)).file;await put(id,{zusatz:{[f]:{len,name}}});return f}))},
     async getClip(id,f){if(f.startsWith("c-")){const x=await box.get(f);if(!x)throw{code:"fehlt"};return x.blob}return load(id,{file:f})},
     // Aufräumen: was kein Schnitt mehr benutzt, kommt in den Papierkorb
-    async tidyClips(id,used){if(!on())return;const L=await list(id),weg=Object.keys(L.zusatz||{}).filter(f=>!used.has(f));if(weg.length)await turn(id,()=>put(id,{zusatz:Object.fromEntries(weg.map(f=>[f,null]))}))},
+    async tidyClips(id,used){if(!on())return;const L=await list(id);for(const t of Object.values(L.takes||{}))if(t.schirm)used.add(t.schirm.file);const weg=Object.keys(L.zusatz||{}).filter(f=>!used.has(f));if(weg.length)await turn(id,()=>put(id,{zusatz:Object.fromEntries(weg.map(f=>[f,null]))}))},
     // Schreibt schon beim Aufnehmen mit. Bricht etwas ab, ist alles bis dahin auf der Festplatte
     live(id,teil,mime){
       let at=0,f="",broken=false,line=turn(id,()=>send(id,new Blob([],{type:mime}),"?teil="+teil)).then(r=>f=r.file);line=line.catch(()=>{broken=true});

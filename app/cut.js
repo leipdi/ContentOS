@@ -112,7 +112,7 @@ function frame(c,W,H,E,t,pl,vid,top){ // E: Einstellungen, vid: Video-Element od
  if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);badge(c,W,H,E,t);return}
  const G=E.gfx||[],g=G.find(g=>t>=g.at&&t<g.at+g.dur),gt=g?t-g.at:0,cover=g?.voll?smooth(gt/.28)*(1-smooth((gt-g.dur+.24)/.24)):0,u=Math.min(W,H)/1080;
  const o=over(E,t),om=o&&asPic(top),on=om?.w?o:null,tall_=H>=W;
- if(cover<1&&on){const b=on.b,q=(t-on.at)/Math.max(.1,on.dur),gr=GRADES[E.grade]?.[1]||"",half=b.how==="halb",fit=b.how==="ganz"||half&&b.kind==="bild",z=b.move?(fit?.92+.08*q:1+.09*q):1,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
+ if(cover<1&&on){const b=on.b,q=(t-on.at)/Math.max(.1,on.dur),gr=GRADES[E.grade]?.[1]||"",half=b.how==="halb",fit=b.how==="ganz"||half&&(b.kind==="bild"||b.mit),z=b.move&&!b.mit?(fit?.92+.08*q:1+.09*q):1,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
   const w=half&&!tall_?W/2:W,h=half&&tall_?H/2:H;lay(c,om,0,0,w,h,{fit,fx:b.fx,fy:b.fy,z,gr});
   if(half&&m?.w){const p=pl[at(pl,t)],[fx,fy]=aimed(E,p,t,m,w,h,E.scale||1);lay(c,m,W-w,H-h,w,h,{fx,fy,z:E.scale||1,gr:tuned(E,p)});tint(c,E,p,W-w,H-h,w,h)}
   if(E.grade==="kino"){const k=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,k);c.fillRect(0,H-k,W,k)}}
@@ -201,7 +201,7 @@ function mix(srcs,pl,E,len,music){
  const sp=E.speed||1;let n=Math.ceil(len*RATE),vol=E.level!==false?levels(srcs,pl):null,k=vol?1.4:1,L=new Float32Array(n),R=new Float32Array(n),fade=Math.round(.006*RATE);
  for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const v=vol?.[p.s]??1,c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);for(let i=0;i<m;i++){const g=v*Math.min(1,i/fade,(m-i)/fade);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
  // Ton der eingeblendeten Clips, wenn er gewünscht ist
- for(const o of E.bro||[]){const a=o.m?.audio;if(!a||!o.b.vol)continue;const A=[0,1].map(j=>a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(Math.round((o.b.a||0)*a.sampleRate),Math.round(((o.b.a||0)+o.dur)*a.sampleRate))),l=vol?lufs(A):-Infinity,v=o.b.vol*(isFinite(l)?clamp(10**((LOUD-l)/20),.2,4):1),o0=Math.round(o.at*RATE),m=Math.min(A[0].length,n-o0),fd=RATE*.03;for(let i=0;i<m;i++){const g=v*Math.min(1,i/fd,(m-i)/fd);L[o0+i]+=A[0][i]*g;R[o0+i]+=A[1][i]*g}}
+ for(const o of E.bro||[]){const a=o.m?.audio;if(!a||!o.b.vol)continue;const A=[0,1].map(j=>a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(Math.round((o.a??o.b.a??0)*a.sampleRate),Math.round(((o.a??o.b.a??0)+o.dur)*a.sampleRate))),l=vol?lufs(A):-Infinity,v=o.b.vol*(isFinite(l)?clamp(10**((LOUD-l)/20),.2,4):1),o0=Math.round(o.at*RATE),m=Math.min(A[0].length,n-o0),fd=RATE*.03;for(let i=0;i<m;i++){const g=v*Math.min(1,i/fd,(m-i)/fd);L[o0+i]+=A[0][i]*g;R[o0+i]+=A[1][i]*g}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
  if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=(E.musicVol??.12)*k;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
  if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...(E.snd||[]),...turns(E,pl)],(E.sfxVol??.4)*k,sp);
@@ -250,7 +250,7 @@ async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast,to
  const V={samples:[],desc:null};let err=null;const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description){V.desc=bytes(m.decoderConfig.description)}const b=new Uint8Array(ch.byteLength);ch.copyTo(b);V.samples.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
  let n=0;const N=Math.round(len*fps);
  // from: Beginn des Stücks. Das erste Bild danach liegt durchs Runden manchmal knapp davor und bekäme sonst noch Untertitel und Zoom des alten Stücks
- const topAt=async t=>{const o=t<T?over(E,t):null;if(!o)return null;if(o.m.img)return o.m.img;let r=tops.get(o.m);if(!r)tops.set(o.m,r=await reader(o.m));return r.at(Math.min(o.m.dur-.02,(o.b.a||0)+Math.max(0,t-o.at)))};
+ const topAt=async t=>{const o=t<T?over(E,t):null;if(!o)return null;if(o.m.img)return o.m.img;let r=tops.get(o.m);if(!r)tops.set(o.m,r=await reader(o.m));return r.at(Math.min(o.m.dur-.02,(o.a??o.b.a??0)+Math.max(0,t-o.at)))};
  const put=async(v,from=0)=>{const t=Math.max(from,n/fps),top=E.bro?.length?await topAt(t):null;frame(c,W,H,E,t,pl,v,top);const f=new VideoFrame(cv,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:n%60===0});f.close();n++;if(n%6===0)onp(n/N*.96)};
  const drain=async m=>{while(enc.encodeQueueSize>m)await new Promise(r=>setTimeout(r,5))};
  if(fast)for(const p of pl){const e=Math.round((p.at+p.len)*fps);while(n<e){await put(await fast[p.s].at(Math.min(p.b-.004,p.a+n/fps-p.at)),p.at);if(enc.encodeQueueSize>6)await drain(3);if(n%12===0)await new Promise(r=>setTimeout(r));if(stop()){enc.close();return null}if(err)throw err}}
