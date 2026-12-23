@@ -449,3 +449,5 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 .tx i.sel,.tx i.sel:hover{background:var(--act);color:var(--onact)}.focus h2.long{font-size:clamp(23px,2.3vw,31px)}
 /* Was nicht mehr in die Zeile passt, rutscht ganz weg statt halb abgeschnitten dazustehen */
 .dc .card em:has(.lg){flex-wrap:wrap;height:18px;overflow:hidden}
+.mxt{display:grid;grid-auto-flow:column;grid-template:repeat(var(--z),auto)/minmax(90px,max-content) repeat(var(--n),minmax(0,1fr));gap:8px 12px;align-items:center;margin-top:18px}.mxt>span{font-size:14px}.mxt h3{margin:0;min-width:0;font-size:15px}.mxt input{width:100%;min-width:0}
+@container view (max-width:700px){.mxt{gap:8px;grid-template-columns:88px repeat(var(--n),minmax(0,1fr))}.mxt h3{font-size:12px;gap:4px;flex-direction:column}.mxt>span{font-size:13px}.mxt input{padding-inline:8px}}
