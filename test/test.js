@@ -158,6 +158,9 @@ test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   const r = Edit.direct(e, { remove: [[0, 2], [90, 95]], strong: [5], style: 'kino', graphics: [{ at: 5, tpl: 'zahl', v: { num: '30', unit: 'Tage' } }, { at: 6, tpl: 'hook', v: {} }, { at: 1, tpl: 'zahl', v: {} }, { at: 9, tpl: 'bild', v: {} }, { at: 9, tpl: 'gibtsnicht', v: {} }] }, { GFX, STYLES, id });
   assert.equal(r.edit.ov.length, 1); assert.equal(r.log.length, 5); assert.equal(r.edit.E.capStyle, 'fein'); assert.equal(e.ov.length, 0, 'Original bleibt unberührt'); assert.match(Edit.transcript(r.edit), /~Ich\[0\] habe,\[1\] äh,\[2\]~ ich\[3\]/);
   assert.equal(Edit.direct(e, { turn: 'schwenk' }, { GFX, STYLES, id }).edit.E.turn, 'schwenk'); const bad = Edit.direct(e, { turn: 'salto' }, { GFX, STYLES, id }); assert.ok(!bad.edit.E?.turn); assert.match(bad.log[0], /salto/);
+  // Zu kurz zum Lesen wird länger, dicht aufeinander wird die frühere Grafik kürzer statt die zweite zu verlieren
+  const W2 = Array.from({ length: 20 }, (_, i) => ({ w: 'Wort', s: 0, a: i, b: i + .8 })), e2 = { words: W2, segs: [{ s: 0, a: 0, b: 20, on: true }], ov: [], cuts: [], E: {} }, h = (at, d, text) => ({ at, d, tpl: 'hook', v: { text } });
+  assert.deepEqual(J(Edit.direct(e2, { graphics: [h(1, 5, 'Eins'), h(4, 3, 'Zwei')] }, { GFX, STYLES, id }).edit.ov.map(o => [o.t, o.d])), [[.9, 2.9], [3.9, 3]]); assert.ok(Edit.direct(e2, { graphics: [h(1, 1, 'Das hier sind ganz schön viele Wörter für eine Sekunde')] }, { GFX, STYLES, id }).edit.ov[0].d > 3);
   const all = Edit.direct(e, { remove: [[0, e.words.length - 1]] }, { GFX, STYLES, id }); assert.ok(all.edit.segs.some(g => g.on), 'nie alles löschen');
 });
 // Gesprochener Text mit Zeiten: jedes Wort 0,4 Sekunden, nach „/“ zwei Sekunden Pause
@@ -211,7 +214,7 @@ test('Video aus Grafiken: aus dem Skript bauen, prüfen, an die Stimme anpassen'
 test('MCP: Video aus Grafiken lesen und bauen', async () => {
   const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { project: 'p', title: 'A', beats: [{ k: 'Hook', x: 'Los geht es' }] });
   const g = await call(s, 'graphics_video', { id: 'a' }); assert.deepEqual(g.szenen, []); assert.ok(g.vorlagen.some(x => x.startsWith('plakat'))); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'nix', v: {} }] })).fehler, /gibt es nicht/);
-  const r = await call(s, 'graphics_video', { id: 'a', feel: 'knall', scenes: [{ tpl: 'plakat', v: { text: 'Los\ngeht\nes' }, d: 2.5 }, { tpl: 'ende', v: { text: 'Bis bald' }, bg: 'accent' }] }); assert.equal(r.gespeichert.laenge_sekunden, 6); const f = (await s.get('posts', 'a')).film; assert.equal(f.on, true); assert.equal(f.feel, 'knall'); assert.equal(f.scenes[1].bg, 'accent');
+  const r = await call(s, 'graphics_video', { id: 'a', feel: 'knall', scenes: [{ tpl: 'plakat', v: { text: 'Los\ngeht\nes' }, d: 2.5 }, { tpl: 'ende', v: { text: 'Bis bald' }, bg: 'accent' }] }); assert.equal(r.gespeichert.laenge_sekunden, 5.4); const f = (await s.get('posts', 'a')).film; assert.equal(f.on, true); assert.equal(f.feel, 'knall'); assert.equal(f.scenes[1].bg, 'accent');
   await call(s, 'graphics_video', { id: 'a', trans: 'kreis' }); assert.equal((await s.get('posts', 'a')).film.scenes.length, 2); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'plakat', v: { text: 3 } }] })).fehler, /string erwartet/);
 });
 
