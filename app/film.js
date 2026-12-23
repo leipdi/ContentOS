@@ -12,7 +12,7 @@ const reading=(text,min=2)=>r1(clamp(words(text).length/2.6+.9,min,9));
 function scene(o,GFX,id){
  const t=GFX[o?.tpl];if(!t)throw Error(`Grafik "${o?.tpl}" gibt es nicht. Möglich: ${Object.keys(GFX).join(", ")}`);
  const v={};for(const[k,,ty,df]of t.fields){const x=String(o.v?.[k]??"").slice(0,FIELD);v[k]=ty.startsWith("select:")?(ty.slice(7).split(",").includes(x)?x:df):x}
- return{id:o.id||id(),tpl:o.tpl,v,d:r1(clamp(Number(o.d)||t.dur,1,15)),bg:BGS[o.bg]?o.bg:"main",...(o.back?{back:String(o.back)}:{}),...(TRANS[o.trans]?{trans:o.trans}:{}),...(typeof o.snd==="string"?{snd:o.snd}:{})}}
+ return{id:o.id||id(),tpl:o.tpl,v,d:r1(clamp(Number(o.d)||t.dur,1,15)),bg:BGS[o.bg]?o.bg:"main",...(o.back?{back:String(o.back)}:{}),...(TRANS[o.trans]?{trans:o.trans}:{}),...(typeof o.snd==="string"?{snd:o.snd}:{}),...(o.say?{say:String(o.say).slice(0,FIELD)}:{})}}
 /* Wann läuft welche Szene? */
 function plan(scenes){let t=0;return(scenes||[]).map(s=>{const r={s,at:t,len:s.d};t+=s.d;return r})}
 const total=scenes=>(scenes||[]).reduce((a,s)=>a+s.d,0);
@@ -21,8 +21,9 @@ const at=(L,t)=>{for(let i=L.length-1;i>=0;i--)if(t>=L[i].at-1e-6)return i;retur
 function fit(scenes,len){let k=len/Math.max(.1,total(scenes)),out=scenes;for(let i=0;i<4;i++){out=scenes.map(s=>({...s,d:clamp(s.d*k,1,15)}));const d=total(out);if(Math.abs(d-len)<.05)break;k*=len/d}return out.map(s=>({...s,d:Math.round(s.d*100)/100}))}
 // Karussell als Video: jede Folie steht so lange, wie man zum Lesen braucht
 const slides=texts=>plan(texts.map(t=>({d:reading(t,2.2)})));
-// Was zu einer Szene gesprochen wird. Zusammenfassung und Schlusskarte laufen ohne Stimme
-const SILENT=["liste","ende"],spoken=s=>SILENT.includes(s.tpl)?"":String(s.v?.text||"").replace(/\[[^\]]*\]/g," ").split(/\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x)).join(" ");
+// Was zu einer Szene gesprochen wird. say steht dort, wo die Grafik den Satz anders zeigt.
+// Zusammenfassung und Schlusskarte laufen ohne Stimme
+const SILENT=["liste","ende"],spoken=s=>(s.say?s.say:SILENT.includes(s.tpl)?"":String(s.v?.text||"")).replace(/\[[^\]]*\]/g," ").split(/\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x)).join(" ");
 /* Jede Szene beginnt, wenn ihr Satz gesprochen wird. times: [{a,b}] je Wort, in der Reihenfolge der Szenentexte */
 function sync(scenes,times){
  const n=scenes.map(s=>words(spoken(s)).length);if(!times.length||times.length!==n.reduce((a,b)=>a+b,0))return null;
@@ -38,9 +39,18 @@ function sentences(text){return String(text||"").replace(/\[[^\]]*\]/g," ").spli
  const P=s.split(/(?<=[,;:–])\s+/);let best=0,d=1e9,c=0;P.slice(0,-1).forEach((p,i)=>{c+=words(p).length;const x=Math.abs(c-n/2);if(x<d&&c>3&&n-c>3){d=x;best=i+1}});if(!best)return[s];const a=P.slice(0,best).join(" ").replace(/[,;:–]$/,""),b=P.slice(best).join(" ");return[a,b[0].toUpperCase()+b.slice(1)]})}
 const NUM=/(?:^|\s)(\d+(?:\.\d{3})*(?:,\d+)?)\s*(%|€|[\p{Lu}][\p{L}-]+|Prozent|Mal|mal)/u;
 const ORD=/^(erstens|zweitens|drittens|viertens|fünftens|punkt \d+|schritt \d+)\b[:,.]?\s*/i;
+// Manche Sätze verraten, welche Grafik sie brauchen. Nur eindeutige Muster, sonst lieber schlichter Text
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s,trim=s=>s.trim().replace(/[.!,;:]+$/,"").trim();
+function shape(s){let m;
+ if(m=s.match(/(\d{1,2}) von (\d{1,2})(?![\d.,])\s+(.+)/u)){const a=+m[1],b=+m[2];if(a<=b&&b>=2&&b<=20)return{tpl:"anteil",v:{num:m[1],of:m[2],text:cap(trim(m[3]))}}}
+ if(m=s.match(/\bvon (\d+(?:\.\d{3})*(?:,\d+)?)\s*(%|€|[\p{Lu}][\p{L}-]+)? auf (\d+(?:\.\d{3})*(?:,\d+)?)\s*(%|€|[\p{Lu}][\p{L}-]+)?/u)){const unit=m[4]||m[2]||"";return{tpl:"balken",v:{text:/^[%€]?$/.test(unit)||/^(Prozent|Euro)$/.test(unit)?"Vorher und nachher":unit,items:`Vorher ${m[1]}\nNachher ${m[3]}`,unit:unit==="Prozent"?"%":unit==="Euro"?"€":/^[%€]$/.test(unit)?unit:""}}}
+ if((m=s.match(/^([^:]{3,60}):\s+(.+)$/))&&/,/.test(m[2])){const L=trim(m[2]).split(/\s*,\s*|\s+und\s+/).map(trim).filter(Boolean);if(L.length>=3&&L.length<=6&&L.every(x=>words(x).length<=4))return{tpl:"liste",v:{text:trim(m[1]),items:L.map(cap).join("\n")}}}
+ if((m=s.match(/^Nicht (.+?), sondern (.+)$/u))&&words(m[1]).length<=8&&words(m[2]).length<=10&&words(m[1]).length>1)return{tpl:"mythos",v:{text:cap(trim(m[1])),sub:cap(trim(m[2]))}};
+ if((m=s.match(/^[„"“]([^„"“”]{8,140})[“”"][.!]?$/u)))return{tpl:"zitat",v:{text:m[1].trim(),sub:""}};
+ return null}
 /* Aus dem Skript einen ersten Entwurf bauen, ohne KI */
 function auto(p,GFX,id,end={}){
- const out=[],put=(tpl,v,d,bg)=>{if(out.length<MAX-1)out.push(scene({tpl,v,d,bg},GFX,id))},norm=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+ const out=[],put=(tpl,v,d,bg,say)=>{if(out.length<MAX-1)out.push(scene({tpl,v,d,bg,say},GFX,id))},norm=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
  const hook=p.hook||p.title||"";if(hook)put("hook",{text:hook,mark:mark(hook)},reading(hook,2.5));
  const B=(p.beats||[]).filter(b=>String(b.x||"").trim());let n=0,quiet=0;const points=[];
  B.forEach((b,bi)=>{
@@ -48,6 +58,7 @@ function auto(p,GFX,id,end={}){
   const num=ORD.test(b.k||"")||ORD.test(S[0]||"")?++n:0;
   S.forEach((s,i)=>{
    if(num&&!i){const t=s.replace(ORD,"").replace(/[.!]$/,"");const T=t[0]?.toUpperCase()+t.slice(1);points.push(T);put("punkt",{num:String(num),text:T},reading(s,2.4),"accent");return}
+   const g=shape(s);if(g&&GFX[g.tpl])return put(g.tpl,g.v,reading(s,GFX[g.tpl].dur),"",s);
    const w=words(s).length,m=s.match(NUM),year=m&&/^(19|20)\d\d$/.test(m[1]);
    if(m&&!year&&w<=12)return put("zahl",{num:m[1],unit:/^prozent$/i.test(m[2])?"%":m[2],text:s},reading(s,3));
    if(/\?["“”]?$/.test(s))return put("hook",{text:s,mark:""},reading(s,2.4),"accent");
@@ -68,5 +79,5 @@ function direct(film,d,{GFX,id}){
  if(d.trans)TRANS[d.trans]?f.trans=d.trans:log.push(`Übergang "${d.trans}" gibt es nicht. Möglich: ${Object.keys(TRANS).join(", ")}`);
  if(Array.isArray(d.scenes)){const S=[];for(const x of d.scenes.slice(0,MAX))try{if(GFX[x.tpl]&&needsPic(GFX[x.tpl])&&!x.v?.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}S.push(scene(x,GFX,id))}catch(e){log.push(e.message)}if(d.scenes.length>MAX)log.push(`Nur die ersten ${MAX} Szenen übernommen`);if(S.length)f.scenes=S;else log.push("Keine gültige Szene, der Film bleibt, wie er war")}
  return{film:f,log}}
-return{FORMATS,BGS,TRANS,FEELS,TR,MAX,scene,plan,total,at,fit,slides,spoken,sync,mark,sentences,reading,auto,direct};
+return{FORMATS,BGS,TRANS,FEELS,TR,MAX,scene,plan,total,at,fit,slides,spoken,sync,shape,mark,sentences,reading,auto,direct};
 })();
