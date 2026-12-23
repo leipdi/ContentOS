@@ -22,7 +22,8 @@ const kept=(segs,w)=>{const m=(w.a+w.b)/2;return segs.some(g=>g.on&&g.s===w.s&&m
 function wordRanges(words,i,j,on){
  const R=[];
  for(let k=i;k<=j;k++){const w=words[k];if(!w)continue;const p=words[k-1],n=words[k+1],ps=p?.s===w.s?p:null,ns=n?.s===w.s?n:null;
-  const a=Math.max(ps?ps.b:0,w.a-.06),b=ns?(on?Math.min(ns.a,w.b+.1):Math.max(w.b,ns.a-.05)):w.b+(on?.12:.2),l=R.at(-1);
+  // Liegt davor eine Pause, geht der Schnitt bis in die Pause hinein. Sonst bleibt der Vorlauf stehen und blitzt als einzelnes Bild auf
+  const gap=ps?w.a-ps.b:1,a=Math.max(ps?ps.b:0,!on&&gap>.2?Math.max(w.a-.35,ps?ps.b+.14:0):w.a-.06),b=ns?(on?Math.min(ns.a,w.b+.1):Math.max(w.b,ns.a-.05)):w.b+(on?.12:.2),l=R.at(-1);
   if(l&&l.s===w.s&&a-l.b<.3)l.b=Math.max(l.b,b);else R.push({s:w.s,a:r3(a),b:r3(b),on:!!on})}
  return R;
 }
@@ -94,7 +95,7 @@ function units(words, segs) {
 const between = (segs, s, a, b) => segs.reduce((n, g) => g.on && g.s === s ? n + Math.max(0, Math.min(g.b, b) - Math.max(g.a, a)) : n, 0);
 const clipInfo = (words, segs, c) => ({ a: words[c.i].a, b: words[c.j].b, sec: between(segs, words[c.i].s, words[c.i].a, words[c.j].b) });
 // Wer so anfängt, setzt etwas voraus, das davor gesagt wurde
-const TIED = /^(und|aber|oder|denn|weil|also|dann|deshalb|deswegen|darum|außerdem|danach|trotzdem|dadurch|damit|dabei|dazu|davon|dafür|dagegen|sondern|er|sie|es|der|die|das|dies|diese|dieser|dieses|genau|ja|nein|okay|ähm?)$/i;
+const TIED = /^(und|aber|oder|denn|so|weil|also|dann|deshalb|deswegen|darum|außerdem|danach|trotzdem|dadurch|damit|dabei|dazu|davon|dafür|dagegen|sondern|er|sie|es|der|die|das|dies|diese|dieser|dieses|genau|ja|nein|okay|ähm?)$/i;
 // „Der größte Fehler …“ und „Das Problem …“ sind trotzdem gute Anfänge: Artikel mit Hauptwort
 const tied = (words, u) => { const [a, b, c] = [0, 1, 2].map(k => words[u.i + k]?.w || ''), up = /^[„“"]?\p{Lu}/u; return TIED.test(norm(a)) && !(/^(der|die|das|dies\w*)$/i.test(norm(a)) && (up.test(b) || up.test(c))) };
 function clips(words, segs, { min = 20, max = 60, best = 35, count = 6 } = {}) {

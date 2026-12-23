@@ -254,6 +254,15 @@ test('Grafik im Vorschaubild verschieben, Größe ändern, zurücksetzen', async
   await page.click('[data-a="ovpos"]'); await until('Platz nicht zurückgesetzt', ov, o => o.x == null && o.gr == null); await page.keyboard.press('Control+z'); await until('Rückgängig wirkt nicht', ov, o => o.gr === 1.4); await page.click('[data-a="ovdel"]'); await until('Grafik nicht entfernt', async () => (await read('posts', blitz)).edit.ov.length, n => n === 0);
 });
 
+test('Ton: ein leiser und ein lauter Clip kommen gleich laut heraus, ohne zu übersteuern', async () => {
+  const r = await page.evaluate(() => {
+    const clip = v => { const b = new AudioBuffer({ length: 48000 * 6, numberOfChannels: 1, sampleRate: 48000 }), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = i / 48000 % 1 < .7 ? Math.sin(i * .03) * v : 0; return { audio: b, dur: 6 } };
+    const L = Cut.plan([{ s: 0, a: 0, b: 6, on: true }, { s: 1, a: 0, b: 6, on: true }]), M = Cut.mix([clip(.04), clip(.6)], L, { gfx: [], sfx: false }, 12), n = 48000 * 6;
+    return { a: Cut.lufs(M.map(c => c.slice(0, n))), b: Cut.lufs(M.map(c => c.slice(n))), top: M[0].reduce((m, v) => Math.max(m, Math.abs(v)), 0) };
+  });
+  assert.ok(Math.abs(r.a - r.b) < 1 && Math.abs(r.a + 14) < 1.5 && r.top < .95, JSON.stringify(r));
+});
+
 test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {
   // Acht Sekunden Testaufnahme sind kein langes Video. Deshalb hier mit kleineren Grenzen und eigenem Text
   await page.evaluate(() => { X.heard = true; const d = X.srcs[0].dur, t = 'Warum hält das nicht? Weil es trocken ist. Der Trick ist ganz einfach. Nimm weniger davon.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); MORE.click.clips(); X.clips.list = withTitles([{ i: 0, j: 7 }, { i: 8, j: 12 }]); clipSheet() });

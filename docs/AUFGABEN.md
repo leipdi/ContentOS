@@ -60,6 +60,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Schnitt geprüft und berichtigt: keine einzelnen Bilder mehr nach gelöschten Wörtern, alle Clips gleich laut, Untertitel neben den Knöpfen der Apps, kein doppelter Hook im Video aus Grafiken
 - [x] Kleines Paket: Erinnerung zur geplanten Zeit, Papierkorb zum Ansehen und Zurückholen, Suche mit passenden Titeln zuerst, Hinweis auf neue Versionen, vier Schönheitsfehler
 - [x] Zweite Kopie mit allen Aufnahmen auf einer externen Festplatte oder in einem Cloud-Ordner, Zurückholen auf einem neuen Computer
 - [x] Aufnahmen und fertige Videos liegen als Dateien im eigenen Ordner, unterbrochene Aufnahmen werden gerettet, jeder Post behält sein fertiges Video

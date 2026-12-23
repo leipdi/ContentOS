@@ -48,19 +48,26 @@ function shape(s){let m;
  if((m=s.match(/^Nicht (.+?), sondern (.+)$/u))&&words(m[1]).length<=8&&words(m[2]).length<=10&&words(m[1]).length>1)return{tpl:"mythos",v:{text:cap(trim(m[1])),sub:cap(trim(m[2]))}};
  if((m=s.match(/^[„"“]([^„"“”]{8,140})[“”"][.!]?$/u)))return{tpl:"zitat",v:{text:m[1].trim(),sub:""}};
  return null}
+// „Kosten: 0 Euro.“ neben einer großen 0 Euro sagt alles doppelt, dann reicht „Kosten“
+const beside=(s,hit)=>{const r=s.replace(hit," ").replace(/[\s.,:;!–]+$/,"").trim();return words(r).length<=2?r:s};
 /* Aus dem Skript einen ersten Entwurf bauen, ohne KI */
 function auto(p,GFX,id,end={}){
  const out=[],put=(tpl,v,d,bg,say)=>{if(out.length<MAX-1)out.push(scene({tpl,v,d,bg,say},GFX,id))},norm=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
- const hook=p.hook||p.title||"";if(hook)put("hook",{text:hook,mark:mark(hook)},reading(hook,2.5));
- const B=(p.beats||[]).filter(b=>String(b.x||"").trim());let n=0,quiet=0;const points=[];
- B.forEach((b,bi)=>{
-  let S=sentences(b.x);if(!bi&&norm(S[0])===norm(hook))S=S.slice(1);
+ // Hat der Hook mehrere Sätze, bekommt der erste das Bild für sich. Die anderen folgen als eigene Szenen
+ const hook=p.hook||p.title||"",H=hook.split(/(?<=[.!?…])\s+/).filter(s=>/[\p{L}\p{N}]/u.test(s)),first=H[0]||"",more=H.slice(1).join(" ");if(first)put("hook",{text:first,mark:mark(first)},reading(first,2.5));
+ const B=(p.beats||[]).filter(b=>String(b.x||"").trim()).map(b=>({...b}));
+ // Meist steht der Hook auch am Anfang des Skripts, dann nicht zweimal zeigen
+ if(B[0]&&norm(B[0].x).startsWith(norm(hook))){let k=0;const n=norm(hook).length;while(k<B[0].x.length&&norm(B[0].x.slice(0,k)).length<n)k++;const r=B[0].x.slice(k);if(!/^[\p{L}\p{N}]/u.test(r))B[0].x=r.replace(/^[^\p{L}\p{N}„“"(\[]+/u,"")}
+ if(more)B.unshift({k:"",x:more});
+ let n=0,quiet=0;const points=[];
+ B.forEach(b=>{
+  const S=sentences(b.x);
   const num=ORD.test(b.k||"")||ORD.test(S[0]||"")?++n:0;
   S.forEach((s,i)=>{
    if(num&&!i){const t=s.replace(ORD,"").replace(/[.!]$/,"");const T=t[0]?.toUpperCase()+t.slice(1);points.push(T);put("punkt",{num:String(num),text:T},reading(s,2.4),"accent");return}
    const g=shape(s);if(g&&GFX[g.tpl])return put(g.tpl,g.v,reading(s,GFX[g.tpl].dur),"",s);
    const w=words(s).length,m=s.match(NUM),year=m&&/^(19|20)\d\d$/.test(m[1]);
-   if(m&&!year&&w<=12)return put("zahl",{num:m[1],unit:/^prozent$/i.test(m[2])?"%":m[2],text:s},reading(s,3));
+   if(m&&!year&&w<=12)return put("zahl",{num:m[1],unit:/^prozent$/i.test(m[2])?"%":m[2],text:beside(s,m[0])},reading(s,3));
    if(/\?["“”]?$/.test(s))return put("hook",{text:s,mark:""},reading(s,2.4),"accent");
    if(w<=6)return put("plakat",{text:s.replace(/\.$/,""),mark:mark(s)},reading(s,2.2));
    if(w>13)return put("textstelle",{text:s,mark:mark(s)},reading(s,3.5));

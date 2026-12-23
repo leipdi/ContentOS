@@ -56,7 +56,8 @@ function captions(srcs,segs,texts){
 /* Wörter in Ausgabezeit und in Zeilen gruppiert */
 function groups(words,pl,max=3){const o=[];for(const w of words){const mid=(w.a+w.b)/2,p=pl.find(p=>p.s===w.s&&mid>=p.a&&mid<=p.b);if(p)o.push({w:w.w,ref:w,a:p.at+Math.max(0,w.a-p.a),b:p.at+Math.min(p.len,w.b-p.a)})}
  const g=[];for(const w of o){const l=g.at(-1);if(l&&(l.words.length<max||l.words.length===max&&/[.!?]["“”]?$/.test(w.w)&&w.w.length<9)&&!/[.!?:]["“”]?$/.test(l.words.at(-1).w)&&l.words.map(x=>x.w).join(" ").length+w.w.length<max*7+9&&w.a-l.b<.35){l.words.push(w);l.b=w.b}else g.push({words:[w],a:w.a,b:w.b})}
- g.forEach((x,i)=>{const n=g[i+1];if(n&&n.a-x.b<.4)x.b=n.a;else x.b+=.25});return g}
+ // Ein Untertitel wechselt genau mit dem Bild und bleibt nicht über dem nächsten Stück stehen
+ const seg=t=>pl[at(pl,t+.001)];g.forEach((x,i)=>{const n=g[i+1],p=seg(x.words.at(-1).a);if(n){const q=seg(n.a);if(q&&q!==p&&n.a-q.at<.25)n.a=q.at}if(n&&n.a-x.b<.4)x.b=n.a;else x.b+=.25;const end=p?p.at+p.len:1e9;if(n&&x.b>end&&end>x.a)x.b=end});return g}
 
 /* ---------- Grafiken auf die geschnittene Zeit legen ---------- */
 // Eine Grafik hängt an einer Stelle im Original. Ist die Stelle weggeschnitten, rutscht sie auf den nächsten behaltenen Moment
@@ -114,7 +115,7 @@ function badge(c,W,H,E,t){if(!E.ad||E.ad.sec&&t>=E.ad.sec)return;const u=Math.mi
 // Ohne Projektfarbe wäre Weiß auf Weiß keine Hervorhebung, dann leuchtet sie gelb
 const capColor=E=>/^#[0-9a-f]{6}$/i.test(E.capCol||"")?E.capCol:E.P.own?E.P.accent:"#ffe04a";
 function caption(c,W,H,E,t,g,u,f,wt0){
- const P=E.P,st=E.capStyle,hi=capColor(E),hiInk=Motion.con(hi,P.main)>=4.5?P.main:Motion.on(hi),big=st==="gross",thin=st==="fein",wt=thin?600:wt0,S0=(E.capSize||78)*u*(big?1.75:1),mx=W*(big?.86:.84),cur=g.words.findLastIndex(w=>t>=w.a-.02);
+ const P=E.P,st=E.capStyle,hi=capColor(E),hiInk=Motion.con(hi,P.main)>=4.5?P.main:Motion.on(hi),big=st==="gross",thin=st==="fein",wt=thin?600:wt0,S0=(E.capSize||78)*u*(big?1.75:1),mx=W*(H>W*1.5?.76:big?.86:.84),cur=g.words.findLastIndex(w=>t>=w.a-.02);
  const it=g.words.map(w=>({w,s:E.capUp?w.w.toUpperCase():big?w.w.replace(/[.,;:]+$/,""):w.w,k:!!w.ref?.k})),M=S=>{c.font=`${wt} ${S}px ${f}`;const sp=c.measureText(" ").width*(st==="mark"?1.25:st==="etikett"?1.75:1);it.forEach(x=>{x.m=x.k&&!big&&st!=="box"&&st!=="etikett"&&!thin?1.14:1;if(x.m!==1)c.font=`${wt} ${S*x.m}px ${f}`;x.W=c.measureText(x.s).width;if(x.m!==1)c.font=`${wt} ${S}px ${f}`});return sp},len=(L,sp)=>L.reduce((a,x)=>a+x.W+sp,-sp);
  let S=S0,sp=M(S),L=[it];if(len(it,sp)>mx&&it.length>2){let b=1,d=1e9;for(let i=1;i<it.length;i++){const q=Math.abs(len(it.slice(0,i),sp)-len(it.slice(i),sp));if(q<d){d=q;b=i}}L=[it.slice(0,b),it.slice(b)]}const mw=Math.max(...L.map(l=>len(l,sp)));if(mw>mx){S*=mx/mw;sp=M(S)}
  const lh=S*1.32,y=H*(E.capY??.68)-(L.length-1)*lh*.5,e=1-(1-clamp((t-g.a)/.14,0,1))**3,ov=big?1+.12*Math.sin(Math.PI*clamp((t-g.a)/.22,0,1)):1,z=(big?.6+.4*e:["tippen","etikett","steigen"].includes(st)||thin?1:.9+.1*e)*ov;
@@ -145,14 +146,29 @@ function stretch(ch,sp){const n=ch[0].length,H=1024,W=2048,S=480,m=Math.ceil(n/s
  for(let o=0,k=0;o<m;o+=H,k++){let p=Math.round(o*sp);if(k){const t=prev+H;let best=0,bv=-1e9;const E=[];for(let i=0;i<W;i+=8)E.push(x(t+i));for(let d=-S;d<=S;d+=4){let c=0,e=1e-6;for(let i=0,j=0;i<W;i+=8,j++){const v=x(p+d+i);c+=v*E[j];e+=v*v}const q=c/Math.sqrt(e);if(q>bv){bv=q;best=d}}p+=best}for(let c=0;c<ch.length;c++){const a=ch[c],b=out[c];for(let i=0;i<W;i++)b[o+i]+=(a[p+i]||0)*win[i]}prev=p}
  for(const b of out)for(let i=0;i<H&&i<m;i++)b[i]/=Math.max(.02,win[i]);return out.map(b=>b.subarray(0,m))}
 
+/* ---------- Lautstärke ---------- */
+// Lautheit nach ITU-R BS.1770 in LUFS, so wie TikTok, Instagram und YouTube messen. Pausen zählen nicht mit
+function lufs(ch){const n=ch[0].length,B=4800,m=Math.floor(n/B),pw=new Float64Array(m);
+ for(const c of ch){let x1=0,x2=0,y1=0,y2=0,z1=0,z2=0;for(let b=0,i=0;b<m;b++){let s=0;for(const e=i+B;i<e;i++){const x=c[i],y=1.53512485958697*x-2.69169618940638*x1+1.19839281085285*x2+1.69065929318241*y1-.73248077421585*y2,z=y-2*y1+y2+1.99004745483398*z1-.99007225036621*z2;x2=x1;x1=x;y2=y1;y1=y;z2=z1;z1=z;s+=z*z}pw[b]+=s/B}}
+ const W=[];for(let i=0;i+4<=m;i++)W.push((pw[i]+pw[i+1]+pw[i+2]+pw[i+3])/4);const db=p=>-.691+10*Math.log10(p+1e-20),avg=a=>a.reduce((s,x)=>s+x,0)/a.length,A=W.filter(p=>db(p)>-70);if(!A.length)return-Infinity;const g=db(avg(A))-10;return db(avg(A.filter(p=>db(p)>=g)))}
+const LOUD=-14;
+// Jeder Clip mit Sprache wird für sich auf dieselbe Lautstärke gebracht. Clips ohne Sprache bekommen denselben Wert wie der Rest, sonst würde ihr Rauschen laut
+function levels(srcs,pl){const own=srcs.map((s,i)=>{const a=s.audio,P=pl.filter(p=>p.s===i);if(!a||!P.length)return null;const N=P.reduce((x,p)=>x+Math.round(p.len*RATE),0),ch=[...Array(2)].map(()=>new Float32Array(N));let o=0;for(const p of P){const i0=Math.round(p.a*a.sampleRate),m=Math.round(p.len*RATE);ch.forEach((c,j)=>c.set(a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(i0,i0+m),o));o+=m}
+  const db=s.db||loud(a);return{l:lufs(ch),talk:pct(db,.92)-pct(db,.08)>=8,N}}),gain=l=>clamp(10**((LOUD-l)/20),.2,10),T=own.filter(x=>x?.talk&&isFinite(x.l)),any=T.length?T:own.filter(x=>x&&isFinite(x.l));
+ if(!any.length)return null;const all=gain(any.reduce((a,x)=>a+x.l*x.N,0)/any.reduce((a,x)=>a+x.N,0));return own.map(x=>x?.talk&&isFinite(x.l)?gain(x.l):all)}
+// Spitzen kurz leiser machen statt sie abzuschneiden: in Schritten von einer Millisekunde, fünf davon im Voraus
+function limit(L,R,top=.84){const H=48,m=Math.ceil(L.length/H)+1,need=new Float32Array(m+6).fill(1);let hit=false;for(let b=0;b<m;b++){let p=0;for(let i=b*H,e=Math.min(L.length,i+H);i<e;i++)p=Math.max(p,Math.abs(L[i]),Math.abs(R[i]));if(p>top){need[b]=top/p;hit=true}}if(!hit)return;
+ const g=new Float32Array(m+1);let v=1;for(let b=0;b<=m;b++){let t=1;for(let j=-1;j<=5;j++)t=Math.min(t,need[Math.max(0,b+j)]??1);v=t<v?Math.max(t,v-(1-t)/4):Math.min(t,v+(1-v)*.012+1e-5);g[b]=v}
+ for(let b=0;b<m;b++)for(let i=b*H,j=0;j<H&&i<L.length;i++,j++){const q=g[b]+(g[b+1]-g[b])*j/H;L[i]*=q;R[i]*=q}}
+
 /* ---------- Ton mischen ---------- */
 function mix(srcs,pl,E,len,music){
- const sp=E.speed||1;let n=Math.ceil(len*RATE),L=new Float32Array(n),R=new Float32Array(n),fade=Math.round(.006*RATE);
- for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);for(let i=0;i<m;i++){const g=Math.min(1,i/fade,(m-i)/fade);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
- if(E.level!==false){let s=0,k=0;for(let i=0;i<n;i+=1){const v=L[i]*L[i];if(v>1e-5){s+=v;k++}}if(k){const g=clamp(.13/Math.sqrt(s/k),.3,8);for(let i=0;i<n;i++){L[i]*=g;R[i]*=g}}}
+ const sp=E.speed||1;let n=Math.ceil(len*RATE),vol=E.level!==false?levels(srcs,pl):null,k=vol?1.4:1,L=new Float32Array(n),R=new Float32Array(n),fade=Math.round(.006*RATE);
+ for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const v=vol?.[p.s]??1,c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);for(let i=0;i<m;i++){const g=v*Math.min(1,i/fade,(m-i)/fade);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
- if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=E.musicVol??.12;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
- if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...turns(E,pl)],E.sfxVol??.4,sp);
+ if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=(E.musicVol??.12)*k;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
+ if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...turns(E,pl)],(E.sfxVol??.4)*k,sp);
+ limit(L,R);
  for(let i=0;i<n;i++){L[i]=soft(L[i]);R[i]=soft(R[i])}return[L,R]}
 const soft=x=>Math.abs(x)<.8?x:Math.sign(x)*(.8+.19*Math.tanh((Math.abs(x)-.8)/.19));
 
@@ -190,14 +206,15 @@ async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast){
  const cfg=await videoConfig(W,H,FPS,10e6);if(!cfg)throw{code:"browser"};
  const V={samples:[],desc:null};let err=null;const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description){V.desc=bytes(m.decoderConfig.description)}const b=new Uint8Array(ch.byteLength);ch.copyTo(b);V.samples.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
  let n=0;const N=Math.round(len*fps);
- const put=v=>{frame(c,W,H,E,n/fps,pl,v);const f=new VideoFrame(cv,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:n%60===0});f.close();n++;if(n%6===0)onp(n/N*.96)};
+ // from: Beginn des Stücks. Das erste Bild danach liegt durchs Runden manchmal knapp davor und bekäme sonst noch Untertitel und Zoom des alten Stücks
+ const put=(v,from=0)=>{frame(c,W,H,E,Math.max(from,n/fps),pl,v);const f=new VideoFrame(cv,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:n%60===0});f.close();n++;if(n%6===0)onp(n/N*.96)};
  const drain=async m=>{while(enc.encodeQueueSize>m)await new Promise(r=>setTimeout(r,5))};
- if(fast)for(const p of pl){const e=Math.round((p.at+p.len)*fps);while(n<e){put(await fast[p.s].at(Math.min(p.b-.004,p.a+n/fps-p.at)));if(enc.encodeQueueSize>6)await drain(3);if(n%12===0)await new Promise(r=>setTimeout(r));if(stop()){enc.close();return null}if(err)throw err}}
- else for(const p of pl){const v=srcs[p.s].video;v.muted=true;v.playbackRate=1;await seek(v,p.a);const endN=()=>Math.round((p.at+p.len)*fps);if(n<endN())put(v);
+ if(fast)for(const p of pl){const e=Math.round((p.at+p.len)*fps);while(n<e){put(await fast[p.s].at(Math.min(p.b-.004,p.a+n/fps-p.at)),p.at);if(enc.encodeQueueSize>6)await drain(3);if(n%12===0)await new Promise(r=>setTimeout(r));if(stop()){enc.close();return null}if(err)throw err}}
+ else for(const p of pl){const v=srcs[p.s].video;v.muted=true;v.playbackRate=1;await seek(v,p.a);const endN=()=>Math.round((p.at+p.len)*fps);if(n<endN())put(v,p.at);
   await new Promise((res,rej)=>{let done=false,idle=0,lastN=n;const fin=()=>{if(done)return;done=true;clearInterval(w);v.pause();res()};
-   const step=async(_,m)=>{if(done)return;if(stop()||err)return fin();const upto=Math.min(endN(),Math.floor((p.at+m.mediaTime-p.a+.5/fps)*fps)+1);while(n<upto)put(v);if(m.mediaTime>=p.b-.5/fps||n>=endN())return fin();if(enc.encodeQueueSize>10){v.pause();await drain(3);if(!done)v.play().catch(()=>{})}v.requestVideoFrameCallback(step)};
+   const step=async(_,m)=>{if(done)return;if(stop()||err)return fin();const upto=Math.min(endN(),Math.floor((p.at+m.mediaTime-p.a+.5/fps)*fps)+1);while(n<upto)put(v,p.at);if(m.mediaTime>=p.b-.5/fps||n>=endN())return fin();if(enc.encodeQueueSize>10){v.pause();await drain(3);if(!done)v.play().catch(()=>{})}v.requestVideoFrameCallback(step)};
    const w=setInterval(()=>{if(n===lastN){if(++idle>6||v.ended)fin()}else{idle=0;lastN=n}},500);v.requestVideoFrameCallback(step);v.play().catch(rej)});
-  if(stop()){enc.close();return null}if(err)throw err;while(n<endN()){put(v);if(n%10===0)await drain(8)}}
+  if(stop()){enc.close();return null}if(err)throw err;while(n<endN()){put(v,p.at);if(n%10===0)await drain(8)}}
  while(n<N){put(null);await drain(8);if(stop()){enc.close();return null}}
  await enc.flush();enc.close();if(err)throw err;const A=srcs.some(s=>s.audio)||music?await audioTrack(mix(srcs,pl,E,len,music),len/sp):null;onp(1);
  return{blob:mux(V,A,W,H,FPS),dur:len/sp,audio:!!A,opus:!!A?.opus}}
@@ -209,5 +226,5 @@ function fcpxml(srcs,segs,name){const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":
  return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n <resources>\n  <format id="r0" frameDuration="${num}/${den}s" width="${srcs[0].w}" height="${srcs[0].h}"/>\n${srcs.map((s,i)=>`  <asset id="a${i}" name="${X(s.name)}" start="0s" duration="${q(s.dur)}" hasVideo="1" hasAudio="${s.audio?1:0}" format="r0" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="file:///${encodeURIComponent(s.name)}"/></asset>`).join("\n")}\n </resources>\n <library><event name="ContentOS"><project name="${X(name)}"><sequence format="r0" duration="${q(total(pl))}" tcStart="0s" tcFormat="NDF"><spine>\n${pl.map(p=>`  <asset-clip ref="a${p.s}" name="${X(srcs[p.s].name)}" offset="${q(p.at)}" start="${q(p.a)}" duration="${q(p.len)}" format="r0"/>`).join("\n")}\n </spine></sequence></project></event></library>\n</fcpxml>\n`}
 async function measureFps(s){const v=s.video;if(!v.requestVideoFrameCallback)return 30;const d=[];let l=null;await new Promise(r=>{const x=setTimeout(r,1500);const f=(_,m)=>{if(l!=null&&m.mediaTime>l)d.push(m.mediaTime-l);l=m.mediaTime;if(d.length>14){clearTimeout(x);r()}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f);v.play().catch(r)});v.pause();v.currentTime=0;if(d.length<4)return 30;const f=1/pct(d,.3);return[23.976,24,25,29.97,30,50,59.94,60].reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a)}
 const sample=(c,W,H,E,t,groups)=>{const g=groups.find(g=>t>=g.a-.02&&t<g.b);if(g){c.save();caption(c,W,H,E,t,g,Math.min(W,H)/1080,`"${E.P.font}","Schibsted Grotesk",sans-serif`,Motion.weight(E.P.font));c.restore()}};
-return{stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
+return{lufs,stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
 })();
