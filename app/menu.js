@@ -64,4 +64,13 @@ document.addEventListener("contextmenu",e=>{
 document.addEventListener("pointerdown",e=>{if(!PMENU.el.contains(e.target)&&!e.target.closest?.(".dots"))closeMenu()},true);
 addEventListener("resize",()=>closeMenu());addEventListener("hashchange",()=>closeMenu());
 document.addEventListener("scroll",e=>{if(!PMENU.el.contains(e.target))closeMenu()},true);
-const MA={setgo:i=>$("#set-"+i)?.scrollIntoView({behavior:calm()?"auto":"smooth",block:"start"}),pmenu:(id,b)=>{if(!PMENU.el.hidden&&PMENU.id===id)return closeMenu(true);const r=b.getBoundingClientRect();openMenu(id,r.left,r.bottom+4,b)}};
+// Schmale Leiste: nur Symbole und Titelbilder, mehr Platz für den Inhalt
+const slim=()=>{S.slim=!S.slim;ls.set("slim",S.slim);shell();drawArt()};
+addEventListener("keydown",e=>{
+  if(inSetup()||$("dialog[open]"))return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="b"){e.preventDefault();slim();return}
+  if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||!/^Arrow(Left|Right)$/.test(e.key)||!PMENU.el.hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const f=S.view==="heute"?A.week:S.view==="plan"&&S.planMode==="monat"?A.month:null;
+  if(f){e.preventDefault();f(e.key==="ArrowLeft"?-1:1)}
+});
+const MA={slim,early:()=>{S.early=true;render()},setgo:i=>$("#set-"+i)?.scrollIntoView({behavior:calm()?"auto":"smooth",block:"start"}),pmenu:(id,b)=>{if(!PMENU.el.hidden&&PMENU.id===id)return closeMenu(true);const r=b.getBoundingClientRect();openMenu(id,r.left,r.bottom+4,b)}};

@@ -214,7 +214,7 @@ button{flex-shrink:0}.beats div,.seg.tabs{flex-shrink:1}a{color:var(--act)}a.btn
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 body{font-size:15px}h1{font-size:25px;line-height:1.15;font-weight:600;letter-spacing:-.012em}h2{font-size:18px;font-weight:600}h3{font-size:15.5px;font-weight:600}.lead{font-size:16px}
 h2 .sub,h3 .sub{font-weight:400;font-size:14px;margin-left:8px}
-#app{height:100%;display:grid;grid-template:minmax(0,1fr)/240px minmax(0,1fr);background:var(--rail)}.noproj #side{display:none}.noproj #app{grid-template-columns:minmax(0,1fr)}
+#app{height:100%;display:grid;grid-template:minmax(0,1fr)/var(--side,240px) minmax(0,1fr);background:var(--rail)}.noproj #side{display:none}.noproj #app{grid-template-columns:minmax(0,1fr)}
 #side{display:flex;flex-direction:column;min-height:0;color:var(--onrail);padding:12px 10px}
 #main{outline:0;background:var(--bg);border-radius:14px;box-shadow:0 0 0 1px var(--line);margin:9px 9px 9px 0}.noproj #main{margin:0;border-radius:0}
 #top,#rail{display:flex;flex-direction:column;gap:2px}#rail{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding-top:12px}
@@ -296,6 +296,15 @@ dialog[open]{animation:in .16s ease-out}.sheet[open]{animation:side .2s cubic-be
 #p-when i{font-style:normal}.card em{overflow:hidden}.card em>*{flex:none}.card em>span{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
 @container view (min-width:900px){.novid .two:has(>.inl){grid-template-columns:minmax(0,1fr)}.novid .inl{grid-template-columns:1fr 1.4fr auto;align-items:end}.novid .inl h3{grid-column:1/-1}}
 
+/* Schmale Leiste */
+.earlybtn{display:none}
+@media(min-width:761px){.slim{--side:62px}.slim #side :is(kbd,.work-l h2,.work-l span,.work-l .more),.slim #side :is(#top,#rail)>button>span,.slim #switch summary>:not(.sw){display:none}.slim #side :is(#rail button,#top>button,summary){justify-content:center;padding-inline:0}.slim #side{padding-inline:9px}.slim .work-l{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.slim #switch summary .sw{width:26px;height:26px}}
+@media(max-width:760px){#slimbtn{display:none!important}#side #rail>button:nth-last-child(2) span{font-size:0}#side #rail>button:nth-last-child(2) span::after{content:"Mehr";font-size:13px}}
+#slimbtn{color:var(--soft)}.tint #slimbtn{color:inherit}
+@media(min-width:761px){@container view (max-width:920px){.dc .card canvas{display:none}.dc .card{padding:6px 7px}.dc .card em abbr{display:none}}}
+@container view (max-width:760px){.gen{grid-template-columns:minmax(0,1fr)}}@media(min-width:761px){@container view (max-width:760px){.dc .card b{font-size:12.5px;-webkit-line-clamp:3;hyphens:auto}.dc .st{display:none}}}
+@media(min-width:761px){.work-l{min-height:0;overflow:auto;scrollbar-width:thin}#side #rail>button{flex:none}.slim .wrap{margin-inline:auto}.wrap{width:100%}}
+
 /* Heute: rechts neben dem nächsten Post steht das Wochenziel. Monat: darüber, was noch keinen Termin hat */
 #view{container:view/inline-size}
 .today-v{grid-template-columns:minmax(0,1fr)}.free.past{background:none;color:transparent;box-shadow:inset 0 0 0 1px var(--line)}.free.past:is(:hover,:focus-visible){color:var(--soft)}
@@ -306,15 +315,16 @@ dialog[open]{animation:in .16s ease-out}.sheet[open]{animation:side .2s cubic-be
 
 @media(max-width:760px){.tray,button[data-a=tray]{display:none}.focus .row{gap:6px}.focus .row button{padding:0 12px}#side button{min-height:44px}}@media(hover:none){.sheet .row>.sub.small{display:none}}
 
-@media(min-width:1180px){#bot{position:static;box-shadow:none;width:auto;border:0;border-radius:14px;box-shadow:0 0 0 1px var(--line);margin:9px 9px 9px 0;overflow:hidden}.botopen #app{grid-template-columns:240px minmax(0,1fr) 370px}.botopen .mot{grid-template-columns:200px minmax(0,1fr) 280px}.botopen .studio{grid-template:"bz" auto "h" auto "p" auto "b" minmax(0,1fr)/minmax(0,1fr)}.botopen .sthead{border:0;padding-bottom:2px}.botopen .pages{padding:0 14px 8px}}
-@media(max-width:1000px) and (min-width:761px){#app{grid-template-columns:200px minmax(0,1fr)}#side kbd{display:none}}
+@media(min-width:1180px){#bot{position:static;box-shadow:none;width:auto;border:0;border-radius:14px;box-shadow:0 0 0 1px var(--line);margin:9px 9px 9px 0;overflow:hidden}.botopen #app{grid-template-columns:var(--side,240px) minmax(0,1fr) 370px}.botopen .mot{grid-template-columns:200px minmax(0,1fr) 280px}.botopen .studio{grid-template:"bz" auto "h" auto "p" auto "b" minmax(0,1fr)/minmax(0,1fr)}.botopen .sthead{border:0;padding-bottom:2px}.botopen .pages{padding:0 14px 8px}}
+@media(max-width:1000px) and (min-width:761px){#app{grid-template-columns:var(--side,200px) minmax(0,1fr)}#side kbd{display:none}}
 @media(max-width:760px){
  #app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#side{display:contents}#main{grid-row:2;margin:0;border-radius:0;box-shadow:none;border-block:1px solid var(--line)}
  #top{grid-row:1;flex-direction:row;padding:5px 10px;gap:4px;color:var(--onrail)}#switch{flex:1}#side #top>button{width:44px;min-height:44px;padding:0;justify-content:center;flex:none}#top>button :is(span,kbd){display:none}
- #rail{grid-row:3;flex-direction:row;gap:0;color:var(--onrail);padding:4px 4px max(4px,env(safe-area-inset-bottom));overflow:visible}#side #rail>button{flex:1;flex-direction:column;justify-content:center;gap:3px;min-height:52px;padding:4px 0;font-size:13px;text-align:center}#side #rail>button>span{flex:none}.work-l{display:none}#side #rail>button:last-child span{font-size:0}#side #rail>button:last-child span::after{content:"Mehr";font-size:13px}
+ #rail{grid-row:3;flex-direction:row;gap:0;color:var(--onrail);padding:4px 4px max(4px,env(safe-area-inset-bottom));overflow:visible}#side #rail>button{flex:1;flex-direction:column;justify-content:center;gap:3px;min-height:52px;padding:4px 0;font-size:13px;text-align:center}#side #rail>button>span{flex:none}.work-l{display:none}
  .instudio #rail,.instudio #top{display:none}.wrap{padding:18px 16px 44px}
  .next{gap:16px;align-items:flex-start}.next>canvas{width:96px;border-radius:9px}.next .pills{display:none}.focus h2{font-size:23px}.line{flex-wrap:wrap}
  .studio{grid-template:"bz" auto "h" auto "b" minmax(0,1fr) "p" auto/minmax(0,1fr)}.sthead{padding:6px 10px;border-bottom:1px solid var(--line)}.pages{padding:5px 4px max(5px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line)}.pages button{flex:1;flex-direction:column;justify-content:center;gap:5px;min-height:50px;padding:4px 0;font-size:13px}
+ .earlybtn{display:block;justify-self:start}.month:not(.all) .dc.early{display:none}.dc .d{grid-row:span 2}.next .focus>.row{gap:6px}.next .focus>.row button{padding-inline:9px;font-size:14.5px}.next .focus>.row .pri{flex:1 0 100%}
  .instudio #toast{bottom:84px}.dc{background:none;min-height:0}.dc .card{background:var(--panel)}.ed,.botopen .ed{display:flex}.edv{order:1}.tx{font-size:17px}.edp .tabs button{padding:0 9px;flex:1 0 auto}.edp .tabs{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.cover:hover canvas{transform:none}}

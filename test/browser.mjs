@@ -162,7 +162,7 @@ test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus un
 });
 
 test('Menü zu einem Post: Termin und Arbeitsstand ändern, alles lässt sich zurücknehmen', async () => {
-  const idea = 'Post aus dem Menü'; await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`);
+  const idea = 'Post aus dem Menü'; await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.waitForSelector('.ideas,.idea,#view .wrap');
   await page.keyboard.press('n'); await page.fill('#qd', idea); await page.keyboard.press('Control+Enter'); const { id } = await until('Idee nicht gespeichert', () => post(idea), Boolean);
   const row = `.idea[data-post="${id}"]`, now = () => read('posts', id);
   await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); const { date } = await until('Kein Termin gesetzt', now, p => !!p.date);
@@ -189,6 +189,14 @@ test('Darstellung: dunkel bleibt nach dem Neuladen', async () => {
   await page.goto(`http://localhost:${port}/#mehr`); await page.check('[data-mode="dark"]'); await page.reload(); await page.waitForSelector('.sets');
   assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'); await page.check('[data-mode=""]'); assert.equal(await page.getAttribute('html', 'data-theme'), null);
   await page.click('#setn button:has-text("Tastenkürzel")'); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")');
+});
+
+test('Schmale Leiste und Pfeiltasten', async () => {
+  const wide = () => page.evaluate(() => document.querySelector('#side').offsetWidth); await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="pm"][data-id="monat"]'); const full = await wide(), month = () => page.textContent('#view .head h2');
+  const now = await month(); await page.keyboard.press('ArrowRight'); assert.notEqual(await month(), now); await page.keyboard.press('ArrowLeft'); assert.equal(await month(), now);
+  await page.keyboard.press('Control+b'); assert.ok(await wide() < 80); await page.reload(); await page.waitForSelector('#slimbtn'); assert.ok(await wide() < 80);
+  await page.click('#slimbtn'); assert.equal(await wide(), full);
 });
 
 test('Claude ist da, aber nicht angemeldet: Anleitung statt Fehlermeldung, nach dem Anmelden geht es weiter', async () => {
