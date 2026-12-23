@@ -1,7 +1,7 @@
 // Weitere Vorlagen für Motion. Jede zeichnet wie in motion.js ein Bild für den Zeitpunkt t.
 // g: c (Canvas), t, D (Dauer), u (Maßeinheit), W, H, A (Fläche x,y,w,h), Farben ink, hi, hiInk, bg, Schrift f und wt, over, key, v (Felder), P (Projekt)
 (()=>{
-const {cl,out,io,spring,prog,rgba,mixc,on,split,value,pairs,num,fit,rr,F,rise,card,center,title}=Motion.kit;
+const {slim,cl,out,io,spring,prog,rgba,mixc,on,split,value,pairs,num,fit,rr,F,rise,card,center,title}=Motion.kit;
 // Immer dieselben Zufallszahlen, damit Vorschau und Export Bild für Bild gleich sind
 const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 const words=s=>String(s||"").split(/\s+/).filter(Boolean);
@@ -24,10 +24,12 @@ Motion.add({
 /* ---------- Text ---------- */
 // Jede Zeile füllt die ganze Breite, wie auf einem Plakat
 plakat(g){
- const{c,t,D,u,A,v,W,H}=g;let L=split(v.text);
- if(L.length===1){const w=words(L[0]);L=[];for(const x of w){const l=L.at(-1);if(l&&(l+" "+x).length<=(g.tall||W===H?9:18))L[L.length-1]=l+" "+x;else L.push(x)}}
+ const{c,t,D,u,A,v,W,H}=g;let L=split(v.text);const auto=L.length===1;
+ if(auto){const w=words(L[0]);L=[];for(const x of w){const l=L.at(-1);if(l&&(l+" "+x).length<=(g.tall||W===H?9:18))L[L.length-1]=l+" "+x;else L.push(x)}}
  L=L.slice(0,7);if(!L.length)return;
  const mark=words(v.mark).map(bare),gap=20*u,R=L.map(s=>{F(g,100);const m=c.measureText(s),h=(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)/100,S=Math.min(100*A.w/m.width,A.h*.34);return{s,S,h:h*S,up:m.actualBoundingBoxAscent/100*S,left:m.actualBoundingBoxLeft/100*S,hot:words(s).some(x=>mark.includes(bare(x)))}});
+ // Füllwörter wie „und“ sollen allein in einer Zeile nicht zum größten Wort werden
+ if(auto){const top=Math.max(...R.filter(r=>r.s.length>4).map(r=>r.S));if(isFinite(top))for(const r of R)if(r.s.length<=4&&!r.hot&&/^\p{Ll}/u.test(r.s)&&r.S>top*.8){const q=top*.8/r.S;for(const m of["S","h","up","left"])r[m]*=q}}
  const tot=R.reduce((a,r)=>a+r.h+gap+(r.hot?gap*2.4:0),-gap),k=Math.min(1,A.h/tot),st=Math.min(.16,(D*.4)/L.length);
  c.save();c.translate(W>H?(W-A.w*k)/2:A.x,center(g,tot*k));c.scale(k,k);let y=0;
  R.forEach((r,i)=>{
@@ -60,7 +62,7 @@ textstelle(g){
   for(const r of rows){const len=Math.min(r.b-r.a,done);done-=len;if(len<=0)continue;const yy=y+pad+r.li*R.lh+R.s*.98;c.fillStyle=col;c.beginPath();const o=R.s*.14;c.moveTo(r.a-o,yy-R.s*.92);c.lineTo(r.a+len+o*.6,yy-R.s*.98);c.lineTo(r.a+len+o,yy+R.s*.2);c.lineTo(r.a-o*.5,yy+R.s*.27);c.closePath();c.fill()}
  });
  c.fillStyle=ink;F(g,R.s,500);W.forEach((q,k)=>c.fillText(q.s,pos[k].x,y+pad+q.li*R.lh+R.s*.98));
- if(v.sub){F(g,38*u,600);c.fillStyle="#77737f";c.fillText(v.sub,x+pad,y+h-pad*.8)}
+ if(v.sub){slim(g,v.sub,w-pad*2,38*u,600);c.fillStyle="#77737f";c.fillText(v.sub,x+pad,y+h-pad*.8)}
  c.restore();
 },
 // Bänder laufen schräg über das Bild
@@ -123,8 +125,8 @@ bon(g){
  c.beginPath();c.rect(x,y,w,show);c.clip();c.fillStyle=ink;
  T.ls.forEach((l,i)=>{F(g,T.s);c.textAlign="center";c.fillText(l,x+w/2,y+pad+T.s*.85+i*T.lh);c.textAlign="left"});
  let yy=y+pad+T.ls.length*T.lh+40*u;const line=Y=>{c.strokeStyle=soft;c.lineWidth=4*u;c.setLineDash([14*u,12*u]);c.beginPath();c.moveTo(x+pad,Y);c.lineTo(x+w-pad,Y);c.stroke();c.setLineDash([])};line(yy-14*u);
- it.forEach((q,i)=>{const Y=yy+i*row+row*.5+S*.35,val=num(q.v,dec)+unit;F(g,S,600);c.fillStyle=ink;const vw=c.measureText(val).width;c.fillText(val,x+w-pad-vw,Y);const K=fit(c,q.k,w-pad*2-vw-30*u,row,g.f,500,S,1);F(g,K.s,500);c.fillText(K.ls[0]||"",x+pad,Y)});
- yy+=n*row;line(yy+14*u);const q=out(prog(t,a+.1,Math.min(.9,D*.25)));let B=100*u;const val=num(sum*q,dec)+unit,full=num(sum,dec)+unit;F(g,B);B=Math.min(B,B*(w-pad*2)*.62/c.measureText(full).width);F(g,46*u,700);c.fillStyle=ink;c.fillText(v.sub||"Summe",x+pad,yy+128*u);F(g,B);const vw=c.measureText(full).width;
+ it.forEach((q,i)=>{const Y=yy+i*row+row*.5+S*.35,val=num(q.v,dec)+unit;slim(g,val,(w-pad*2)*.6,S,600);c.fillStyle=ink;const vw=c.measureText(val).width;c.fillText(val,x+w-pad-vw,Y);const K=fit(c,q.k,w-pad*2-vw-30*u,row,g.f,500,S,1);F(g,K.s,500);c.fillText(K.ls[0]||"",x+pad,Y)});
+ yy+=n*row;line(yy+14*u);const q=out(prog(t,a+.1,Math.min(.9,D*.25)));let B=100*u;const val=num(sum*q,dec)+unit,full=num(sum,dec)+unit;F(g,B);B=Math.min(B,B*(w-pad*2)*.62/c.measureText(full).width);F(g,B);const vw=c.measureText(full).width;slim(g,v.sub||"Summe",w-pad*2-vw-50*u,46*u,700);c.fillStyle=ink;c.fillText(v.sub||"Summe",x+pad,yy+128*u);F(g,B);
  c.fillStyle=g.hi===ink||Motion.con(g.hi,"#fdfcf8")<1.2?"#ffe04a":g.hi;rr(c,x+w-pad-vw-24*u,yy+44*u,(vw+48*u)*q,B*1.2,14*u);c.fillStyle=q>.6?on(c.fillStyle):ink;c.textAlign="right";c.fillText(val,x+w-pad,yy+44*u+B*.95);
  c.restore();
 },
@@ -189,7 +191,7 @@ termin(g){
  const e=t-f0,i=k?Math.min(k,Math.max(0,Math.floor(e/df))):0,fr=k&&i<k?cl(e/df-i):0,num_=j=>j>=k?day:String(n-k+j);page(num_(Math.min(k,i+(fr>0?1:0))));
  if(i<k){c.save();c.translate(0,y+head);c.transform(1,0,fr*.12,Math.max(.001,1-out(fr)),0,0);c.translate(0,-y-head);page(num_(i));c.fillStyle=`rgba(0,0,0,${.25*fr})`;c.beginPath();c.roundRect(x,y+head,w,ph-head,[0,0,34*u,34*u]);c.fill();c.restore()}
  c.fillStyle=g.hi;c.beginPath();c.roundRect(x,y,w,head,[34*u,34*u,0,0]);c.fill();c.fillStyle=g.hiInk;const M=fit(c,v.unit||" ",w*.86,head,g.f,g.wt,head*.5,1);F(g,M.s);c.textAlign="center";c.fillText(M.ls[0]||"",x+w/2,y+head/2+M.s*.36);c.textAlign="left";c.restore();
- const a=.5+k*df;if(R.ls.length)rise(g,R.ls,g.W/2,y+ph+70*u+R.s*.82,R.s,R.lh,g.ink,a,.1,"center");if(v.sub){const q=out(prog(t,a+.25,.45));c.save();c.globalAlpha*=q;F(g,56*u,600);c.textAlign="center";g.txt(v.sub,g.W/2,y+ph+(R.ls.length?70*u+R.ls.length*R.lh:0)+72*u,56*u,g.ink);c.restore();c.textAlign="left"}
+ const a=.5+k*df;if(R.ls.length)rise(g,R.ls,g.W/2,y+ph+70*u+R.s*.82,R.s,R.lh,g.ink,a,.1,"center");if(v.sub){const q=out(prog(t,a+.25,.45));c.save();c.globalAlpha*=q;const Z=slim(g,v.sub,A.w,56*u,600);c.textAlign="center";g.txt(v.sub,g.W/2,y+ph+(R.ls.length?70*u+R.ls.length*R.lh:0)+72*u,Z,g.ink);c.restore();c.textAlign="left"}
 },
 // Konfetti platzt aus beiden Ecken
 feier(g){

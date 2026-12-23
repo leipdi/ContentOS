@@ -233,6 +233,10 @@ test('Grafiken: jede Vorlage zeichnet in jedem Format, mit Beispiel, leer und mi
       const v = Object.fromEntries(G.fields.map(([f, , ty, d]) => [f, ty.startsWith('select') ? d : kind === 'leer' ? '' : kind === 'viel' ? Array(12).fill('Donaudampfschifffahrt 123.456').join('\n') : d])); c.width = W / 8; c.height = H / 8;
       try { for (const t of [0, .4, G.dur * .66, G.dur - .01]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); Motion.draw(x, c.width, c.height, t, { ...v, tpl: k, dur: G.dur, bg: 'none' }, P); if (kind === 'beispiel' && t > 1 && t < G.dur - .1 && !x.getImageData(0, 0, c.width, c.height).data.some(a => a)) out.push(`${k}: Bild ist leer`) } } catch (e) { out.push(`${k} (${kind}): ${e.message}`) }
     }
+    // Lange Texte dürfen nirgends seitlich aus dem Bild laufen. Nur das Laufband soll das
+    const W0 = 'Geschäftsführerin für Öffentlichkeitsarbeit in Süddeutschland', real = x.fillText.bind(x); let who = '';
+    x.fillText = (s, a, b) => { const m = x.measureText(s), T = x.getTransform(), l = T.transformPoint({ x: a - m.actualBoundingBoxLeft, y: b }).x, r = T.transformPoint({ x: a + m.actualBoundingBoxRight, y: b }).x; if (String(s).trim() && (l < -c.width * .01 || r > c.width * 1.01)) out.push(`${who}: „${s}“ ragt hinaus`); real(s, a, b) };
+    for (const [k, G] of Object.entries(GFX)) if (k !== 'laufband') for (const [fm, [W, H]] of Object.entries(Motion.FORMATS)) { c.width = W / 4; c.height = H / 4; who = k + ' ' + fm; const v = Object.fromEntries(G.fields.map(([f, , ty, d]) => [f, ty.startsWith('select') ? d : ty === 'image' ? '' : f === 'num' ? '1.234.567' : ty === 'textarea' && f !== 'text' ? [W0 + ' 1250', 'Aufmerksamkeitsspanne 900', 'Ton 80'].join('\n') : W0])); Motion.draw(x, c.width, c.height, G.dur - .01, { ...v, tpl: k, dur: G.dur, bg: 'main', stay: true }, P) }
     return [...new Set(out)];
   });
   assert.deepEqual(bad, []);
