@@ -643,6 +643,14 @@ test('Karussell als Video speichern', async () => {
   assert.ok(Math.abs(got[0] - 6.6) < .15, `${got[0]} s statt 6,6 s`); assert.deepEqual(got.slice(1), [1080, 1350]); await page.waitForSelector('#kv:has-text("Als Video speichern")');
 });
 
+test('Aus dem Video ein Karussell: Folien aus dem Gesprochenen, eigener Post, Rückgängig', async () => {
+  const vorher = await page.evaluate(() => X.id), id = await page.evaluate(() => { const words = 'Erster Satz. rausgeschnitten Zweiter Satz.'.split(' ').map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), p = newPost({ title: 'Quelle fürs Karussell', channels: ['instagram', 'youtube'], status: 'live', date: iso(new Date) }); p.edit = { files: [], durs: [9], segs: [{ s: 0, a: 0, b: 1.9, on: true }, { s: 0, a: 1.9, b: 2.9, on: false }, { s: 0, a: 2.9, b: 9, on: true }], cuts: [], words, ov: [], E: {}, heard: true, rev: 'x' }; save('posts', p); return p.id });
+  await until('Post fehlt', () => post('Quelle fürs Karussell'), Boolean); await page.goto(`http://localhost:${port}/#p-${id}`); await stage('ergebnis'); await page.click('[data-a="folien"]');
+  const q = await until('Karussell fehlt', () => post('Vom Video zum Wischen'), Boolean); assert.deepEqual(q.beats.map(b => b.x), ['Das macht jeder falsch', 'Aus dem Gesprochenen', 'Speicher es dir']); assert.equal(q.format, 'karussell'); assert.deepEqual(q.channels, ['instagram'], 'YouTube kann keine Karussells'); assert.equal(q.caption, 'Kurz erklärt.'); await page.waitForSelector('#kv');
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Karussell noch da', () => post('Vom Video zum Wischen'), x => !x); assert.equal((await read('posts', id)).status, 'live');
+  await page.evaluate(id => del('posts', id), id); if (vorher) { await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt').catch(() => {}) }
+});
+
 test('Muster: klarer Unterschied lässt sich als Erkenntnis merken', async () => {
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.waitForSelector('#numf');
   const made = await page.evaluate(() => { const ids = []; for (let i = 0; i < 14; i++) { const p = newPost({ title: 'Muster ' + i, hook: i % 2 ? 'Warum hält das nicht?' : 'So mache ich das in meiner Werkstatt immer', status: 'live', date: iso(add(new Date(), -5 - i)), metrics: { instagram: { views: (i % 2 ? 4000 : 900) + i * 10 } } }); save('posts', p); ids.push(p.id) } render(); return ids });

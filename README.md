@@ -95,6 +95,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Karussells, die sich bewegen.** Aus deinen Folien wird auf Wunsch ein Video, das von selbst weiterwischt, mit Balken oben wie bei einer Story.
 
+**Aus dem Video ein Karussell.** Unter „Ergebnis“ macht Claude aus dem, was du im Video sagst, einen zweiten Post mit fertigen Folien und Text. Das Video bleibt, wie es ist.
+
 **Eigene Clips über der Stimme.** Markier im Text ein paar Wörter und leg ein Video oder Bild darüber. Es füllt das ganze Bild, steht vollständig mit unscharfem Rand da oder liegt oben, während du darunter weitersprichst. Stimme und Untertitel laufen weiter, der Ton des Clips lässt sich dazumischen. Claude verschiebt und kürzt sie auf Zuruf.
 
 **Sätze und Clips verschieben.** Markier den stärksten Satz und setz ihn mit einem Klick an den Anfang, oder schieb ihn zeilenweise hoch und runter. Untertitel, Grafiken und Clips wandern mit. Auch Claude kann umstellen.
