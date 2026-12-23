@@ -14,6 +14,8 @@ Sieht ein Post auf zwei Geräten verschieden aus, muss man wissen, **wer** etwas
 
 Das passiert Feld für Feld. Schreibst du am PC den Titel und am Laptop den Text, bleibt beides. Im Skript geht es sogar Abschnitt für Abschnitt. Nur einen Videoschnitt mischt ContentOS nie, weil Wörter, Stellen und Grafiken zusammengehören.
 
+Bei gemessenen Zahlen (Follower, Aufrufe, Likes) fragt ContentOS nicht nach. Haben zwei Geräte sie kurz nacheinander geholt, gilt die höhere. Beim nächsten Holen stimmt sie ohnehin wieder.
+
 ## Wer zuerst kommt
 
 Jeder Eintrag im Konto hat eine Nummer, die beim Schreiben hochzählt. Ein Gerät schreibt nur, wenn die Nummer noch die ist, die es kennt. War ein anderes schneller, wird das Schreiben abgewiesen, die neue Fassung geholt und wieder zusammengeführt. Uhrzeiten spielen keine Rolle, eine falsch gestellte Uhr richtet also nichts an.

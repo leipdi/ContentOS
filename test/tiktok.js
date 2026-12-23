@@ -62,6 +62,11 @@ test('TikTok: zwei Konten in zwei Projekten kommen sich nicht in die Quere', asy
   for (const p of ['a', 'b']) await tiktok.draft(p, Readable.from([Buffer.alloc(10)]), { size: 10, type: 'video/mp4' }); assert.deepEqual(T.uploads.map(u => u.me), ['Eins', 'Zwei']);
   await api('/einrichten', { key: T.key, secret: T.secret }); await both(); await api('/trennen', {}); assert.equal((await api('')).state, 'bereit'); assert.equal((await api('/zahlen', {}, b)).followers, 22);
 });
+test('TikTok: dasselbe Konto an zwei Projekten, eins trennen lässt das andere verbunden', async t => {
+  const { T, api, login } = await pair(t), b = { project: 'b' }; await api('/einrichten', { key: T.key, secret: T.secret }); await login('a'); await login('b');
+  assert.equal((await api('/trennen', {})).state, 'bereit'); assert.equal((await api('/zahlen', {}, b)).followers, 100); assert.ok(!T.log.some(l => l.includes('/revoke/')));
+  await api('/trennen', {}, b); assert.ok(T.log.some(l => l.includes('/revoke/')), 'das letzte Projekt meldet auch bei TikTok ab');
+});
 test('Dashboard: Kennzahlen pro Kanal und zusammen', () => {
   const P = [{ date: '2026-12-20', channels: ['tiktok', 'instagram'], metrics: { tiktok: { views: 100, likes: 10 }, instagram: { views: 300, shares: 3 } } }, { date: '2026-12-01', channels: ['tiktok'], metrics: { tiktok: { views: 50 } } }, { date: '2026-10-28', channels: ['tiktok'], metrics: { tiktok: { views: 40 } } }, { date: '2026-12-21', channels: ['tiktok'], metrics: {} }];
   const R = Dash.range(P, '2026-12-23', 30); assert.equal(R.from, '2026-11-24'); assert.equal(R.now.length, 3); assert.equal(R.before.length, 1);
