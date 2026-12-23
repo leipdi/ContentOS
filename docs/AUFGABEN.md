@@ -64,5 +64,6 @@ Das konnte bisher niemand prüfen:
 - [x] Aus einem langen Video mehrere kurze machen, mit und ohne Claude
 - [x] Muster in den Zahlen finden und von Zufall unterscheiden
 - [x] Mediakit aus den eigenen Zahlen, als PDF und Bild
+- [x] Schreibweisen merken: ein berichtigter Name wird im nächsten Video von selbst richtig geschrieben
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
 - [x] Version 3: lokale App mit MCP-Verbindung zu Claude

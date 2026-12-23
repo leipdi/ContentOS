@@ -209,6 +209,17 @@ test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Origi
   await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); assert.deepEqual(await page.evaluate(() => [X.id, X.srcs.length]), [p.id, 1]);
   await until('Schnitt verändert', () => read('posts', p.id), q => q.edit.from === blitz && Math.abs(len(q.edit) - len(p.edit)) < .01);
   await page.goto(`http://localhost:${port}/#p-${blitz}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && document.querySelector('#ev'), blitz, { timeout: 30000 });
+  // Wird das Original neu gedreht, behält das kurze Video die alte Aufnahme
+  const alt = await page.evaluate(async ([from, id]) => { await loadTakes(S.posts[from]); const n = Object.values(R.takes)[0].blob.size; passTakes(from); R.takes[7] = { blob: new Blob(['neu']) }; await new Promise(r => setTimeout(r, 300)); const t = await idb.get(id); delete R.takes[7]; return [Object.keys(t).length, Object.values(t)[0].blob.size === n] }, [blitz, p.id]);
+  assert.deepEqual(alt, [1, true]); await until('Kurzes Video hängt noch am Original', () => read('posts', p.id), q => !q.edit.from);
+});
+
+test('Schreibweise merken: ein Wort berichtigen, überall übernehmen, wieder entfernen', async () => {
+  await page.evaluate(() => { change(() => { X.words[1].w = 'Leimkraft,'; X.words[4].w = 'leimkraft.' }); edDraw() });
+  await page.dblclick('#tx [data-w="1"]'); await page.fill('.wed', 'LeimKraft,'); await page.keyboard.press('Enter'); await page.click('#toast button:has-text("Immer so schreiben")');
+  assert.deepEqual(await page.evaluate(() => [X.words[1].w, X.words[4].w]), ['LeimKraft,', 'LeimKraft.']);
+  const pid = await page.evaluate(() => S.posts[X.id].project); await until('Schreibweise nicht gespeichert', () => read('projects', pid), p => p.spell?.length === 1 && p.spell[0][1] === 'LeimKraft');
+  await page.click('summary:has-text("Schreibweisen (1)")'); await page.click('[data-a="spelldel"]'); await until('Schreibweise noch da', () => read('projects', pid), p => !p.spell.length);
 });
 
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
