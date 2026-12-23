@@ -240,6 +240,9 @@ test('Aufnahme mit der Leertaste, Uhr, ansehen, einzeln verwerfen. Musik ist nac
   await until('Nicht abgelegt', takes, t => t === '0,1');
   await page.click('[data-a="seetake"][data-id="0"]'); await page.waitForFunction(() => document.querySelector('#seev')?.currentTime > .1); await page.click('dialog [data-a="closedlg"].pri');
   await page.click('[data-a="deltake"][data-id="0"]'); await until('Nicht verworfen', takes, t => t === '1'); await undo(); await until('Nicht zurück', takes, t => t === '0,1');
+  // Alle Teile fertig: Das nächste Skript steht bereit, die Kamera bleibt an
+  await claude('create_posts', { posts: [{ title: 'Gleich danach', beats: [{ name: 'Hook', text: 'Weiter geht es' }] }] }); await page.waitForFunction(() => Object.values(S.posts).some(p => p.title === 'Gleich danach')); await page.evaluate(() => { const p = Object.values(S.posts).find(p => p.title === 'Gleich danach'); p.status = 'skript'; p.date = '2000-01-01'; save('posts', p); drawTakes(cur()) });
+  await page.click('#nextshoot button'); await page.waitForFunction(() => cur()?.title === 'Gleich danach' && !document.querySelector('#camctl')?.hidden && R.stream?.active); await until('Nicht als gedreht gemerkt', () => read('posts', id), p => p.status === 'dreh'); await page.evaluate(id => { const x = S.id; openPost(id, 'aufnahme'); del('posts', x) }, id); await page.waitForFunction(id => S.id === id && document.querySelector('#takes .has'), id);
   await cut(); await page.click('[data-a="et"][data-id="ton"]'); await page.setInputFiles('#mfile', tune); await until('Musik nicht gemerkt', () => read('posts', id), p => p.edit?.mus?.name === 'Ruhig.wav');
   await page.reload(); await cut(); await page.waitForFunction(() => X.music?.buf?.duration > 1); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="nomusic"]'); await until('Musik noch da', () => read('posts', id), p => !p.edit.mus); await undo(); await until('Musik nicht zurück', () => read('posts', id), p => p.edit.mus); await page.waitForFunction(() => X.music?.buf);
   // In einem anderen Post steht sie zum Antippen bereit
@@ -430,7 +433,7 @@ test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Origi
 test('Suche springt zu jeder Funktion im Schnitt und klappt den Bereich auf', async () => {
   await page.keyboard.press('Control+k'); await page.fill('#cmdq', 'endkarte'); await page.keyboard.press('Enter'); await page.waitForSelector('.found [data-e="end"]'); assert.equal(await page.evaluate(() => X.tab), 'grafik');
   // Kein Ziel darf ins Leere zeigen, sonst findet man etwas, das es nicht gibt
-  assert.deepEqual(await page.evaluate(() => edFind().filter(f => { $$('.found').forEach(e => e.classList.remove('found')); f.f(); return !$('.found') }).map(f => f.t)), []);
+  assert.deepEqual(await page.evaluate(() => edFind().filter(f => { $$('.found').forEach(e => e.classList.remove('found')); f.f(); const ok = $('.found') || DG.open; if (DG.open) DG.close(); return !ok }).map(f => f.t)), []);
   await page.evaluate(() => { for (const k of ['pausen', 'wort', 'rand', 'clips']) X['f_' + k] = false; EA.et('text') });
 });
 

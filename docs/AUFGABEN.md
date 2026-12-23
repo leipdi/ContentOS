@@ -37,6 +37,7 @@ Das konnte bisher niemand prüfen:
 - [ ] Auf einem echten Windows-PC ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
 - [x] Aufnahme: Uhr, Leertaste, Ansehen, einzeln Verwerfen, Kamera und Mikrofon wählen, Tonpegel, langer Text läuft mit
 - [x] Musik im Schnitt und im Video ohne Kamera bleibt gespeichert und lässt sich wiederverwenden
+- [x] Nach der letzten Aufnahme gleich das nächste fertige Skript drehen, die Kamera bleibt an
 - [x] Fassungen im Schnitt merken und zurückholen, vor einem Schnitt durch Claude von selbst
 - [x] Teleprompter: Tempo in Wörtern pro Minute, Restzeit, Schriftgröße, Spiegeln, Leertaste
 - [x] Mac-Version zum Herunterladen, eine Datei für Apple-Chips und Intel
