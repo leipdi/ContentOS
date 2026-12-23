@@ -192,6 +192,9 @@ test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Origi
   await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); assert.deepEqual(await page.evaluate(() => [X.id, X.srcs.length]), [p.id, 1]);
   await until('Schnitt verändert', () => read('posts', p.id), q => q.edit.from === blitz && Math.abs(len(q.edit) - len(p.edit)) < .01);
   await page.goto(`http://localhost:${port}/#p-${blitz}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && document.querySelector('#ev'), blitz, { timeout: 30000 });
+  // Wird das Original neu gedreht, behält das kurze Video die alte Aufnahme
+  const alt = await page.evaluate(async ([from, id]) => { await loadTakes(S.posts[from]); const n = Object.values(R.takes)[0].blob.size; passTakes(from); R.takes[7] = { blob: new Blob(['neu']) }; await new Promise(r => setTimeout(r, 300)); const t = await idb.get(id); delete R.takes[7]; return [Object.keys(t).length, Object.values(t)[0].blob.size === n] }, [blitz, p.id]);
+  assert.deepEqual(alt, [1, true]); await until('Kurzes Video hängt noch am Original', () => read('posts', p.id), q => !q.edit.from);
 });
 
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {

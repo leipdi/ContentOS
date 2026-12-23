@@ -34,8 +34,11 @@ const Kit = (() => {
 const KITF = [['about', 'Wofür stehst du?', 'Zwei Sätze: worum es geht und warum dir Leute zuhören.', 3], ['who', 'Wer schaut dir zu?', 'z. B. 60 % Frauen, meist 25 bis 34, vor allem Deutschland. Steht in den Insights deiner Kanäle.', 2], ['offer', 'Was bietest du an?', 'Eine Sache pro Zeile, z. B. ein Reel mit drei Storys', 3], ['mail', 'Kontakt', 'E-Mail-Adresse für Anfragen', 1]];
 const kitPosts = () => { const since = iso(add(new Date, -90)); return live().filter(p => p.date >= since && sumM(p, 'views')).sort((a, b) => sumM(b, 'views') - sumM(a, 'views')) };
 
+// Ausgewählte Posts. Sind alle älter als 90 Tage, springen die drei meistgesehenen ein, sonst wäre der Platz auf einmal leer
+const kitTop = () => { const L = kitPosts(), want = P().kit?.top, hit = L.filter(p => want?.includes(p.id)); return hit.length || want && !want.length ? hit : L.slice(0, 3) };
+
 function kitSheet() {
-  const k = P().kit || {}, top = kitPosts().slice(0, 8), on = k.top || top.slice(0, 3).map(p => p.id);
+  const k = P().kit || {}, chosen = kitTop(), on = chosen.map(p => p.id), top = [...new Set([...kitPosts().slice(0, 8), ...chosen])];
   sheet('Mediakit', `<p class="lead">Eine Seite für Firmen, die mit dir arbeiten wollen. Die Zahlen kommen aus ContentOS, der Rest von dir.</p>
   <div class="kitg"><form data-s="kit" class="stack" id="kitf">${KITF.map(([id, n, h, r]) => `<label class="f">${n}${r > 1 ? `<textarea id="kit-${id}" data-kit="${id}" rows="${r}" placeholder="${esc(h)}">${esc(k[id] || '')}</textarea>` : `<input id="kit-${id}" data-kit="${id}" placeholder="${esc(h)}" value="${esc(k[id] || '')}">`}</label>`).join('')}
   ${top.length ? `<fieldset class="stack"><legend>Diese Posts zeigen, höchstens drei</legend>${top.map(p => `<label class="row nowrap ck"><input type="checkbox" data-kittop="${esc(p.id)}"${on.includes(p.id) ? ' checked' : ''}> <span>${esc(p.title)}<span class="sub"> ${short(sumM(p, 'views'))}</span></span></label>`).join('')}</fieldset>` : ''}
@@ -66,7 +69,7 @@ async function kitDraw() {
   c.fillStyle = '#5c5c62'; f(21); y = kitText(c, 'Mittlerer Wert der Posts aus den letzten 90 Tagen. Reaktionen: Likes, Kommentare, Geteiltes und Gespeichertes im Verhältnis zu den Aufrufen.', M, y + 32, IW, 28, 2) + 48;
   if (k.who) { y = title('Wer zuschaut', y); c.fillStyle = '#333'; f(28); y = kitText(c, k.who, M, y + 26, IW, 38, 2) + 40 }
   // Posts und Angebot nebeneinander
-  const chosen = kitPosts().filter(p => (k.top || kitPosts().slice(0, 3).map(q => q.id)).includes(p.id)).slice(0, 3), colW = (IW - 70) / 2, top = y; let y1 = y, y2 = y;
+  const chosen = kitTop().slice(0, 3), colW = (IW - 70) / 2, top = y; let y1 = y, y2 = y;
   if (chosen.length) { y1 = title('Lief besonders gut', top) + 22; for (const p of chosen) { c.fillStyle = '#111'; f(27, 600); y1 = kitText(c, p.title, M, y1 + 8, colW, 34, 2); c.fillStyle = '#5c5c62'; f(24); c.fillText(`${short(sumM(p, 'views'))} Aufrufe`, M, y1 + 2); y1 += 52 } }
   const x2 = chosen.length ? M + colW + 70 : M; c.save(); c.translate(x2 - M, 0); if (k.offer) { y2 = title('Das biete ich an', top) + 30; const offers = k.offer.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 6), end = H - 160, lines = y2 + offers.length * 84 > end ? 1 : 2; for (const o of offers) { if (y2 > end) break; c.fillStyle = l.own ? l.main : '#111'; c.fillRect(M, y2 - 15, 12, 12); c.fillStyle = '#333'; f(27); y2 = kitText(c, o, M + 30, y2, (chosen.length ? colW : IW) - 30, 35, lines) + 14 } } c.restore();
   y = Math.max(y1, y2) + 30; const T = (pr.pillars || []).map(x => x.n).filter(Boolean); if (T.length && y < H - 290) { y = title('Meine Themen', y); c.fillStyle = '#333'; f(28); kitText(c, T.join(', '), M, y + 26, IW, 38, 2) }

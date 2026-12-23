@@ -63,6 +63,9 @@ const Import = (() => {
     return isFinite(n) ? Math.round(n * 10) / 10 : null;
   }
 
+  // Mittlere Sehdauer: Hier ist „12.345“ keine Zwölftausend, sondern gut zwölf Sekunden
+  const seconds = v => { const s = String(v ?? '').trim(); return /^\d+[.,]\d+$/.test(s) ? Math.round(parseFloat(s.replace(',', '.')) * 10) / 10 : number(v) };
+
   // Meta schreibt Zeiten in kalifornischer Zeit. Umrechnen, sonst landet ein Post vom Vormittag am Tag davor
   function fromPacific(y, m, d, h, min) {
     const utc = Date.UTC(y, m - 1, d, h, min), seen = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(utc).reduce((o, p) => ({ ...o, [p.type]: Number(p.value) }), {});
@@ -102,7 +105,7 @@ const Import = (() => {
     const out = new Map();
     rows.forEach((r, i) => {
       const link = at(r, 'link'), id = at(r, 'id'); if (/^(total|gesamt|insgesamt|summe)$/i.test(id || r[0]?.trim())) return;
-      const m = {}; for (const k of NUMBERS) { const n = map[k] === undefined ? null : number(r[map[k]]); if (n !== null) m[k] = n } if (!Object.keys(m).length) return;
+      const m = {}; for (const k of NUMBERS) { const n = map[k] === undefined ? null : (k === 'watch' ? seconds : number)(r[map[k]]); if (n !== null) m[k] = n } if (!Object.keys(m).length) return;
       const text = at(r, 'text'), title = at(r, 'title') || text, t = when(at(r, 'time'), { dayFirst, pacific: ch === 'instagram' || ch === 'facebook', today });
       const ext = (id || link.split(/[?#]/)[0].split('/').filter(Boolean).at(-1) || '').slice(0, 120); if (!ext && !title && !t) return;
       const e = { ext, title: title.split('\n')[0].trim(), text: text || title, date: t?.date || '', time: t?.time || '', m }, key = ext || 'zeile' + i, old = out.get(key);

@@ -9,7 +9,7 @@ const clipTitle = Edit.firstLine;
 function clipSheet() {
   const C = X.clips, U = Edit.units(X.words, X.segs), n = C.list.filter(c => c.on).length;
   const card = (c, k) => { const i = Edit.clipInfo(X.words, X.segs, c); return `<section class="panel clipc"><div class="row nowrap"><input type="checkbox" id="clip-on-${k}" data-clipon="${k}"${c.on ? ' checked' : ''} aria-label="Dieses Video anlegen"><input id="clip-t-${k}" data-clipt="${k}" maxlength="120" aria-label="Titel" value="${esc(c.title)}"></div>
-    <p class="meta">Ab ${mm(X.words[c.i].a)}, ${Math.round(i.sec)} Sekunden${c.why ? `. ${esc(c.why)}` : ''}</p><blockquote>${esc(clipText(c))}</blockquote>
+    <p class="meta">Ab ${mm(X.words[c.i].a)}, ${Math.round(i.sec / (X.E?.speed || 1))} Sekunden${c.why ? `. ${esc(c.why)}` : ''}</p><blockquote>${esc(clipText(c))}</blockquote>
     <div class="row"><button data-a="clipedge" data-id="${k},a,-1"${Edit.moveClip(U, X.words, c, 'a', -1) ? '' : ' disabled'}>Satz davor dazu</button><button data-a="clipedge" data-id="${k},a,1"${Edit.moveClip(U, X.words, c, 'a', 1) ? '' : ' disabled'}>Ersten Satz weg</button><button data-a="clipedge" data-id="${k},b,1"${Edit.moveClip(U, X.words, c, 'b', 1) ? '' : ' disabled'}>Satz danach dazu</button><button data-a="clipedge" data-id="${k},b,-1"${Edit.moveClip(U, X.words, c, 'b', -1) ? '' : ' disabled'}>Letzten Satz weg</button></div></section>` };
   sheet('Kurze Videos daraus machen', `<p class="lead">Diese Stellen könnten allein stehen: Sie fangen mit einem neuen Gedanken an und hören mit einem ganzen Satz auf. Lies kurz drüber, ob ohne den Rest etwas fehlt.</p>
   <div class="row"><button class="ai" data-a="clipai">Claude aussuchen lassen</button></div>
@@ -53,8 +53,8 @@ sAfter.schnitt = async p => {
 };
 // Die Zeitleiste zeigt das ganze Original. Für den Anfang gleich auf die eigene Stelle zoomen
 function clipZoom() { const on = X.segs.filter(g => g.on); if (!on.length) return; const o = srcOff(), a = o[on[0].s] + on[0].a, len = o[on.at(-1).s] + on.at(-1).b - a; X.zoom = clampN(srcTotal() / (len * 1.4), 1, 60); drawWave(); const w = $('#wv'); if (w) { w.scrollLeft = (a - len * .2) / srcTotal() * TL.W; drawWave() } }
-// Wird die Aufnahme im Original verworfen, behält sie das erste kurze Video, das sie noch braucht
-function passTakes(id) { const L = Object.values(S.posts).filter(p => p.edit?.from === id), t = R.pid === id && Object.keys(R.takes).length ? R.takes : null; if (!L.length || !t) return; idb.set(L[0].id, t); for (const p of L) { if (p === L[0]) delete p.edit.from; else p.edit.from = L[0].id; save('posts', p) } }
+// Wird die Aufnahme im Original verworfen oder neu gedreht, behält sie das erste kurze Video, das sie noch braucht
+function passTakes(id) { const L = Object.values(S.posts).filter(p => p.edit?.from === id), t = R.pid === id && Object.keys(R.takes).length ? { ...R.takes } : null; if (!L.length || !t) return; idb.set(L[0].id, t); for (const p of L) { if (p === L[0]) delete p.edit.from; else p.edit.from = L[0].id; save('posts', p) } }
 
 Object.assign(MORE.click, {
   clips: () => { pause(); X.clips = { list: withTitles(Edit.clips(X.words, X.segs)) }; clipSheet() },

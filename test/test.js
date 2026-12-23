@@ -51,6 +51,7 @@ test('Zahlen aus Dateien: Exporte lesen, Spalten erkennen, Posts zuordnen', () =
   // TikTok: „Time“ ist der Zeitpunkt des Downloads. YouTube: Summenzeile fällt weg, ein Video ohne Aufrufe bleibt
   assert.deepEqual(lies('Time,Video title,Video link,Post time,Total likes,Total comments,Total shares,Total views\n2026-12-20,Mein Clip,https://www.tiktok.com/@ich/video/99?x=1,2026-12-01,5,1,0,800'), [{ ext: '99', title: 'Mein Clip', text: 'Mein Clip', date: '2026-12-01', time: '', m: { views: 800, likes: 5, comments: 1, shares: 0 } }]);
   assert.deepEqual(lies('Inhalte;Videotitel;Veröffentlichungszeitpunkt des Videos;Aufrufe;Durchschnittliche Wiedergabedauer\nGesamt;;;1.500;0:00:20\nabc;Kurz;03.09.2026;1.500;0:00:21\ndef;Neu;04.09.2026;0;').map(e => [e.ext, e.date, e.m]), [['def', '2026-09-04', { views: 0 }], ['abc', '2026-09-03', { views: 1500, watch: 21 }]]);
+  assert.equal(lies('Video title,Video views,Average watch time\nA,900,12.345')[0].m.watch, 12.3);
   // Zuordnen: bekannte Kennung vor Text und Datum, Unsicheres markiert, kein Post doppelt
   const posts = [{ id: 'a', title: 'Alt', ext: { tiktok: '1' }, date: '2026-01-01', channels: ['tiktok'] }, { id: 'b', title: 'Drei Fehler beim Schleifen', status: 'bereit', date: '2026-05-04', channels: ['tiktok'] }, { id: 'c', title: 'Ganz anders', status: 'live', date: '2026-06-01', channels: ['tiktok'] }];
   const e = (ext, title, date) => ({ ext, title, text: title, date, m: { views: 1 } });
