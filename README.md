@@ -68,6 +68,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
 
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
+
 **Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
 
 **33 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
@@ -81,6 +82,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
 
 **Zahlen ohne Abtippen.** Instagram, Facebook, TikTok und YouTube geben dir deine Zahlen als Datei. Zieh sie unter „Zahlen“ in „Datei einlesen“: ContentOS erkennt die Spalten, findet die passenden Posts und zeigt dir die Zuordnung, bevor es etwas einträgt. Die Datei bleibt auf deinem Computer.
+
 **Aus Kommentaren werden Ideen.** Kopier die Kommentare unter einem Post und füg sie in ContentOS ein. Es sucht die Fragen und Wünsche heraus, zählt gleiche zusammen und macht daraus Ideen mit fertiger Gliederung. Im Schnitt steht der Kommentar schon in der Sprechblase.
 
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
