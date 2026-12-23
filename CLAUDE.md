@@ -47,6 +47,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `src/clips.js` sucht freie Clips bei Pexels und Pixabay, `app/clipsuche.js` ist die Oberfläche dazu. Die Bedingungen der Anbieter stehen oben in der Datei: Link und Name sichtbar, Suchen 24 Stunden merken, kein massenhaftes Laden. Geprüft gegen `test/falsche-clips.js`.
 - `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
 - `src/tiktok.js` spricht mit TikTok, `app/tiktok.js` ist die Oberfläche dazu, beides pro Projekt. Geprüft gegen `test/falsches-tiktok.js`. Es gibt bewusst kein direktes Veröffentlichen, nur Entwürfe.
+- `src/youtube.js` und `app/youtube.js` machen dasselbe für YouTube, dazu Hochladen und Planen. Vorgabe ist immer privat, alles andere wählt der Nutzer im Fenster aus. Dafür gibt es bewusst kein Werkzeug in `mcp.js`. Hochgeladen wird im Server im Hintergrund, er trägt das Ergebnis selbst beim Post ein (`post.hoch.youtube`). Geprüft gegen `test/falsches-youtube.js`. Google schickt den Browser an `http://127.0.0.1:4870` ohne Pfad zurück.
 - `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.
 - `app/einstellungen.js` ist die Ansicht „Einstellungen“: ein Bereich zur Zeit, jeder mit Adresse (`#mehr-konto`). Ein Kanal mit eigener Anmeldung kommt in `CONNECT` dazu und liefert `panel()` und `alarm()`.
 - `src/kopie.js` legt die zweite Kopie an (externe Festplatte oder Cloud-Ordner) und holt sie zurück, `app/kopie.js` ist die Oberfläche dazu. Der gewählte Ordner steht pro Gerät in `~/.contentos`. Fehlt dort `kopie.json`, wird nie geschrieben, sonst landet die Kopie bei abgezogener Festplatte am falschen Ort.
@@ -65,7 +66,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
 - Ein neuer Bereich in `store.js` (`COLS`) muss auch in `supabase/schema.sql` erlaubt werden, sonst weist die Datenbank ihn ab.
 - Neue Listen, an die zwei Geräte etwas anhängen dürfen, gehören in `GROW` in `app/merge.js`. Sonst fragt der Abgleich nach.
-- Die Anmeldungen (Supabase, TikTok samt App-Schlüssel, Schlüssel für freie Clips) liegen in `~/.contentos` und dürfen weder in den Datenordner noch in die Oberfläche gelangen.
+- Die Anmeldungen (Supabase, TikTok und YouTube samt App-Schlüssel, Schlüssel für freie Clips) liegen in `~/.contentos` und dürfen weder in den Datenordner noch in die Oberfläche gelangen.
 - Der Server hört nur auf `127.0.0.1` und prüft Host, Origin und `X-ContentOS: 1`. Das nicht lockern.
 - Die Köpfe `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` braucht die Spracherkennung. Fremde Skripte laden damit nur eingeschränkt.
 - Claude-Knöpfe laufen mit `--safe-mode`. Die Claude-Leiste nicht, weil `--safe-mode` MCP abschaltet. Ihre Schutzschalter stehen in `src/claude.js` in `agent()`.

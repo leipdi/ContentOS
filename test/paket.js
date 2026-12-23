@@ -34,6 +34,7 @@ test('Suche: Titel vor Skript, auch bei vielen Posts, Wörter in beliebiger Reih
 test('Erinnerung: nur heute, nur Fälliges, jeder Termin einmal', () => {
   const T = '2026-05-04', p = (id, o) => ({ id, date: T, time: '18:00', status: 'bereit', ...o }), L = [p('a'), p('b', { time: '09:00' }), p('c', { status: 'live' }), p('d', { time: '20:00' }), p('e', { date: '2026-05-03' }), p('f', { time: '' }), p('g', { date: null })], ids = (seen, c) => J(Remind.due(L, seen, T, c).map(x => x.id));
   assert.deepEqual(ids([], '17:59'), ['b']); assert.deepEqual(ids([], '18:00'), ['b', 'a', 'f']); assert.deepEqual(ids([Remind.key(L[0]), Remind.key(L[1])], '18:00'), ['f']);
+  const plan = { hoch: { youtube: { plan: 1 } } }; assert.deepEqual(J(Remind.due([p('x', { channels: ['youtube'], ...plan }), p('y', { channels: ['youtube', 'instagram'], ...plan }), p('z', { channels: ['youtube', 'instagram'], posted: { instagram: true }, ...plan })], [], T, '18:00').map(x => x.id)), ['y'], 'YouTube veröffentlicht selbst');
   L[0].time = '18:30'; assert.deepEqual(ids([Remind.key(p('a'))], '18:30'), ['b', 'f', 'a'], 'Neu geplant heißt neu erinnern');
 });
 

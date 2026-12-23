@@ -85,7 +85,7 @@ function dashKpis(cs, R, st) {
 function dashWatch(R, was, box) {
   const { ch } = S.dash; if (!ch) return ''; const a = Dash.watch(R.now, ch), b = Dash.watch(R.before, ch), old = (k, f) => was(a[k], b[k], f);
   const L = [a.sec && box(secs(a.sec), 'pro Aufruf angesehen', old('sec', secs)), a.kept && box(pct(a.kept), 'vom Video angesehen', old('kept', pct)), a.min && box(hours(a.min), 'Wiedergabe zusammen', old('min', hours))].filter(Boolean);
-  return L.length ? `<div class="kpis watch" style="--n:${L.length}">${L.join('')}</div><p class="small sub">Durchschnitte über alle Videos im Zeitraum, von ContentOS nach Aufrufen gewichtet.</p>` : '';
+  return L.length ? `<div><div class="kpis watch" style="--n:${L.length}">${L.join('')}</div><p class="small sub">Durchschnitte über alle Videos im Zeitraum, von ContentOS nach Aufrufen gewichtet.</p></div>` : '';
 }
 function dashTable(cs, R, st) {
   const rows = cs.map(c => ({ c, f: Dash.followers(st, c, R.from), s: Dash.sum(R.now, c) }));

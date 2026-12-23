@@ -53,9 +53,9 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
       if (seg[0] === 'mcp') { if (M !== 'POST') return send(res, 405, { code: 'method' }); const m = JSON.parse((await body(req, 4e6)).toString()), r = await handle(m, store); return r ? send(res, r.error?.code === -32022 ? 400 : r.error?.code === -32601 && m.params?._meta?.['io.modelcontextprotocol/protocolVersion'] ? 404 : 200, r) : send(res, 202) }
       if (seg[0] === '_blob' && M === 'GET') { const f = seg[1] || ''; if (!/^[\w-]+\.(png|jpg|webp|svg)$/.test(f)) return send(res, 404, {}); const d = await fs.readFile(path.join(store.dir, 'assets', f)); res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" }); return res.end(d) }
       // Hierher schickt TikTok den Browser nach der Anmeldung zurück. Gültig nur mit der Kennung, die ContentOS kurz vorher vergeben hat
-      if (seg[0] === 'tiktok' && M === 'GET') return welcome(res, 'TikTok', tiktok, TikTokError, url, () => tell({ tiktok: true }));
+      if (seg[0] === 'tiktok' && M === 'GET') return await welcome(res, 'TikTok', tiktok, TikTokError, url, () => tell({ tiktok: true }));
       // Google nennt für Programme auf dem Computer die Adresse ohne Pfad. Eine Rückkehr erkennt man an Kennung und Antwort
-      if (!seg.length && M === 'GET' && url.searchParams.has('state') && (url.searchParams.has('code') || url.searchParams.has('error'))) return welcome(res, 'YouTube', youtube, YouTubeError, url, () => tell({ youtube: true }));
+      if (!seg.length && M === 'GET' && url.searchParams.has('state') && (url.searchParams.has('code') || url.searchParams.has('error'))) return await welcome(res, 'YouTube', youtube, YouTubeError, url, () => tell({ youtube: true }));
       if (seg[0] === 'api') {
         if (seg[1] === 'events' && M === 'GET') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(': ok\n\n'); clients.add(res); return req.on('close', () => clients.delete(res)) }
         if (req.headers['x-contentos'] !== '1') return send(res, 403, { code: 'forbidden' });
