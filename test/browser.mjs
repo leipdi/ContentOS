@@ -384,6 +384,8 @@ test('Darstellung: dunkel bleibt nach dem Neuladen', async () => {
   await page.goto(`http://localhost:${port}/#mehr`); await page.check('[data-mode="dark"]'); await page.reload(); await page.waitForSelector('.sets');
   assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'); await page.check('[data-mode=""]'); assert.equal(await page.getAttribute('html', 'data-theme'), null);
   await page.click('#setn button:has-text("Tastenkürzel")'); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")');
+  // Auch wenn die Seite beim Scrollen neu gezeichnet wird, bleibt der Abschnitt gewählt und zu sehen
+  await page.click('#setn button:has-text("Darstellung")'); await page.click('#setn button:has-text("Tastenkürzel")'); await page.evaluate(() => render()); await page.waitForTimeout(300); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")'); await page.waitForFunction(() => { const r = [...document.querySelectorAll('.sets>.panel h2')].find(h => h.textContent === 'Tastenkürzel').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight });
 });
 
 test('Aus Versehen geschlossen: Getipptes lässt sich zurückholen', async () => {
