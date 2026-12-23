@@ -101,7 +101,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Dashboards.** Unter „Zahlen“ siehst du alle Kanäle nebeneinander oder jeden für sich: Follower, Aufrufe, Reaktionen, beste Posts, für 30 Tage, 90 Tage oder alles. Die Zahlen kommen aus den Dateien der Plattformen, aus Screenshots oder direkt von TikTok.
 
-**Auf einen Blick.** Neben jedem Kanal steht sein Logo: im Plan, beim Posten, in den Zahlen und auf der Handyseite. Das Claude-Zeichen zeigt, wo Claude mitarbeitet.
+**Auf einen Blick.** Neben jedem Kanal steht sein Logo oder ein schlichtes Zeichen: im Plan, beim Posten, in den Zahlen und auf der Handyseite. Das Claude-Zeichen zeigt, wo Claude mitarbeitet.
 
 **TikTok verbinden.** In den Einstellungen unter „Kanäle“ führt dich ContentOS durch die Einrichtung. Danach holt es Follower, Aufrufe, Likes, Kommentare und Geteilt von selbst und schickt ein fertiges Video als Entwurf an deine TikTok-App. Gepostet wird dort, von dir. Du brauchst dafür eine eigene, kostenlose App bei TikTok im Testmodus. Schlüssel und Anmeldung bleiben auf deinem Computer. Mit einem echten TikTok-Konto ist das noch nicht ausprobiert.
 
@@ -204,4 +204,4 @@ Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine
 
 ## Marken
 
-Die Logos von Instagram, Facebook, Threads, TikTok, YouTube, LinkedIn, X, Pinterest und Claude sind Marken ihrer Eigentümer. Sie stehen hier nur, um die jeweilige Plattform zu bezeichnen. ContentOS gehört zu keinem dieser Anbieter und wird von keinem unterstützt. Die Formen stammen aus [Simple Icons](https://simpleicons.org).
+Die Logos von Instagram, Facebook, Threads, YouTube, LinkedIn, X, Pinterest und Claude sind Marken ihrer Eigentümer. Sie stehen hier nur, um die jeweilige Plattform zu bezeichnen. ContentOS gehört zu keinem dieser Anbieter und wird von keinem unterstützt. Die Formen stammen aus [Simple Icons](https://simpleicons.org).

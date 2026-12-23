@@ -9,7 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { privateFile, readPrivate, writePrivate } from './cloud.js';
 
-export class TikTokError extends Error { constructor(code, detail = '') { super(detail || code); this.code = code } }
+// said ist der Fehlertext von TikTok für die Anzeige, immer ohne Schlüssel und Ausweise
+export class TikTokError extends Error { constructor(code, detail = '', said = '') { super(detail || code); this.code = code; this.said = said } }
+const quote = (secrets, ...t) => { let s = [...new Set(t.filter(x => x && typeof x === 'string'))].join(': '); for (const x of secrets) if (x) for (const form of [x, encodeURIComponent(x), new URLSearchParams({ x }).toString().slice(2)]) s = s.split(form).join('…'); return s.replace(/\s+/g, ' ').trim().slice(0, 300) };
+// Beim Kopieren kommen leicht Leerzeichen, Umbrüche und unsichtbare Zeichen mit
+const clean = s => String(s || '').replace(/[\s\u200b-\u200f\u2060\ufeff]/g, '');
 
 const MB = 1024 * 1024, WHOLE = 64 * MB, PART = 32 * MB, MAX = 4e9, PAGES = 10;
 const SCOPES = ['user.info.basic', 'user.info.stats', 'video.list', 'video.upload'];
@@ -26,7 +30,7 @@ export function parts(size) {
 export class TikTok {
   // Jedes Projekt kann ein eigenes TikTok-Konto haben, die App dahinter ist dieselbe
   constructor(dataDir) {
-    this.file = privateFile('tiktok', dataDir); this.timeout = 30000; this.pending = new Map(); this.renewing = new Map(); this.queue = Promise.resolve(); this.problem = '';
+    this.file = privateFile('tiktok', dataDir); this.timeout = 30000; this.pending = new Map(); this.renewing = new Map(); this.queue = Promise.resolve(); this.problem = null;
     const test = process.env.CONTENTOS_TIKTOK; this.api = test || 'https://open.tiktokapis.com'; this.www = test || 'https://www.tiktok.com';
   }
   async all() { return { konten: {}, ...await readPrivate(this.file) } }
@@ -34,11 +38,14 @@ export class TikTok {
   change(f) { const run = this.queue.then(async () => { const a = await this.all(); f(a); return writePrivate(this.file, a) }); this.queue = run.catch(() => {}); return run }
 
   async status(project) {
-    const a = await this.all(), k = a.konten[project], problem = this.problem; this.problem = '';
-    return { state: !a.key ? 'aus' : !k ? 'bereit' : k.refresh ? 'verbunden' : 'anmelden', name: k?.name || '', also: k?.refresh && k.id ? Object.keys(a.konten).filter(p => p !== project && a.konten[p].id === k.id && a.konten[p].refresh) : [], numbers: !!k?.scopes?.includes('video.list'), drafts: !!k?.scopes?.includes('video.upload'), problem };
+    const a = await this.all(), k = a.konten[project], problem = this.problem; this.problem = null;
+    return { state: !a.key ? 'aus' : !k ? 'bereit' : k.refresh ? 'verbunden' : 'anmelden', name: k?.name || '', also: k?.refresh && k.id ? Object.keys(a.konten).filter(p => p !== project && a.konten[p].id === k.id && a.konten[p].refresh) : [], numbers: !!k?.scopes?.includes('video.list'), drafts: !!k?.scopes?.includes('video.upload'), problem: problem?.code || '', said: problem?.said || '' };
   }
   async setApp(key, secret) {
-    key = String(key || '').trim(); secret = String(secret || '').trim(); if (!/^\w{6,64}$/.test(key) || !/^\w{16,128}$/.test(secret)) throw new TikTokError('bad_app');
+    key = clean(key); secret = clean(secret);
+    // Hier nur, was sicher falsch ist. Ob die Schlüssel stimmen, weiß erst TikTok
+    if (/[•●∙·*]{3}/.test(key + ' ' + secret)) throw new TikTokError('masked');
+    if (!/^[\x21-\x7e]{6,256}$/.test(key)) throw new TikTokError('key_format'); if (!/^[\x21-\x7e]{6,256}$/.test(secret)) throw new TikTokError('secret_format'); if (key === secret) throw new TikTokError('same_keys');
     // Ausweise gelten nur für die App, mit der sie entstanden sind
     await this.change(a => { if (a.key !== key) for (const k of Object.values(a.konten)) delete k.refresh; a.key = key; a.secret = secret });
   }
@@ -53,15 +60,20 @@ export class TikTok {
   }
   async finish(q) {
     const p = this.pending.get(q.get('state')); this.pending.delete(q.get('state')); if (!p || Date.now() - p.at > 15 * 6e4) throw new TikTokError('stale');
-    if (!q.get('code')) throw new TikTokError(q.get('error') === 'access_denied' ? 'denied' : 'login');
+    if (!q.get('code')) throw new TikTokError(q.get('error') === 'access_denied' ? 'denied' : 'login', '', quote([(await this.all()).key], q.get('error'), q.get('error_description')) || 'keine Begründung');
     const t = await this.token({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: p.redirect, code_verifier: p.verifier });
     let name = ''; try { name = (await this.call(t.access, 'GET', '/v2/user/info/?fields=open_id,display_name')).user?.display_name || '' } catch {}
-    await this.change(a => { a.konten[p.project] = { ...t, name } }); this.problem = '';
+    await this.change(a => { a.konten[p.project] = { ...t, name } }); this.problem = null;
   }
   async token(q) {
     const { key, secret } = await this.all(); if (!key) throw new TikTokError('no_app');
-    const d = await this.fetch('/v2/oauth/token/', { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, ...q }) }).then(r => r.json().catch(() => ({})).then(d => { if (r.status >= 500) throw new TikTokError('unavailable'); return d }));
-    if (!d.access_token) throw new TikTokError(/client/.test(`${d.error} ${d.error_description}`) ? 'bad_app' : d.error === 'invalid_grant' ? 'signed_out' : 'login', d.error);
+    // TikTok nennt genau diesen Inhaltstyp. Von selbst würde Node noch „;charset=UTF-8“ anhängen
+    const r = await this.fetch('/v2/oauth/token/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_key: key, client_secret: secret, ...q }).toString() }), d = await r.json().catch(() => null) || {};
+    // Auch ohne verständliche Antwort soll in der Meldung etwas stehen, womit man weiterkommt
+    const err = d.error && typeof d.error === 'object' ? d.error : { code: d.error, message: d.error_description }, said = quote([key, secret, q.code, q.code_verifier, q.refresh_token], err.code, err.message) || `Antwort ${r.status} ohne Begründung`;
+    if (r.status >= 500) throw new TikTokError('unavailable', '', said);
+    // Nur invalid_client heißt, dass die Schlüssel falsch sind. invalid_grant ist beim Erneuern eine abgelaufene Anmeldung, beim Anmelden ein abgelehnter Code
+    if (!d.access_token) throw new TikTokError(err.code === 'invalid_client' ? 'bad_app' : err.code === 'invalid_grant' && q.refresh_token ? 'signed_out' : 'exchange', '', said);
     return { id: d.open_id, scopes: String(d.scope || '').split(','), access: d.access_token, until: Date.now() + d.expires_in * 1000, refresh: d.refresh_token };
   }
   // Der Ausweis gilt einen Tag und wird vorher erneuert. Mehrere Anfragen teilen sich eine Erneuerung
@@ -79,7 +91,7 @@ export class TikTok {
     // Bei TikTok abmelden ist höflich, aber nicht nötig: Der Ausweis hier ist danach in jedem Fall weg.
     // Hängt dasselbe Konto noch an einem anderen Projekt, bleibt die Erlaubnis bei TikTok bestehen, sonst wäre auch das getrennt
     const shared = k?.id && Object.keys(konten).some(p => p !== project && konten[p].id === k.id && konten[p].refresh);
-    if (k?.access && !shared) await this.fetch('/v2/oauth/revoke/', { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, token: k.access }) }).catch(() => {});
+    if (k?.access && !shared) await this.fetch('/v2/oauth/revoke/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_key: key, client_secret: secret, token: k.access }).toString() }).catch(() => {});
     await this.change(a => { delete a.konten[project] });
   }
 
@@ -91,7 +103,7 @@ export class TikTok {
     const r = await this.fetch(url, { method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json; charset=UTF-8' } : {}) }, body: body && JSON.stringify(body) });
     const d = await r.json().catch(() => null), c = d?.error?.code;
     if (r.ok && (!c || c === 'ok')) return d?.data || {};
-    throw new TikTokError(WHY[c] || (r.status === 401 ? 'signed_out' : r.status === 429 ? 'busy' : r.status >= 500 || !d ? 'unavailable' : 'refused'), c);
+    throw new TikTokError(WHY[c] || (r.status === 401 ? 'signed_out' : r.status === 429 ? 'busy' : r.status >= 500 || !d ? 'unavailable' : 'refused'), c, quote([token], c, d?.error?.message));
   }
   // Ist der Ausweis unerwartet abgelaufen, einmal erneuern und noch einmal fragen
   async ask(project, ...a) { try { return await this.call(await this.access(project), ...a) } catch (e) { if (e.code !== 'signed_out') throw e; return this.call(await this.access(project, true), ...a) } }
