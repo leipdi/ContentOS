@@ -14,8 +14,10 @@ const Deals = (() => {
   const missing = p => !p?.deal ? [] : [...(marked(p.caption) ? [] : ['']), ...Object.entries(p.caps || {}).filter(([, c]) => c?.text && !marked(c.text)).map(([k]) => k)];
   const mark = p => { for (const k of missing(p)) if (k) p.caps = { ...p.caps, [k]: { ...p.caps[k], text: 'Werbung | ' + p.caps[k].text } }; else p.caption = 'Werbung | ' + (p.caption || ''); return p };
   const open = (list, today, days = 7) => (list || []).filter(d => d.state === 'zugesagt' && d.due && (Date.parse(d.due) - Date.parse(today)) / 864e5 <= days).sort((a, b) => a.due.localeCompare(b.due));
+  // Oben steht, was als Nächstes zu tun ist: liefern, dann Geld eintreiben, dann Gespräche. Erledigtes ganz unten
+  const RANK = ['zugesagt', 'geliefert', 'offen', 'fertig'], order = list => [...(list || [])].sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state) || (a.due || '9').localeCompare(b.due || '9'));
   const money = list => (list || []).reduce((o, d) => { const n = Number(d.fee) || 0; if (d.state === 'geliefert') o.open += n; if (d.state === 'zugesagt') o.soon += n; if (d.state === 'fertig') o.paid += n; return o }, { open: 0, soon: 0, paid: 0 });
-  return { STATE, deal, label, marked, missing, mark, open, money };
+  return { STATE, deal, label, marked, missing, mark, open, order, money };
 })();
 
 /* ---------- Oberfläche ---------- */
@@ -23,11 +25,12 @@ const euro = n => Number(n || 0).toLocaleString('de-DE', { style: 'currency', cu
 const AD_GUIDE = '<a href="https://www.lfk.de/socialmedia" target="_blank" rel="noopener">Leitfaden der Medienanstalten</a>';
 
 function dealSheet(id) {
-  const p = P(), L = [...(p.deals || [])].sort((a, b) => Deals.STATE.findIndex(s => s[0] === a.state) - Deals.STATE.findIndex(s => s[0] === b.state) || (a.due || '9').localeCompare(b.due || '9')), d = L.find(x => x.id === id), m = Deals.money(L);
-  const item = x => { const q = posts().filter(y => y.deal === x.id).length; return `<div class="item"><div><button class="t" data-a="deal" data-id="${esc(x.id)}">${esc(x.n)}</button><p class="meta">${[Deals.STATE.find(s => s[0] === x.state)?.[1], x.due && x.state !== 'fertig' ? `bis ${fmtD(day(x.due), { day: 'numeric', month: 'long' })}` : '', x.fee ? euro(x.fee) : '', q ? `${q} ${q === 1 ? 'Post' : 'Posts'}` : ''].filter(Boolean).map(esc).join(', ')}</p></div><button data-a="dealpost" data-id="${esc(x.id)}">Post anlegen</button></div>` };
+  const p = P(), L = Deals.order(p.deals), d = L.find(x => x.id === id), m = Deals.money(L), now = L.filter(x => x.state !== 'fertig'), done = L.filter(x => x.state === 'fertig'), today = iso(new Date);
+  const item = x => { const q = posts().filter(y => y.deal === x.id).length; return `<div class="item"><div><button class="t" data-a="deal" data-id="${esc(x.id)}">${esc(x.n)}</button><p class="meta">${[Deals.STATE.find(s => s[0] === x.state)?.[1], x.due && x.state !== 'fertig' ? `${x.state === 'zugesagt' && x.due < today ? 'überfällig seit' : 'bis'} ${fmtD(day(x.due), { day: 'numeric', month: 'long' })}` : '', x.fee ? euro(x.fee) : '', q ? `${q} ${q === 1 ? 'Post' : 'Posts'}` : ''].filter(Boolean).map(esc).join(', ')}</p></div><button data-a="dealpost" data-id="${esc(x.id)}">Post anlegen</button></div>` };
   sheet('Kooperationen', `<p class="lead">Mit wem du was vereinbart hast, bis wann es fertig sein muss und ob das Geld da ist. Posts, die dazugehören, kennzeichnet ContentOS als Werbung.</p>
   ${m.open || m.soon ? `<div class="kpis two2"><div><b class="num">${euro(m.open)}</b>gepostet, noch nicht bezahlt</div><div><b class="num">${euro(m.soon)}</b>zugesagt</div></div>` : ''}
-  ${L.length ? `<div class="list">${L.map(item).join('')}</div>` : ''}
+  ${L.length > 2 && !d ? '<div><button data-a="dealnew">Neue Kooperation</button></div>' : ''}
+  ${now.length ? `<div class="list">${now.map(item).join('')}</div>` : ''}${done.length ? `<details><summary>Erledigt (${done.length})</summary><div class="list">${done.map(item).join('')}</div></details>` : ''}
   <form data-s="deal" data-id="${esc(d?.id || '')}" class="panel" id="dealf"><h2>${d ? esc(d.n) : 'Neue Kooperation'}</h2>
   <label class="f">Mit wem?<input name="n" id="deal-n" required maxlength="80" value="${esc(d?.n || '')}"></label>
   <label class="f">Was ist vereinbart?<textarea name="what" rows="2" placeholder="z. B. ein Reel und drei Storys, Freigabe vorher">${esc(d?.what || '')}</textarea></label>
@@ -53,7 +56,7 @@ function adNote(p) {
 }
 
 Object.assign(MORE.click, {
-  deal: dealSheet,
+  deal: dealSheet, dealnew: () => { $('#dealf').scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); $('#deal-n').focus({ preventScroll: true }) },
   dealdel: id => { const p = P(), i = p.deals.findIndex(d => d.id === id), [o] = p.deals.splice(i, 1); save('projects', p); dealSheet(); toast('Kooperation entfernt', 'Rückgängig', () => { p.deals.splice(i, 0, o); save('projects', p); if (DG.open) dealSheet(); else render() }) },
   dealpost: id => { const d = P().deals.find(x => x.id === id); DG._r = false; DG.close(); create({ deal: id, title: `${d.n}: `, ...(d.due && d.due > iso(new Date) ? { date: d.due } : {}) }) },
   admark: () => { const p = cur(), old = plain(p); Deals.mark(p); up(); redraw(); toast('„Werbung“ steht jetzt am Anfang', 'Rückgängig', () => { p.caption = old.caption; if (old.caps) p.caps = old.caps; else delete p.caps; up(); redraw() }) }
