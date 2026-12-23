@@ -68,6 +68,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
 
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
+**Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
 
 **33 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
 
@@ -137,6 +138,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
 | `app/luecken.js` | Themen und Formate gekreuzt, alte Posts wieder aufgreifen |
 | `app/kooperationen.js` | Absprachen und Werbekennzeichnung |
+| `app/kurzvideos.js` | Aus einem langen Video mehrere kurze |
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/motion.js`, `app/szenen.js`, `app/sfx.js` | Grafiken, weitere Vorlagen und Geräusche |
 | `app/film.js`, `app/filmui.js` | Video nur aus Grafiken: Regeln (gemeinsam mit dem Server) und Oberfläche |

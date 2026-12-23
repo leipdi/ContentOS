@@ -26,6 +26,7 @@ Das konnte bisher niemand prüfen:
 - [ ] Kommentare von Instagram, TikTok und YouTube am Computer kopieren und einfügen
 - [ ] AirDrop vom Mac aufs Handy
 - [ ] Klang der Geräusche und Stimme bei verändertem Tempo
+- [ ] Ein langes Video (10 Minuten und mehr) laden, Sprache erkennen, kurze Videos daraus machen
 - [ ] Schnittpaket in DaVinci öffnen
 - [ ] „Datei einlesen“ mit echten Exporten von Instagram, TikTok und YouTube, vor allem mit deutschen Spaltennamen
 - [ ] Video nur aus Grafiken: Stimme aufnehmen, Klang der Geräusche, Umbau mit echtem Claude
@@ -60,5 +61,6 @@ Das konnte bisher niemand prüfen:
 - [x] Skript-Check beim Schreiben, ohne KI, mit dem eigenen Sprechtempo
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
 - [x] Kooperationen mit Fristen, Honorar und Werbekennzeichnung in Text und Video
+- [x] Aus einem langen Video mehrere kurze machen, mit und ohne Claude
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
 - [x] Version 3: lokale App mit MCP-Verbindung zu Claude
