@@ -465,3 +465,6 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 @media(min-width:761px){.head:has(.mnav){position:sticky;top:0;z-index:7;background:var(--bg);padding:8px 0;margin-block:-8px 4px}.head:has(.mnav)~.tray{top:60px;margin-bottom:0}.month .dc{min-height:84px}}
 .styles.caps{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}@container view (min-width:900px){.styles.caps{grid-template-columns:repeat(4,1fr)}}.styles.caps button{padding-bottom:7px}.styles.caps canvas{margin-bottom:5px}.styles.caps b{font-size:14px;font-weight:550}
 .anfs~.sfoot{flex-wrap:wrap}.anfs~.sfoot>.pri{flex:1 0 auto;max-width:260px;margin-left:auto}@media(max-width:760px){.anfs~.sfoot>.row,.anfs~.sfoot>.pri,.anfs~.sfoot .row>button{flex:1 0 100%;max-width:none}}
+/* Anlässe im Monat */
+.anl{font-size:12.5px;line-height:1.3;color:var(--soft);padding:0 6px;overflow-wrap:anywhere;hyphens:auto}.anl.eigen{color:var(--ink);font-weight:600}
+@media(max-width:760px){.dc .anl{grid-column:2;font-size:14px;padding:6px 0}}

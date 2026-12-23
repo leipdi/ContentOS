@@ -81,6 +81,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Mehrere Anfänge testen.** Ob jemand bleibt, entscheidet sich in den ersten Sekunden. Unter „Mehr“ im Schnitt legst du bis zu vier Anfänge für dasselbe Video an: anderer Text im Bild, auf Wunsch ein anderer Satz zuerst. Claude schlägt welche vor. ContentOS speichert jede Fassung als eigene Datei, zum Beispiel für Test-Reels bei Instagram, und sagt dir unter „Ergebnis“, welcher Anfang vorn liegt und ob das schon verlässlich ist.
 
+**Anlässe.** Der Plan zeigt Feiertage, bekannte Tage wie Muttertag oder Black Friday und deine eigenen Termine. Zu jedem legst du direkt einen Post an oder holst dir Ideen. Abschalten lässt sich das pro Projekt.
+
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 
 **Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
@@ -95,6 +97,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Karussells, die sich bewegen.** Aus deinen Folien wird auf Wunsch ein Video, das von selbst weiterwischt, mit Balken oben wie bei einer Story.
 
+**Aus dem Video ein Karussell.** Unter „Ergebnis“ macht Claude aus dem, was du im Video sagst, einen zweiten Post mit fertigen Folien und Text. Das Video bleibt, wie es ist.
+
 **Eigene Clips über der Stimme.** Markier im Text ein paar Wörter und leg ein Video oder Bild darüber. Es füllt das ganze Bild, steht vollständig mit unscharfem Rand da oder liegt oben, während du darunter weitersprichst. Stimme und Untertitel laufen weiter, der Ton des Clips lässt sich dazumischen. Claude verschiebt und kürzt sie auf Zuruf.
 
 **Sätze und Clips verschieben.** Markier den stärksten Satz und setz ihn mit einem Klick an den Anfang, oder schieb ihn zeilenweise hoch und runter. Untertitel, Grafiken und Clips wandern mit. Auch Claude kann umstellen.
@@ -104,6 +108,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Freie Clips suchen.** Zu jeder Idee und an jeder Stelle suchst du direkt im Schnitt bei [Pexels](https://www.pexels.com) und [Pixabay](https://pixabay.com). Dafür brauchst du einmal einen eigenen, kostenlosen Schlüssel des Anbieters, er bleibt auf deinem Computer. An den Anbieter gehen nur deine Suchwörter. Der gewählte Clip wird in deinen Ordner kopiert, die Herkunft steht dabei.
 
 **Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zehn Geräusche sind eingebaut und im Browser berechnet, also frei von Rechten. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
+
+**Texte aus dem Gesprochenen.** Hast du frei gesprochen, schreibt Claude die Beschreibung aus dem, was du im fertigen Video wirklich sagst. Ab einer Minute Länge teilt Claude es auf Wunsch in Kapitel für YouTube ein. Änderst du den Schnitt, ziehen die Zeiten mit.
 
 **Letzter Blick vor dem Posten.** ContentOS sieht und hört sich das fertige Video einmal an und sagt Bescheid, bevor es andere merken: kein oder leiser Ton, Stille am Anfang, schwarzes Bild, zu lang für Shorts, oder du hast den Schnitt danach noch geändert.
 
@@ -198,6 +204,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
 | `app/sprachen.js` | Untertitel als Datei und in anderen Sprachen |
+| `app/kapitel.js` | Texte aus dem Gesprochenen, Kapitel für YouTube |
 | `app/blick.js` | Prüft das fertige Video vor dem Posten |
 | `app/bildschirm.js` | Bildschirm aufnehmen |
 | `app/stimme.js` | Entfernt Rauschen aus der Stimme |

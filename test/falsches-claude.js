@@ -17,6 +17,8 @@ let s = ''; process.stdin.on('data', d => s += d).on('end', () => {
   if (t.includes('5 Ideen')) return out('Hier:\n```json\n' + JSON.stringify([1, 2].map(i => ({ titel: `Idee ${i} vom Test`, hook: 'Das glaubt dir keiner', thema: 'Alltag', format: 'drei', warum: 'Kurz' }))) + '\n```');
   if (t.includes('Du schneidest')) return out(JSON.stringify({ remove: [[5, 6]], strong: [4], graphics: [{ at: 8, tpl: 'hook', mode: 'ueber', d: 3, v: { text: 'Heute fange ich an', mark: 'Heute' } }, { at: 999, tpl: 'zahl', v: {} }], hook: '', warum: 'Doppelten Satz gekürzt' }));
   if (t.includes('Anfänge gegeneinander')) return out(JSON.stringify({ anfaenge: [{ text: 'Kennst du das?', satz: 1 }, { text: '', satz: 0 }, { text: 'Das Ergebnis zuerst', satz: 99 }] }));
+  if (t.includes('Karussell zum Durchwischen')) return out(JSON.stringify({ titel: 'Vom Video zum Wischen', folien: ['Das macht jeder falsch', t.includes('Zweiter Satz.') && !t.includes('rausgeschnitten') ? 'Aus dem Gesprochenen' : 'Falscher Inhalt', '', 'Speicher es dir'], text: 'Kurz erklärt.' }));
+  if (t.includes('Kapitel für YouTube')) return out(JSON.stringify({ kapitel: [{ zeile: 0, titel: 'Worum es geht' }, { zeile: 1, titel: 'Der erste Schritt' }, { zeile: 2, titel: 'Das Ergebnis' }, { zeile: 99, titel: 'Gibt es nicht' }] }));
   if (t.includes('Übersetze die Untertitel')) return out(JSON.stringify({ zeilen: JSON.parse(t.match(/Zeilen:\n(\[.*\])/)[1]).map(x => 'EN ' + x) }));
   if (t.includes('Grafikvorlage')) return out(JSON.stringify({ tpl: 'vergleich', v: { left: 'Vorher', right: 'Jetzt', items: '2 Stunden | 10 Minuten' } }));
   out('Antwort mit Umlauten: äöüß');
