@@ -57,7 +57,7 @@ function graphic(o,words,GFX,id){const t=GFX[o.tpl];if(!t)throw Error(`Grafik "$
  return{id:o.id||id(),tpl:o.tpl,s:w?w.s:o.s||0,t:r3(Math.max(0,w?w.a-.1:o.t||0)),d:Math.min(15,Math.max(1,o.tpl==="countdown"?0:readMin(t,v),Number(o.d)||(o.tpl==="countdown"?Number(v.num)||3:t.dur))),mode:["voll","ueber"].includes(o.mode)?o.mode:t.mode,v}}
 /* Anweisungen von Claude (Knopf oder MCP) auf einen Schnitt anwenden. Fehlerhafte Teile werden übersprungen und gemeldet */
 function direct(ed,d,{GFX,STYLES,id}){
- const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],br:(ed.br||[]).map(b=>({...b})),cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
+ const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],br:(ed.br||[]).map(b=>({...b})),snd:[...(ed.snd||[])],idea:[...(ed.idea||[])],cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
  const span=(x,f)=>{const[i,j=i]=Array.isArray(x)?x:[x];if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=n){log.push(`Wörter ${JSON.stringify(x)} übersprungen: es gibt 0 bis ${n-1}`);return}f(i,j)};
  if(d.style){const s=STYLES[d.style];if(s){const{pause,sens,...rest}=s.E;Object.assign(e.E,{beat:0},rest);e.E.style=d.style}else log.push(`Stil "${d.style}" gibt es nicht. Möglich: ${Object.keys(STYLES).join(", ")}`)}
  for(const x of d.remove||[])span(x,(i,j)=>setWords(e,i,j,false));
@@ -74,6 +74,7 @@ function direct(ed,d,{GFX,STYLES,id}){
   if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o);fresh.add(o)}catch(x){log.push(x.message)}
  e.ov.sort((a,b)=>a.s-b.s||a.t-b.t);
  moveCovers(e,d.clips,log);
+ if(d.clearSounds)e.snd=[];addSounds(e,d.sounds,log,SOUNDS,id);if(d.ideas)e.idea=[];addIdeas(e,d.ideas,log,id);for(const k of["snd","idea"])if(!e[k].length)delete e[k];
  if(d.turn)TURNS[d.turn]?e.E.turn=d.turn:log.push(`Übergang "${d.turn}" gibt es nicht. Möglich: ${Object.keys(TURNS).join(", ")}`);
  if(Number(d.speed))e.E.speed=Math.min(1.5,Math.max(.8,Number(d.speed)));
  if(typeof d.hook==="string"){e.E.hookText=d.hook.slice(0,200);e.E.hook=!!d.hook.trim()}
@@ -149,10 +150,25 @@ function aim(K,t){let i=K.length-1;while(i>0&&K[i][0]>t)i--;const p=K[i],n=K[i+1
 function beats(words,pl,beat){if(!(beat>=.5))return[];const out=[];for(const p of pl){if(p.len<beat*1.5)continue;let last=p.at;const end=p.at+p.len,W=words.filter(w=>w.s===p.s&&w.a>p.a+.05&&w.a<p.b-.3).map(w=>({t:p.at+w.a-p.a,go:/[.!?:,]$/.test(words[words.indexOf(w)-1]?.w||"")}));
   while(end-last>beat*1.5){const L=W.filter(w=>w.t>last+beat*.6&&w.t<last+beat*1.4&&end-w.t>beat*.4),t=(L.filter(w=>w.go).sort((a,b)=>Math.abs(a.t-last-beat)-Math.abs(b.t-last-beat))[0]||L.sort((a,b)=>Math.abs(a.t-last-beat)-Math.abs(b.t-last-beat))[0])?.t??(W.length?W.find(w=>w.t>last+beat)?.t:last+beat);if(!t)break;out.push(r3(t));last=t}}return out}
 // Einstellungen einer eigenen Vorlage: nur Bekanntes und nur in sinnvollen Grenzen. TURNS und die Namen prüft, wer sie kennt
-const LOOKE={feel:["federnd","knall","weich","hand"],capStyle:["mark","karaoke","color","pop","gross","tippen","box","plain","fein","strich","etikett","steigen"],grade:["natur","klar","warm","kino","sw"],turn:["hart","zoom","schwenk","flaeche","kreis","blitz","blende"],pause:[.2,.9],sens:[.2,.8],beat:[0,12],capSize:[44,130],capMax:[1,7],capY:[.2,.88],zoom:0,push:0,hit:0,cap:0,capUp:0,bar:0};
+const LOOKE={feel:["federnd","knall","weich","hand"],capStyle:["mark","karaoke","color","pop","gross","tippen","box","plain","fein","strich","etikett","steigen"],grade:["natur","klar","warm","kino","sw"],turn:["hart","zoom","schwenk","flaeche","kreis","blitz","blende","unscharf","dreh","stoerung","licht"],pause:[.2,.9],sens:[.2,.8],beat:[0,12],capSize:[44,130],capMax:[1,7],capY:[.2,.88],zoom:0,push:0,hit:0,cap:0,capUp:0,bar:0,tune:0};
 function lookE(E={}){const o={};for(const[k,r]of Object.entries(LOOKE)){const v=E?.[k];if(r===0){if(typeof v==="boolean")o[k]=v}else if(typeof r[0]==="string"){if(r.includes(v))o[k]=v}else if(Number.isFinite(+v)&&v!==null&&v!=="")o[k]=+Math.min(r[1],Math.max(r[0],+v)).toFixed(2)}if(o.capMax)o.capMax=Math.round(o.capMax);return o}
 // Mitgelieferte Looks und die eigenen Vorlagen eines Projekts zusammen
 const styles=(STYLES,looks)=>({...STYLES,...Object.fromEntries((Array.isArray(looks)?looks:[]).filter(l=>l?.id&&l.E).map(l=>[l.id,{name:String(l.name||"Vorlage"),use:[l.name,l.use,l.rules].filter(Boolean).join(". "),E:lookE(l.E)}]))});
+/* ---------- Geräusche und Ideen für Clips ----------
+   snd: [{id,s,t,k}] Geräusche an einer Stelle der Aufnahme. idea: [{id,s,t,d,text,q}] Vorschläge, wo ein Clip hilft und was darauf zu sehen ist */
+function addSounds(e,list,log,SOUNDS,id){for(const x of list||[]){const w=e.words[x.at];if(!w||!SOUNDS[x.k]){log.push(`Geräusch übersprungen: Wort ${x.at} oder "${x.k}" gibt es nicht. Möglich: ${Object.keys(SOUNDS).join(", ")}`);continue}if(!kept(e.segs,w)){log.push(`Geräusch bei Wort ${x.at} übersprungen: die Stelle ist rausgeschnitten`);continue}
+  // Ein Anlauf endet auf dem Wort, alles andere beginnt mit ihm
+  const t=r3(Math.max(0,w.a-(x.k==="anlauf"?1.15:.03)));if((e.snd||[]).some(o=>o.s===w.s&&Math.abs(o.t-t)<.4)){log.push(`Geräusch bei Wort ${x.at} übersprungen: dort ist schon eins`);continue}(e.snd??=[]).push({id:id(),s:w.s,t,k:x.k})}e.snd?.sort((a,b)=>a.s-b.s||a.t-b.t)}
+function addIdeas(e,list,log,id){for(const x of list||[]){const w=e.words[x.at],z=e.words[x.to??x.at];if(!w||!z||w.s!==z.s||z.a<w.a||!String(x.text||"").trim()){log.push(`Idee bei Wort ${x.at} übersprungen: Wörter oder Text fehlen`);continue}if(!kept(e.segs,w)||!kept(e.segs,z)){log.push(`Idee bei Wort ${x.at} übersprungen: die Stelle ist rausgeschnitten`);continue}const t=r3(Math.max(0,w.a-.05)),d=r3(Math.min(12,Math.max(1.2,z.b-w.a+.1)));
+  if([...(e.idea||[]),...(e.br||[])].some(o=>o.s===w.s&&t<o.t+o.d&&o.t<t+d)){log.push(`Idee bei Wort ${x.at} übersprungen: dort liegt schon etwas`);continue}(e.idea??=[]).push({id:id(),s:w.s,t,d,text:String(x.text).trim().slice(0,140),q:String(x.q||"").trim().slice(0,60)})}e.idea?.sort((a,b)=>a.s-b.s||a.t-b.t)}
+// Ohne Claude: Bumm beim ersten betonten Wort, danach sparsam Plopp und Tick, Wusch, wo Sätze verschoben sind. Nie dichter als alle 3,5 Sekunden und nie auf einer Grafik mit eigenem Ton
+function autoSounds(ed){const L=plan(ed.segs,ed.ord),out=[],busy=(ed.ov||[]).filter(o=>o.snd).map(o=>spot(o,L)).filter(t=>t!=null);let last=-9;const W=ed.words.map((w,i)=>({w,i,t:kept(ed.segs,w)?spot({s:w.s,t:w.a+.01},L):null})).filter(x=>x.t!=null).sort((a,b)=>a.t-b.t),K=W.filter(x=>x.w.k).length?null:new Set(strong(ed.words));
+ for(const x of W){if(!(K?K.has(x.i):x.w.k)||x.t-last<3.5||busy.some(b=>Math.abs(b-x.t)<1))continue;out.push({at:x.i,k:!out.length?"bumm":/^\d/.test(norm(x.w.w))?"ding":out.length%2?"plopp":"tick"});last=x.t}return out}
+/* ---------- Farben automatisch ----------
+   m: gemessen an einem Clip, alles von 0 bis 1: lo und hi dunkelste und hellste Stellen, mid Mitte, sat Sättigung, rgb Mittel. Liefert milde Korrekturen, damit verschiedene Clips zusammenpassen */
+function tune(m){const l=(v,a,b)=>Math.min(b,Math.max(a,v)),r=v=>Math.round(v*1e3)/1e3,avg=(m.rgb[0]+m.rgb[1]+m.rgb[2])/3||1,g=m.rgb.map(v=>l((avg/Math.max(.02,v))**.35,.9,1.1)),top=Math.max(...g),b=l((.46/Math.max(.05,m.mid))**(m.mid>.46?.35:.6),.88,1.4);
+ // Farbstich nur anfassen, wenn er deutlich ist. Haut macht jedes Bild etwas warm
+ const cast=Math.max(...m.rgb)-Math.min(...m.rgb)>avg*.22&&m.sat<.6;return{b:r(b*(cast?top**.8:1)),c:r(l((.82/Math.max(.2,(m.hi-m.lo)*b))**.6,.95,1.15)),s:r(l((.34/Math.max(.05,m.sat))**.4,.88,m.sat<.04?1:1.15)),...(cast?{rgb:g.map(v=>r(v/top))}:{})}}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
 /* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
 // Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
@@ -209,7 +225,7 @@ function clip(ed, i, j, { id, from, hook }) {
   // Ein paar Wörter davor und danach bleiben im Text, damit sich die Ränder noch verschieben lassen
   const near = W.slice(Math.max(0, i - 60), j + 61).filter(w => w.s === s).map(w => ({ ...w }));
   const { ord, ...rest } = ed;
-  return { ...rest, from: ed.from || from, cuts: cuts.slice(-600), segs: applyCuts(ed.segs, cuts.slice(-ends - 2)), words: near, ov: (ed.ov || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, v: { ...o.v }, id: id() })), br: (ed.br || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, p: o.p || from, id: id() })), E: { ...ed.E, hook: false, hookText: hook || '' }, text: W.slice(i, j + 1).map(w => w.w).join(' '), heard: true, rev: id() };
+  return { ...rest, from: ed.from || from, cuts: cuts.slice(-600), segs: applyCuts(ed.segs, cuts.slice(-ends - 2)), words: near, ov: (ed.ov || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, v: { ...o.v }, id: id() })), br: (ed.br || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, p: o.p || from, id: id() })), ...Object.fromEntries(['snd', 'idea'].filter(k => ed[k]).map(k => [k, ed[k].filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, id: id() }))])), E: { ...ed.E, hook: false, hookText: hook || '' }, text: W.slice(i, j + 1).map(w => w.w).join(' '), heard: true, rev: id() };
 }
 // Der erste Satz einer Stelle, gekürzt auf eine Zeile
 const firstLine = t => { const s = (t.match(/^.*?[.!?…](?=\s|$)/)?.[0] || t).replace(/[.…]+$/, ''); return s.length > 80 ? s.slice(0, 78).replace(/\s+\S*$/, '') + ' …' : s };
@@ -222,5 +238,5 @@ function spell(words, rules) {
 }
 // Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
 const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
-return{beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

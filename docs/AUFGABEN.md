@@ -60,6 +60,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Claude schlägt Geräusche und Stellen für Clips vor, Farben gleichen sich automatisch an, vier neue Übergänge
 - [x] Schnittvorlage aus einem Beispielvideo, das man hineinzieht
 - [x] Sätze und Clips im Schnitt verschieben, Gesicht im Bild halten, wenn aus quer hoch wird
 - [x] Eigene Clips und Bilder über die Stimme legen, auf Wunsch genau über markierte Wörter

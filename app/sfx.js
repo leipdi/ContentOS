@@ -1,7 +1,7 @@
 // Kurze Geräusche für Grafiken, im Browser berechnet. Keine fremden Dateien, also auch keine Rechtefragen.
 window.Sfx=(()=>{
 const R=48000,cache={};
-const NAMES={"":"Kein Ton",wusch:"Wusch",plopp:"Plopp",ding:"Ding",tick:"Tick",zaehler:"Zähler",tippen:"Tippen",bumm:"Bumm"};
+const NAMES={"":"Kein Ton",...Object.fromEntries(Object.entries(SOUNDS).map(([k,[n]])=>[k,n]))};
 const mk=(len,f)=>{const n=Math.round(len*R),o=new Float32Array(n);f(o,n);for(let i=0;i<240&&i<n;i++)o[n-1-i]*=i/240;let p=0;for(const x of o)p=Math.max(p,Math.abs(x));if(p)for(let i=0;i<n;i++)o[i]*=.8/p;return o};
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/1073741823.5-1;
 // Rauschen durch ein wanderndes Bandfilter
@@ -15,7 +15,10 @@ const GEN={
  tick:()=>mk(.07,o=>click(o,.002,1)),
  zaehler:()=>mk(1.35,o=>{let t=0,d=.035;while(t<1.25){click(o,t,.35+.4*t,1800+900*t);t+=d;d*=1.07}tone(o,1.22,900,1300,.12,.8,4)}),
  tippen:()=>mk(1.3,o=>{let t=0;while(t<1.25){click(o,t,.55+.3*Math.abs(rnd()),1500+500*rnd());t+=.065+.035*Math.abs(rnd())}}),
- bumm:()=>mk(.9,o=>{tone(o,0,120,38,.85,1,4.5);noise(o,900,120,.8,x=>.3*Math.exp(-9*x))})};
+ bumm:()=>mk(.9,o=>{tone(o,0,120,38,.85,1,4.5);noise(o,900,120,.8,x=>.3*Math.exp(-9*x))}),
+ anlauf:()=>mk(1.2,o=>{noise(o,300,6500,.45,x=>x**2.6*(x>.97?(1-x)/.03:1));tone(o,0,180,900,1.18,.25,-2.2)}),
+ klick:()=>mk(.24,o=>{click(o,.002,1,3400);noise(o,3200,1500,.9,x=>.35*Math.exp(-14*x));click(o,.11,.8,2300)}),
+ falsch:()=>mk(.62,o=>{for(const[t,f]of[[0,196],[.25,147]])for(const h of[1,2,3,5])tone(o,t,f*h,f*h*.985,.33,.5/h,3)})};
 const get=k=>cache[k]??=GEN[k]?GEN[k]():null;
 // Wann in einer Grafik etwas zu hören ist: einmal, oder bei jedem Punkt, der erscheint
 function times(spec,dur,snd){const n=k=>String(spec[k]||"").split("\n").filter(x=>x.trim()).length,D=dur;
@@ -24,7 +27,7 @@ function times(spec,dur,snd){const n=k=>String(spec[k]||"").split("\n").filter(x
  if(snd==="zaehler"&&spec.tpl==="bon"){const m=Math.max(1,Math.min(8,n("items")));return[.55+m*Math.min(.45,Math.max(.08,(D-3)/m))]}
  if(snd==="tick"){if(spec.tpl==="countdown"){const c=Math.max(1,Math.min(9,Math.round(+spec.num||3)));return[...Array(c)].map((_,i)=>i*D/c)}if(spec.tpl==="wort"){const c=n("text")===1?String(spec.text).trim().split(/\s+/).length:n("text");return[...Array(Math.max(1,c))].map((_,i)=>i*D/Math.max(1,c))}}
  return[snd==="tippen"?.45:0]}
-const events=ov=>ov.flatMap(o=>o.snd&&GEN[o.snd]?times(o.spec,o.dur,o.snd).map(t=>({t:o.at+t,k:o.snd})):[]);
+const events=ov=>ov.flatMap(o=>o.snd&&GEN[o.snd]?(o.solo?[0]:times(o.spec,o.dur,o.snd)).map(t=>({t:o.at+t,k:o.snd})):[]);
 // Auf zwei Kanäle legen (verändert L und R)
 function add(L,Rr,ov,vol=.5,sp=1){for(const e of events(ov)){const b=get(e.k),s=Math.round(e.t/sp*R);for(let i=0;i<b.length&&s+i<L.length;i++)if(s+i>=0){L[s+i]+=b[i]*vol;Rr[s+i]+=b[i]*vol}}}
 const track=(ov,len,vol=.6)=>{const n=Math.ceil(len*R),L=new Float32Array(n),Q=new Float32Array(n);add(L,Q,ov,vol);return[L,Q]};

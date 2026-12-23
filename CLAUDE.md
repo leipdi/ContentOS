@@ -43,6 +43,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `edit.ord` ist die Reihenfolge im Schnitt: Blockanfänge in Abspielreihenfolge, fehlt sie, gilt die Aufnahme. `X.segs` und `X.words` bleiben immer in der Reihenfolge der Aufnahme, `Edit.plan(segs, ord)` rechnet um.
 - `app/gesicht.js` sucht das Gesicht mit den Zahlen aus `app/gesicht/merkmale.bin` (pico, MIT) und legt seinen Weg in `edit.face` ab. `Edit.follow` macht daraus eine ruhige Fahrt.
 - `app/vorbild.js` misst ein Beispielvideo und legt die Vorlage in `project.looks` ab. `Edit.styles` mischt sie unter die mitgelieferten Looks, `Edit.lookE` begrenzt die Werte: Neue Einstellungen dort eintragen. `E.beat` setzt über `Edit.beats` zusätzliche Zoomsprünge.
+- `app/hilfe.js` setzt Geräusche (`edit.snd`), Ideen für Clips (`edit.idea`) und automatische Farben (`edit.col`, an über `E.tune`). Die Regeln stehen in `edit.js`, die Liste der Geräusche in `shared.js` (`SOUNDS`), berechnet werden sie in `sfx.js`.
 - `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
 - `src/tiktok.js` spricht mit TikTok, `app/tiktok.js` ist die Oberfläche dazu, beides pro Projekt. Geprüft gegen `test/falsches-tiktok.js`. Es gibt bewusst kein direktes Veröffentlichen, nur Entwürfe.
 - `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.

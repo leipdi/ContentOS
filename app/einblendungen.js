@@ -50,6 +50,8 @@ const Covers = (() => {
       // Mehrere auf einmal liegen hintereinander
       const L = pl(); let at = Edit.spot(to, L) ?? X.t;
       for (const b of made) { b.d = +Math.min(b.len || 1e9, made.length === 1 && to.d || (b.kind === 'bild' ? 3 : 4)).toFixed(3); Object.assign(b, made.length === 1 ? { s: to.s, t: to.t } : source(at)); at += b.d; X.br.push(b) }
+      // Eine Idee ist erledigt, sobald dort ein Clip liegt
+      if (to.idea) X.idea = X.idea.filter(o => o.id !== to.idea);
       X.br.sort((a, b) => a.s - b.s || a.t - b.t); X.selB = made[0].id; X.selO = null;
     });
     tab(); edDraw(); show(made[0]); if (!bad) toast(made.length === 1 ? 'Liegt jetzt über deiner Stimme' : `${made.length} Clips liegen hintereinander über deiner Stimme`, 'Rückgängig', cutBack());
@@ -116,6 +118,7 @@ const Covers = (() => {
     return `<p>Zeig, wovon du sprichst: Leg Videos oder Bilder über dein Video. Deine Stimme und die Untertitel laufen weiter.</p>
     <div class="row"><button class="pri" data-a="bradd">Clip oder Bild wählen</button><span class="sub small">Beginnt bei <span id="gat" class="num">${mm(X.t)}</span></span></div><p id="brmsg" class="small" role="status"></p>
     ${X.br.length ? `<div class="ovl">${X.br.map(b => { const o = P.find(o => o.b === b), m = media(b); return `<div><button data-a="brsel" data-id="${esc(b.id)}"><b>${esc(b.name)}</b><small>${m?.fehlt ? 'Fehlt auf diesem Gerät' : `${secs(o ? o.dur / spd() : b.d)}, ${esc(Edit.HOW[b.how] || '')}`}</small></button><span class="num sub small">${o ? mm(o.at) : 'raus'}</span><button class="icon" data-a="brdel" data-id="${esc(b.id)}" aria-label="Entfernen">${icon('M6 6l12 12M18 6L6 18', 18)}</button></div>` }).join('')}</div>` : `<p class="small sub">Noch genauer geht es im Text: Markier dort Wörter und tipp auf „Clip hier“. Dann liegt der Clip genau über diesen Wörtern.</p>`}
+    ${Hilfe.ideas()}
     <p class="small sub">Die Dateien werden in deinen ContentOS-Ordner kopiert und nirgends hochgeladen.</p>`;
   };
   function input(t) {
