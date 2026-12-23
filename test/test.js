@@ -15,6 +15,8 @@ const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/komme
 const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
 const Check = vm.runInNewContext((await fs.readFile(path.join(here, '../app/skriptcheck.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Check');
 const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kooperationen.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Deals');
+const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Patterns = vm.runInNewContext((await fs.readFile(path.join(here, '../app/muster.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Patterns');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -187,6 +189,17 @@ test('Kooperationen: Kennzeichnung in Text und Video, Fristen, Geld', () => {
   const p = { deal: 'a', caption: 'Neu', caps: { tiktok: { text: 'Kurz' }, youtube: { title: 'Nur Titel' }, x: { text: 'Anzeige Kurz' } } }; assert.deepEqual(J(Deals.missing(p)), ['', 'tiktok']);
   Deals.mark(p); assert.deepEqual([p.caption, p.caps.tiktok.text, p.caps.x.text, J(p.caps.youtube)], ['Werbung | Neu', 'Werbung | Kurz', 'Anzeige Kurz', { title: 'Nur Titel' }]); assert.deepEqual(J(Deals.missing(p)), []); assert.deepEqual(J(Deals.missing({ caption: 'Neu' })), []);
   assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
+test('Muster: echter Unterschied, Zufall und zu wenige Posts werden auseinandergehalten', () => {
+  const mk = (n, base, o) => Array.from({ length: n }, (_, i) => ({ views: base + i * 37, hook: 'Das hier ist ein ganz normaler Satz mit Text', time: '12:00', wd: 2, kar: false, serie: false, sec: 40, ...o })), get = (L, id) => Patterns.find(L).find(r => r.id === id);
+  const L = [...mk(8, 3000, { hook: 'Warum hält das eigentlich nicht so richtig gut?' }), ...mk(8, 1000)], q = get(L, 'frage'); assert.deepEqual([q.level, q.yes, q.no], ['klar', 8, 8]); assert.ok(q.f > 2 && q.p < .01);
+  // Gleich gute Gruppen, eine mit einem Ausreißer: kein Muster
+  const M = [...mk(8, 1000, { time: '18:00' }), ...mk(8, 1010)]; M[0].views = 90000; assert.notEqual(get(M, 'abend').level, 'klar'); assert.equal(get(M, 'abend').level, 'egal');
+  const few = get([...mk(2, 9000, { sec: 15 }), ...mk(9, 1000)], 'kurz'); assert.deepEqual([few.level, few.miss, few.need], ['wenig', 'yes', 3]);
+  assert.equal(get(L, 'kar'), undefined); assert.equal(Patterns.find(mk(3, 100)).length, 0); assert.equal(get(L, 'frage').p, q.p);
+  // Reiner Zufall: über viele Durchläufe darf „klar“ nur selten herauskommen
+  let s = 11, wrong = 0, all = 0; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+  for (let k = 0; k < 60; k++) for (const r of Patterns.find(Array.from({ length: 24 }, () => ({ views: Math.round(Math.exp(6 + rnd() * 3)), hook: ['Warum?', 'Nie 3 Dinge', 'Ein ganz normaler Satz mit sehr viel mehr Text'][Math.floor(rnd() * 3)], time: rnd() < .5 ? '09:00' : '19:00', wd: Math.floor(rnd() * 7), sec: 10 + rnd() * 50, kar: rnd() < .4, serie: rnd() < .4 })))) { all++; if (r.level === 'klar') wrong++ }
+  assert.ok(wrong / all < .04, `${wrong} von ${all} falsch`);
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);

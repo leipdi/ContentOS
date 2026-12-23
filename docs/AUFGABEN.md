@@ -66,5 +66,6 @@ Das konnte bisher niemand prüfen:
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
 - [x] Kooperationen mit Fristen, Honorar und Werbekennzeichnung in Text und Video
 - [x] Aus einem langen Video mehrere kurze machen, mit und ohne Claude
+- [x] Muster in den Zahlen finden und von Zufall unterscheiden
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
 - [x] Version 3: lokale App mit MCP-Verbindung zu Claude

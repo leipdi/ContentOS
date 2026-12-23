@@ -65,6 +65,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 **Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
+**Was den Unterschied macht.** Unter „Zahlen“ vergleicht ContentOS deine Posts: Frage am Anfang oder nicht, kurz oder lang, abends oder früher. Es sagt dazu, ob das ein echter Unterschied ist oder Zufall sein kann. Was feststeht, merkst du dir mit einem Klick, und Claude richtet sich danach.
 
 **21 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Zahl, Balken, Kurve, Vergleich, Chat, Kommentar, Benachrichtigung, Ort, Screenshot im Handyrahmen und mehr.
 
@@ -124,6 +125,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/luecken.js` | Themen und Formate gekreuzt, alte Posts wieder aufgreifen |
 | `app/kooperationen.js` | Absprachen und Werbekennzeichnung |
 | `app/kurzvideos.js` | Aus einem langen Video mehrere kurze |
+| `app/muster.js` | Vergleicht Posts miteinander und prüft auf Zufall |
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/ears.js` | Spracherkennung |
