@@ -275,6 +275,20 @@ test('Karussell als Video speichern', async () => {
   assert.ok(Math.abs(got[0] - 6.6) < .15, `${got[0]} s statt 6,6 s`); assert.deepEqual(got.slice(1), [1080, 1350]); await page.waitForSelector('#kv:has-text("Als Video speichern")');
 });
 
+test('Muster: klarer Unterschied lässt sich als Erkenntnis merken', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`);
+  const made = await page.evaluate(() => { const ids = []; for (let i = 0; i < 14; i++) { const p = newPost({ title: 'Muster ' + i, hook: i % 2 ? 'Warum hält das nicht?' : 'So mache ich das in meiner Werkstatt immer', status: 'live', date: iso(add(new Date(), -5 - i)), metrics: { instagram: { views: (i % 2 ? 4000 : 900) + i * 10 } } }); save('posts', p); ids.push(p.id) } render(); return ids });
+  await page.click('[data-a="patlearn"][data-id="frage"]'); await until('Erkenntnis nicht gemerkt', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => L.some(l => /Frage als erster Satz bringt bei mir mehr/.test(l.t)));
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Erkenntnis nicht zurückgenommen', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => !L.length);
+  await page.evaluate(ids => Promise.all(ids.map(id => del('posts', id))), made); await until('Testposts nicht entfernt', posts, L => !L.some(p => p.title.startsWith('Muster')));
+});
+
+test('Mediakit: ausfüllen und als PDF speichern', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.fill('#n-followers', '1234'); await page.click('#numf .pri'); await page.click('[data-a="kit"]'); await page.fill('#kit-mail', 'post@example.org');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#kitf .pri')]); assert.match(file.suggestedFilename(), /Mediakit\.pdf$/); const raw = fs.readFileSync(await file.path()); assert.equal(raw.subarray(0, 5).toString(), '%PDF-'); assert.ok(raw.length > 20000);
+  await until('Angaben nicht gespeichert', async () => Object.values(await read('projects')), L => L.some(p => p.kit?.mail === 'post@example.org')); await page.click('[data-a="closedlg"]');
+});
+
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
   const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);

@@ -15,6 +15,8 @@ const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/komme
 const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
 const Check = vm.runInNewContext((await fs.readFile(path.join(here, '../app/skriptcheck.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Check');
 const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kooperationen.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Deals');
+const Patterns = vm.runInNewContext((await fs.readFile(path.join(here, '../app/muster.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Patterns');
+const Kit = vm.runInNewContext((await fs.readFile(path.join(here, '../app/mediakit.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Kit', { TextEncoder, Uint8Array });
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -207,6 +209,29 @@ test('MCP: Video aus Grafiken lesen und bauen', async () => {
   const g = await call(s, 'graphics_video', { id: 'a' }); assert.deepEqual(g.szenen, []); assert.ok(g.vorlagen.some(x => x.startsWith('plakat'))); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'nix', v: {} }] })).fehler, /gibt es nicht/);
   const r = await call(s, 'graphics_video', { id: 'a', feel: 'knall', scenes: [{ tpl: 'plakat', v: { text: 'Los\ngeht\nes' }, d: 2.5 }, { tpl: 'ende', v: { text: 'Bis bald' }, bg: 'accent' }] }); assert.equal(r.gespeichert.laenge_sekunden, 6); const f = (await s.get('posts', 'a')).film; assert.equal(f.on, true); assert.equal(f.feel, 'knall'); assert.equal(f.scenes[1].bg, 'accent');
   await call(s, 'graphics_video', { id: 'a', trans: 'kreis' }); assert.equal((await s.get('posts', 'a')).film.scenes.length, 2); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'plakat', v: { text: 3 } }] })).fehler, /string erwartet/);
+});
+
+test('Muster: echter Unterschied, Zufall und zu wenige Posts werden auseinandergehalten', () => {
+  const mk = (n, base, o) => Array.from({ length: n }, (_, i) => ({ views: base + i * 37, hook: 'Das hier ist ein ganz normaler Satz mit Text', time: '12:00', wd: 2, kar: false, serie: false, sec: 40, ...o })), get = (L, id) => Patterns.find(L).find(r => r.id === id);
+  const L = [...mk(8, 3000, { hook: 'Warum hält das eigentlich nicht so richtig gut?' }), ...mk(8, 1000)], q = get(L, 'frage'); assert.deepEqual([q.level, q.yes, q.no], ['klar', 8, 8]); assert.ok(q.f > 2 && q.p < .01);
+  // Gleich gute Gruppen, eine mit einem Ausreißer: kein Muster
+  const M = [...mk(8, 1000, { time: '18:00' }), ...mk(8, 1010)]; M[0].views = 90000; assert.notEqual(get(M, 'abend').level, 'klar'); assert.equal(get(M, 'abend').level, 'egal');
+  const few = get([...mk(2, 9000, { sec: 15 }), ...mk(9, 1000)], 'kurz'); assert.deepEqual([few.level, few.miss, few.need], ['wenig', 'yes', 3]);
+  assert.equal(get(L, 'kar'), undefined); assert.equal(Patterns.find(mk(3, 100)).length, 0); assert.equal(get(L, 'frage').p, q.p);
+  // Reiner Zufall: über viele Durchläufe darf „klar“ nur selten herauskommen
+  let s = 11, wrong = 0, all = 0; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+  for (let k = 0; k < 60; k++) for (const r of Patterns.find(Array.from({ length: 24 }, () => ({ views: Math.round(Math.exp(6 + rnd() * 3)), hook: ['Warum?', 'Nie 3 Dinge', 'Ein ganz normaler Satz mit sehr viel mehr Text'][Math.floor(rnd() * 3)], time: rnd() < .5 ? '09:00' : '19:00', wd: Math.floor(rnd() * 7), sec: 10 + rnd() * 50, kar: rnd() < .4, serie: rnd() < .4 })))) { all++; if (r.level === 'klar') wrong++ }
+  assert.ok(wrong / all < .04, `${wrong} von ${all} falsch`);
+});
+
+test('Mediakit: mittlere Werte pro Kanal, gültiges PDF', () => {
+  const m = (views, likes) => ({ instagram: { views, likes } }), L = [m(100, 10), m(300, 30), m(90000, 90), { tiktok: { views: 50 } }].map(metrics => ({ status: 'live', date: '2026-06-01', metrics })); L.push({ status: 'live', date: '2026-01-01', metrics: m(5, 5) }, { status: 'idee', date: '2026-06-01', metrics: m(7, 7) });
+  const R = Kit.channels(L, [{ channel: 'instagram', date: '2026-05-02', followers: 900 }, { channel: 'instagram', date: '2026-05-01', followers: 800 }], ['instagram', 'tiktok', 'youtube'], '2026-05-01');
+  assert.deepEqual(R.map(r => [r.channel, r.followers, r.posts, r.views, r.rate]), [['instagram', 900, 3, 300, 10], ['tiktok', null, 1, 50, null]]);
+  const jpg = new Uint8Array([255, 216, 1, 2, 3, 255, 217]), pdf = Buffer.from(Kit.pdf(jpg, 10, 20, 'Mediakit Öl')), txt = pdf.toString('latin1'); assert.match(txt, /^%PDF-1\.4/); assert.match(txt, /%%EOF\n$/); assert.ok(txt.includes('004D') && txt.includes('00D6'));
+  // Jede Adresse im Verzeichnis muss genau auf ihr Objekt zeigen, sonst meldet das PDF-Programm einen Fehler
+  const x = +txt.match(/startxref\n(\d+)/)[1]; assert.equal(txt.slice(x, x + 4), 'xref'); [...txt.slice(x).matchAll(/^(\d{10}) 00000 n/gm)].forEach((r, i) => assert.ok(txt.slice(+r[1]).startsWith(`${i + 1} 0 obj`)));
+  const at = txt.indexOf('stream\n') + 7; assert.deepEqual([...pdf.subarray(at, at + jpg.length)], [...jpg]);
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);
