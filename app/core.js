@@ -29,6 +29,9 @@ const TODO={idee:["Schreib nur den ersten Satz","Schreib Hook und Skript","Schre
 const STAGE={idee:"skript",skript:"aufnahme",dreh:"schnitt",schnitt:"posten",bereit:"posten",live:"ergebnis"};
 
 
+// Neue Funktionen in eigenen Dateien tragen hier ein, was beim Klick auf data-a und beim Absenden von data-s passiert
+const MORE={click:{},submit:{}};
+
 const S={projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{},blitz:null};
 let db=null,assets=null,sample=null,dl=null,limits=null,mcp=null,dict=null,desk=null;const dirty=new Map();
 
