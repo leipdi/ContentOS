@@ -61,6 +61,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **21 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Zahl, Balken, Kurve, Vergleich, Chat, Kommentar, Benachrichtigung, Ort, Screenshot im Handyrahmen und mehr.
 
+**Merkt sich deine Namen.** Hat die Spracherkennung einen Namen oder ein Fachwort falsch verstanden, berichtigst du es einmal per Doppelklick und tippst auf „Immer so schreiben“. Ab dann stimmt es in jedem Video des Projekts.
+
 **Sechs Looks**, neun Arten Untertitel, Farbstimmungen, Zooms und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
 
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.

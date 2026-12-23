@@ -30,6 +30,11 @@ test('Zusammenführen: nur geänderte Felder, Konflikte werden gemeldet', () => 
   assert.equal(Merge.apply({ ...alt, title: 'Neu' }, c).conflicts.length, 0, 'zweimal dieselbe Änderung ist kein Konflikt');
   const offen = { ...alt, title: 'getippt' }; assert.deepEqual(J(Merge.adopt(offen, [alt], { ...alt, v: 5, title: 'X', caption: 'Y' })), ['caption']); assert.deepEqual(offen, { ...alt, v: 5, title: 'getippt', caption: 'Y' });
 });
+test('Schreibweisen: berichtigte Wörter gelten auch beim nächsten Mal', async () => {
+  const { Edit } = await import('../src/shared.js'), W = 'Die Holzleimer. sagen, (holzleimer) und Holz'.split(' ').map(w => ({ w }));
+  assert.equal(Edit.spell(W, [['Holzleimer', 'HolzLeimer GmbH']]), 2); assert.equal(W.map(w => w.w).join(' '), 'Die HolzLeimer GmbH. sagen, (HolzLeimer GmbH) und Holz');
+  assert.deepEqual([Edit.spellRule('Lein.', 'Leim.'), Edit.spellRule('Leim', 'Leim,'), Edit.spellRule('Leim', '…')].map(x => JSON.stringify(x)), ['["Lein","Leim"]', 'null', 'null']); assert.equal(Edit.spell(W, undefined), 0);
+});
 test('Speicher: gleichzeitige Änderungen aus zwei Prozessen gehen nicht verloren', async () => {
   const dir = await tmp(), s = new Store(dir); await s.set('posts', 'a', { n: 0, title: 'Alt' });
   const code = `import { Store } from ${JSON.stringify(new URL('../src/store.js', import.meta.url).href)}; const s = new Store(${JSON.stringify(dir)}); for (let i = 0; i < 25; i++) await s.change('posts', 'a', d => ({ ...d, n: d.n + 1 }))`;

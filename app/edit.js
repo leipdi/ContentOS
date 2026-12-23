@@ -77,5 +77,14 @@ const help=GFX=>Object.entries(GFX).filter(([k])=>k!=="bild").map(([k,t])=>`${k}
 /* Transkript mit Wortnummern, wie Claude es liest. Rausgeschnittenes steht in ~Tilden~ */
 function transcript(ed){return lines(ed.words).map(l=>{let o="",off=false;for(let i=l.i;i<=l.j;i++){const w=ed.words[i],k=kept(ed.segs,w);if(!k&&!off){o+=" ~";off=true}else if(k&&off){o+="~ ";off=false}else o+=" ";o+=`${w.w}[${i}]`}return`${l.a.toFixed(1)}s${l.s?` (Clip ${l.s+1})`:""}:${o}${off?"~":""}`}).join("\n")}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
-return{help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+/* Schreibweisen: Namen und Fachwörter, die sich die Spracherkennung falsch merkt. Regeln: [[gehört, richtig]]. Satzzeichen am Wort bleiben stehen */
+const EDGE = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su, bare = w => String(w || '').match(EDGE)[2];
+function spell(words, rules) {
+  const map = new Map((rules || []).map(([a, b]) => [norm(a), b])); let n = 0;
+  for (const w of words) { const to = map.get(norm(w.w)); if (!to) continue; const [, a, , z] = w.w.match(EDGE), neu = a + to + z; if (neu !== w.w) { w.w = neu; n++ } }
+  return n;
+}
+// Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
+const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
+return{spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

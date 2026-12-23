@@ -136,6 +136,14 @@ test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () =>
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
 });
 
+test('Schreibweise merken: ein Wort berichtigen, überall übernehmen, wieder entfernen', async () => {
+  await page.evaluate(() => { change(() => { X.words[1].w = 'Leimkraft,'; X.words[4].w = 'leimkraft.' }); edDraw() });
+  await page.dblclick('#tx [data-w="1"]'); await page.fill('.wed', 'LeimKraft,'); await page.keyboard.press('Enter'); await page.click('#toast button:has-text("Immer so schreiben")');
+  assert.deepEqual(await page.evaluate(() => [X.words[1].w, X.words[4].w]), ['LeimKraft,', 'LeimKraft.']);
+  const pid = await page.evaluate(() => S.posts[X.id].project); await until('Schreibweise nicht gespeichert', () => read('projects', pid), p => p.spell?.length === 1 && p.spell[0][1] === 'LeimKraft');
+  await page.click('summary:has-text("Schreibweisen (1)")'); await page.click('[data-a="spelldel"]'); await until('Schreibweise noch da', () => read('projects', pid), p => !p.spell.length);
+});
+
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
   const want = await page.evaluate(() => totalAll() / spd());
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);
