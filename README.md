@@ -59,7 +59,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
 
-**33 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
+**34 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen, Vorher und Nachher mit Schieber und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
 
 **Video ohne Kamera.** Im Schritt „Schnitt“ baut ContentOS aus deinem Skript ein ganzes Video nur aus Grafiken, jede Szene passend zum Satz. Du sortierst die Szenen, änderst Texte und Übergänge, sprichst auf Wunsch eine Stimme dazu, nach der sich die Szenen richten, und legst Musik darunter. Claude baut es auf Zuruf um.
 

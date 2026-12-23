@@ -66,7 +66,7 @@ function direct(film,d,{GFX,id}){
  if(d.format)FORMATS.includes(d.format)?f.format=d.format:log.push(`Format "${d.format}" gibt es nicht. Möglich: ${FORMATS.join(", ")}`);
  if(d.feel)FEELS.includes(d.feel)?f.feel=d.feel:log.push(`Bewegung "${d.feel}" gibt es nicht. Möglich: ${FEELS.join(", ")}`);
  if(d.trans)TRANS[d.trans]?f.trans=d.trans:log.push(`Übergang "${d.trans}" gibt es nicht. Möglich: ${Object.keys(TRANS).join(", ")}`);
- if(Array.isArray(d.scenes)){const S=[];for(const x of d.scenes.slice(0,MAX))try{if(x.tpl==="bild"&&!x.v?.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}S.push(scene(x,GFX,id))}catch(e){log.push(e.message)}if(d.scenes.length>MAX)log.push(`Nur die ersten ${MAX} Szenen übernommen`);if(S.length)f.scenes=S;else log.push("Keine gültige Szene, der Film bleibt, wie er war")}
+ if(Array.isArray(d.scenes)){const S=[];for(const x of d.scenes.slice(0,MAX))try{if(GFX[x.tpl]&&needsPic(GFX[x.tpl])&&!x.v?.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}S.push(scene(x,GFX,id))}catch(e){log.push(e.message)}if(d.scenes.length>MAX)log.push(`Nur die ersten ${MAX} Szenen übernommen`);if(S.length)f.scenes=S;else log.push("Keine gültige Szene, der Film bleibt, wie er war")}
  return{film:f,log}}
 return{FORMATS,BGS,TRANS,FEELS,TR,MAX,scene,plan,total,at,fit,slides,spoken,sync,mark,sentences,reading,auto,direct};
 })();
