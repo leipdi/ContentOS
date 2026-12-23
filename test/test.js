@@ -432,6 +432,8 @@ test('Kapitel: Regeln von YouTube, Zeiten folgen Schnitt und Tempo, Text wird er
   const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { project: 'p', title: 'T', caption: 'Mein Text', channels: ['youtube', 'tiktok'], edit: e });
   assert.equal((await call(s, 'chapters', { id: 'a' })).zeilen.length, 4); const r = await call(s, 'chapters', { id: 'a', chapters: [0, 1, 2].map(line => ({ line, title: 'T' + line })) }); assert.match(r.text, /^Mein Text\n\n0:00 T0\n0:20 T1/);
   const p = await s.get('posts', 'a'); assert.equal(p.caption, 'Mein Text', 'die anderen Kanäle bleiben ohne Kapitel'); assert.equal(p.caps.youtube.text, r.text); assert.equal(p.kap.length, 3); assert.match((await call(s, 'chapters', { id: 'a', chapters: [{ line: 0, title: 'x' }] })).fehler, /mindestens drei/); assert.match((await call(s, 'chapters', { id: 'a', chapters: [{ line: 9, title: 'x' }] })).fehler, /gibt es nicht/);
+});
+
 test('Anlässe: Feiertage stimmen in jedem Jahr, eigene Termine einmalig und jährlich, auch über MCP', async () => {
   const on = (y, n, pr = {}) => Days.between(pr, y + '-01-01', y + '-12-31').filter(x => x.n === n).map(x => x.d).join();
   for (const [y, d] of [[2024, '03-31'], [2025, '04-20'], [2026, '04-05'], [2027, '03-28'], [2038, '04-25']]) assert.equal(on(y, 'Ostersonntag'), `${y}-${d}`);

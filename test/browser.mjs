@@ -393,6 +393,8 @@ test('Kapitel: Claude teilt das Gesprochene ein, Titel ändern, Zeiten ziehen na
   // Auch die Beschreibung entsteht aus dem Gesprochenen
   assert.equal(await page.evaluate(() => Kapitel.content(cur())), 'Erster Satz hier. Zweiter Satz hier. Dritter Satz hier.');
   await page.evaluate(id => del('posts', id), id); await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && X.srcs.length, vorher, { timeout: 30000 });
+});
+
 test('Anlässe: eigener Termin steht im Plan, wird zum Post, Feiertage lassen sich abschalten', async () => {
   const d = await page.evaluate(() => { S.month = 0; S.all = false; S.planMode = 'monat'; go('plan', true); return iso(new Date) }), pid = await page.evaluate(() => S.pid);
   await page.click('[data-a="anlass"]'); assert.ok(await page.locator('#dlg .item, dialog[open] .item').count() >= 8, 'Feiertage fehlen'); await page.fill('#anl-n', 'Sommerfest'); await page.fill('[data-s="anlass"] [name="d"]', d); await page.check('[data-s="anlass"] [name="y"]'); await page.click('[data-s="anlass"] .pri');
