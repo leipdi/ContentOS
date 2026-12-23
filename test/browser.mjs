@@ -37,7 +37,9 @@ async function until(what, get, right, ms = 8000) {
 const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
 const free = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
 let tiktok, youtube, clips;
-const start = async () => { tiktok ??= await fakeTikTok(); youtube ??= await fakeYouTube(); clips ??= await fakeClips(); server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url, CONTENTOS_YOUTUBE: youtube.url, CONTENTOS_CLIPS: clips.url }) };
+// Erst die nachgestellten Dienste, dann den freien Port suchen. Andersherum nimmt sich manchmal einer davon genau diesen Port
+const fakes = async () => { tiktok ??= await fakeTikTok(); youtube ??= await fakeYouTube(); clips ??= await fakeClips() };
+const start = async () => { server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url, CONTENTOS_YOUTUBE: youtube.url, CONTENTOS_CLIPS: clips.url }) };
 const launch = async (data, port, env) => {
   const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_NEU: 'aus', CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
@@ -71,6 +73,7 @@ function zipOf(files) {
 
 before(async () => {
   voice(tone);
+  await fakes();
   port = await free();
   await start();
   browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
