@@ -111,13 +111,17 @@ const Import = (() => {
     return [...out.values()].sort((a, b) => b.date.localeCompare(a.date));
   }
 
-  const words = t => new Set(String(t || '').toLowerCase().replace(/#\S+/g, ' ').match(/[\p{L}\p{N}]{3,}/gu) || []);
+  // Jeder Text wird mit vielen anderen verglichen. Einmal zerlegen reicht, sonst dauert es bei einem Jahr Inhalt Sekunden
+  let known = new Map();
+  const words = t => { const k = String(t || ''); if (!known.has(k)) known.set(k, split(k)); return known.get(k) };
+  const split = t => new Set(String(t || '').toLowerCase().replace(/#\S+/g, ' ').match(/[\p{L}\p{N}]{3,}/gu) || []);
   // Anteil gemeinsamer Wörter, gemessen am kürzeren Text: ein Titel steckt oft in einer langen Caption
   const alike = (a, b) => { const x = words(a), y = words(b), n = Math.min(x.size, y.size); if (!n) return 0; let same = 0; for (const w of x) if (y.has(w)) same++; return same / n * (n < 2 ? .5 : 1) * (.9 + .1 * same / Math.max(x.size, y.size)) };
   const apart = (a, b) => a && b ? Math.abs(Date.parse(a) - Date.parse(b)) / 864e5 : 99;
 
   // Passende Posts suchen. Jeder Post bekommt höchstens eine Zeile. sure: false heißt, bitte ansehen
   function match(list, posts, ch) {
+    known = new Map();
     const out = list.map(e => ({ ...e, post: null, sure: true, near: [] })), taken = new Set();
     for (const e of out) { const p = e.ext && posts.find(p => String(p.ext?.[ch] ?? '') === e.ext); if (p) { e.post = p.id; taken.add(p.id) } }
     const pairs = [];
@@ -139,6 +143,7 @@ const Import = (() => {
     for (const x of pairs.sort((a, b) => b.sure - a.sure || b.score - a.score)) if (!x.e.post && !taken.has(x.p.id)) { x.e.post = x.p.id; x.e.sure = x.sure; taken.add(x.p.id) }
     // Ist der einzige Kandidat vom selben Tag schon sicher vergeben, gibt es nichts mehr zu klären
     for (const e of out) { e.near = e.near.filter(id => id === e.post || !taken.has(id)); if (!e.post && !e.near.length) e.sure = true }
+    known = new Map();
     return out;
   }
 

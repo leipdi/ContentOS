@@ -188,7 +188,7 @@ test('Kooperationen: Kennzeichnung in Text und Video, Fristen, Geld', () => {
   assert.deepEqual(['Werbung | Neu', '✨ Anzeige: Neu', 'WERBUNG', 'Neu, Werbung', '#werbung Neu', 'Werbungen', 'ad Neu', ''].map(Deals.marked), [true, true, true, false, false, false, false, false]);
   const p = { deal: 'a', caption: 'Neu', caps: { tiktok: { text: 'Kurz' }, youtube: { title: 'Nur Titel' }, x: { text: 'Anzeige Kurz' } } }; assert.deepEqual(J(Deals.missing(p)), ['', 'tiktok']);
   Deals.mark(p); assert.deepEqual([p.caption, p.caps.tiktok.text, p.caps.x.text, J(p.caps.youtube)], ['Werbung | Neu', 'Werbung | Kurz', 'Anzeige Kurz', { title: 'Nur Titel' }]); assert.deepEqual(J(Deals.missing(p)), []); assert.deepEqual(J(Deals.missing({ caption: 'Neu' })), []);
-  assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
+  assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.order([...pr.deals, { id: 'x', state: 'fertig' }, { id: 'y', state: 'offen' }])).map(d => d.id), ['a', 'c', 'b', 'y', 'x']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
 });
 
 test('Muster: echter Unterschied, Zufall und zu wenige Posts werden auseinandergehalten', () => {
