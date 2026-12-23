@@ -19,7 +19,9 @@ const GEN={
 const get=k=>cache[k]??=GEN[k]?GEN[k]():null;
 // Wann in einer Grafik etwas zu hören ist: einmal, oder bei jedem Punkt, der erscheint
 function times(spec,dur,snd){const n=k=>String(spec[k]||"").split("\n").filter(x=>x.trim()).length,D=dur;
- if(snd==="plopp"){if(spec.tpl==="liste")return[...Array(Math.min(6,n("items")))].map((_,i)=>.45+i*Math.min(.6,(D-1.9)/Math.max(1,n("items"))));if(spec.tpl==="schritte")return[...Array(Math.min(6,n("items")))].map((_,i)=>.4+i*Math.min(.7,(D-1.7)/Math.max(1,n("items"))));if(spec.tpl==="chat")return[...Array(Math.min(8,n("items")))].map((_,i)=>.3+i*Math.min(1.3,(D-1)/Math.max(1,n("items"))));if(spec.tpl==="ort")return[.4]}
+ if(snd==="plopp"){if(spec.tpl==="liste")return[...Array(Math.min(6,n("items")))].map((_,i)=>.45+i*Math.min(.6,(D-1.9)/Math.max(1,n("items"))));if(spec.tpl==="schritte")return[...Array(Math.min(6,n("items")))].map((_,i)=>.4+i*Math.min(.7,(D-1.7)/Math.max(1,n("items"))));if(spec.tpl==="chat")return[...Array(Math.min(8,n("items")))].map((_,i)=>.3+i*Math.min(1.3,(D-1)/Math.max(1,n("items"))));if(spec.tpl==="ort")return[.4];
+  const m=Math.max(1,Math.min(6,n("items")));if(spec.tpl==="rangliste")return[...Array(m)].map((_,i)=>.4+i*Math.min(.6,(D-2)/m)+(i===m-1&&m>1?.25:0));if(spec.tpl==="umfrage")return[...Array(Math.min(4,m))].map((_,i)=>.35+i*.12)}
+ if(snd==="zaehler"&&spec.tpl==="bon"){const m=Math.max(1,Math.min(8,n("items")));return[.55+m*Math.min(.45,Math.max(.08,(D-3)/m))]}
  if(snd==="tick"){if(spec.tpl==="countdown"){const c=Math.max(1,Math.min(9,Math.round(+spec.num||3)));return[...Array(c)].map((_,i)=>i*D/c)}if(spec.tpl==="wort"){const c=n("text")===1?String(spec.text).trim().split(/\s+/).length:n("text");return[...Array(Math.max(1,c))].map((_,i)=>i*D/Math.max(1,c))}}
  return[snd==="tippen"?.45:0]}
 const events=ov=>ov.flatMap(o=>o.snd&&GEN[o.snd]?times(o.spec,o.dur,o.snd).map(t=>({t:o.at+t,k:o.snd})):[]);

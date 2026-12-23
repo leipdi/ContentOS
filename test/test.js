@@ -159,7 +159,8 @@ test('MCP: Schnitt lesen und ändern', async () => {
   const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'leer', { project: 'p', title: 'L' }); assert.match((await call(s, 'get_edit', { id: 'leer' })).fehler, /noch keinen Schnitt/);
   const words = 'Das dauert nur fünf Minuten am Tag.'.split(' ').map((w, i) => ({ w, s: 0, a: i, b: i + .8 })); await s.set('posts', 'a', { project: 'p', title: 'A', edit: { files: [['x.mp4', 1]], segs: [{ s: 0, a: 0, b: 8, on: true }], cuts: [], ov: [], words, E: {}, heard: true, rev: '1' } });
   const g = await call(s, 'get_edit', { id: 'a' }); assert.match(g.transkript, /fünf\[3\]/); assert.ok(g.vorlagen.some(x => x.startsWith('zahl')) && !g.vorlagen.some(x => x.startsWith('bild')));
-  const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
+  const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3,assert.equal(Edit.direct(e, { turn: 'schwenk' }, { GFX, STYLES, id }).edit.E.turn, 'schwenk'); const bad = Edit.direct(e, { turn: 'salto' }, { GFX, STYLES, id }); assert.ok(!bad.edit.E?.turn); assert.match(bad.log[0], /salto/);
+  const w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
   const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
   assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
 });
@@ -170,6 +171,21 @@ test('Kooperationen: Kennzeichnung in Text und Video, Fristen, Geld', () => {
   const p = { deal: 'a', caption: 'Neu', caps: { tiktok: { text: 'Kurz' }, youtube: { title: 'Nur Titel' }, x: { text: 'Anzeige Kurz' } } }; assert.deepEqual(J(Deals.missing(p)), ['', 'tiktok']);
   Deals.mark(p); assert.deepEqual([p.caption, p.caps.tiktok.text, p.caps.x.text, J(p.caps.youtube)], ['Werbung | Neu', 'Werbung | Kurz', 'Anzeige Kurz', { title: 'Nur Titel' }]); assert.deepEqual(J(Deals.missing(p)), []); assert.deepEqual(J(Deals.missing({ caption: 'Neu' })), []);
   assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
+});
+test('Video aus Grafiken: aus dem Skript bauen, prüfen, an die Stimme anpassen', async () => {
+  const { Film, GFX } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)); let n = 0; const id = () => 's' + n++;
+  const p = { hook: 'Drei Fehler beim Filmen', beats: [{ k: 'Hook', x: 'Drei Fehler beim Filmen.' }, { k: 'Erstens', x: 'Zu wenig Licht. Ein Mikrofon für 30 Euro reicht.' }, { k: 'Zweitens', x: 'Schlechter Ton.' }, { k: 'Drittens', x: 'Zu langes Intro. Die meisten entscheiden in den ersten drei Sekunden, ob sie bleiben, und wenn du dann noch erklärst, wer du bist, sind sie weg.' }, { k: 'Frage', x: 'Was machst du? [Name einsetzen]' }] };
+  const S = Film.auto(p, GFX, id, { text: 'Folge für mehr', sub: '@x' }); assert.deepEqual(J(S.map(s => s.tpl)), ['hook', 'punkt', 'zahl', 'punkt', 'punkt', 'hook', 'hook', 'hook', 'liste', 'ende']); assert.deepEqual(J([S[2].v.num, S[2].v.unit]), ['30', 'Euro']); assert.equal(S[8].v.items.split('\n').length, 3); assert.ok(!JSON.stringify(S).includes('[Name')); assert.equal(new Set(S.map(s => s.id)).size, S.length);
+  assert.ok(S.every(s => s.d >= 2 && s.d <= 9)); assert.ok(Math.abs(Film.total(Film.fit(S, 20)) - 20) < .2); assert.ok(Film.fit(S, 1).every(s => s.d >= 1)); assert.deepEqual(J(Film.auto({}, GFX, id)), []);
+  const L = Film.plan(S); assert.equal(Film.at(L, 0), 0); assert.equal(Film.at(L, L[3].at + .01), 3); assert.equal(Film.at(L, 999), S.length - 1);
+  const r = Film.direct({ scenes: S, feel: 'weich' }, { format: '3:2', scenes: [{ tpl: 'quatsch', v: {} }, { tpl: 'symbol', v: { form: 'Einhorn', text: 'T' }, d: 99, bg: 'rot' }, { tpl: 'bild', v: {} }] }, { GFX, id }); assert.equal(r.log.length, 3); assert.equal(r.film.feel, 'weich'); assert.deepEqual(J([r.film.scenes.length, r.film.scenes[0].v.form, r.film.scenes[0].d, r.film.scenes[0].bg]), [1, 'Idee', 15, 'main']);
+  assert.equal(Film.direct({ scenes: S }, { scenes: [{ tpl: 'quatsch' }] }, { GFX, id }).film.scenes.length, S.length, 'ein leerer Auftrag löscht nichts');
+});
+test('MCP: Video aus Grafiken lesen und bauen', async () => {
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { project: 'p', title: 'A', beats: [{ k: 'Hook', x: 'Los geht es' }] });
+  const g = await call(s, 'graphics_video', { id: 'a' }); assert.deepEqual(g.szenen, []); assert.ok(g.vorlagen.some(x => x.startsWith('plakat'))); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'nix', v: {} }] })).fehler, /gibt es nicht/);
+  const r = await call(s, 'graphics_video', { id: 'a', feel: 'knall', scenes: [{ tpl: 'plakat', v: { text: 'Los\ngeht\nes' }, d: 2.5 }, { tpl: 'ende', v: { text: 'Bis bald' }, bg: 'accent' }] }); assert.equal(r.gespeichert.laenge_sekunden, 6); const f = (await s.get('posts', 'a')).film; assert.equal(f.on, true); assert.equal(f.feel, 'knall'); assert.equal(f.scenes[1].bg, 'accent');
+  await call(s, 'graphics_video', { id: 'a', trans: 'kreis' }); assert.equal((await s.get('posts', 'a')).film.scenes.length, 2); assert.match((await call(s, 'graphics_video', { id: 'a', scenes: [{ tpl: 'plakat', v: { text: 3 } }] })).fehler, /string erwartet/);
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);

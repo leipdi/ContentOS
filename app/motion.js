@@ -7,8 +7,11 @@ const TPL=GFX;
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const out=x=>1-Math.pow(1-cl(x),4);
 const io=x=>{x=cl(x);return x<.5?8*x**4:1-Math.pow(-2*x+2,4)/2};
-const spring=x=>{x=cl(x);return x>=1?1:1-Math.exp(-6.2*x)*Math.cos(9.5*x)};
-const prog=(t,s,d)=>cl((t-s)/d);
+// Bewegungsart: wie stark etwas nachfedert (Dämpfung, Schwingung) und wie lange es braucht. Gilt für alle Vorlagen
+const FEELS={federnd:"Federnd",knall:"Knallig",weich:"Weich",hand:"Handgemacht"},FEEL={federnd:[6.2,9.5,1],knall:[5.4,14,.72],weich:[0,0,1.35],hand:[7,9,.8]};
+let feel=FEEL.federnd;
+const spring=x=>{x=cl(x);return x>=1?1:feel[0]?1-Math.exp(-feel[0]*x)*Math.cos(feel[1]*x):out(x)};
+const prog=(t,s,d)=>cl((t-s)/(d*feel[2]));
 const lum=h=>{const n=parseInt(h.slice(1),16),f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)};
 const con=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
 const DARK="#12101a",on=h=>con(h,"#ffffff")>=con(h,DARK)?"#ffffff":DARK;
@@ -29,7 +32,9 @@ function fit(c,text,maxW,maxH,font,wt,start,lh=1.06){const key=[text,maxW|0,maxH
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,Math.max(0,w),Math.max(0,h),Math.max(0,Math.min(r,h/2,w/2)));c.fill()}
 
 /* ---------- Hintergründe ---------- */
-const BACKS={verlauf:"Verlauf, bewegt",flach:"Einfarbig",raster:"Raster",punkte:"Punktwelle",streifen:"Streifen"};
+const BACKS={verlauf:"Verlauf, bewegt",flach:"Einfarbig",raster:"Raster",punkte:"Punktwelle",streifen:"Streifen",strahlen:"Strahlen",wellen:"Wellen",kreise:"Kreise",papier:"Papier"};
+// Körnung für „Papier“: einmal rechnen, danach nur noch verschieben
+let grainPic=null;function grain(){if(grainPic)return grainPic;const c=grainPic=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),d=x.createImageData(256,256);let s=11;for(let i=0;i<d.data.length;i+=4){s=s*16807%2147483647;const v=s%256;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);return c}
 function backdrop(c,W,H,t,bg,hi,ink,kind,u){
  c.fillStyle=bg;c.fillRect(0,0,W,H);
  if(kind==="verlauf"){const L=mixc(bg,"#ffffff",.16),S=mixc(bg,"#000000",.4),R=Math.max(W,H);
@@ -37,6 +42,10 @@ function backdrop(c,W,H,t,bg,hi,ink,kind,u){
  if(kind==="raster"){const s=120*u,o=(t*26*u)%s;c.strokeStyle=rgba(ink,.13);c.lineWidth=2*u;c.beginPath();for(let x=-s+o;x<W+s;x+=s){c.moveTo(x,0);c.lineTo(x,H)}for(let y=-s+o;y<H+s;y+=s){c.moveTo(0,y);c.lineTo(W,y)}c.stroke();const g=c.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.62);g.addColorStop(0,rgba(bg,.9));g.addColorStop(1,rgba(bg,0));c.fillStyle=g;c.fillRect(0,0,W,H)}
  if(kind==="punkte"){const s=72*u;c.fillStyle=rgba(ink,.24);c.beginPath();for(let y=s/2;y<H;y+=s)for(let x=s/2;x<W;x+=s){const r=(3+6*Math.max(0,Math.sin(x/(260*u)+y/(330*u)-t*1.7)))*u;c.moveTo(x+r,y);c.arc(x,y,r,0,7)}c.fill()}
  if(kind==="streifen"){const s=170*u,o=(t*40*u)%(2*s);c.save();c.translate(W/2,H/2);c.rotate(-.5);c.fillStyle=rgba(ink,.055);const R=Math.hypot(W,H);for(let x=-R+o;x<R;x+=2*s)c.fillRect(x,-R,s,2*R);c.restore()}
+ if(kind==="strahlen"){const n=14,R=Math.hypot(W,H);c.save();c.translate(W/2,H*.56);c.rotate(t*.07);c.fillStyle=rgba(ink,.075);c.beginPath();for(let i=0;i<n;i++){const a=i/n*Math.PI*2;c.moveTo(0,0);c.lineTo(Math.cos(a)*R,Math.sin(a)*R);c.lineTo(Math.cos(a+Math.PI/n)*R,Math.sin(a+Math.PI/n)*R)}c.fill();c.restore();const g=c.createRadialGradient(W/2,H*.56,0,W/2,H*.56,R*.5);g.addColorStop(0,rgba(bg,.95));g.addColorStop(1,rgba(bg,0));c.fillStyle=g;c.fillRect(0,0,W,H)}
+ if(kind==="wellen")for(let k=0;k<4;k++){const y0=H*(.66+k*.095),a=(46-k*5)*u;c.fillStyle=k===3?rgba(hi,.3):rgba(k%2?mixc(bg,"#000000",.5):ink,k%2?(lum(bg)>.4?.1:.3):.09);c.beginPath();c.moveTo(0,H);for(let x=0;x<=W+24*u;x+=24*u)c.lineTo(x,y0+Math.sin(x/(230*u)+t*(.55+k*.16)+k*1.7)*a+Math.sin(x/(110*u)-t*.5+k)*a*.3);c.lineTo(W,H);c.fill()}
+ if(kind==="kreise"){const s=190*u,o=(t*46*u)%s,R=Math.hypot(W,H)*.62;c.lineWidth=5*u;for(let r=o;r<R;r+=s){c.strokeStyle=rgba(ink,.17*Math.min(1,r/(s*2)));c.beginPath();c.arc(W/2,H*.5,r,0,7);c.stroke()}}
+ if(kind==="papier"){const G=grain(),k=Math.floor(t*8),z=Math.max(1,u*1.6);c.save();c.globalAlpha=.16;c.globalCompositeOperation="overlay";c.scale(z,z);c.translate(-(k*97%256),-(k*61%256));c.fillStyle=c.createPattern(G,"repeat");c.fillRect(0,0,W/z+256,H/z+256);c.restore();const g=c.createRadialGradient(W/2,H*.45,Math.min(W,H)*.4,W/2,H/2,Math.hypot(W,H)*.62);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.26)");c.fillStyle=g;c.fillRect(0,0,W,H)}
 }
 
 /* ---------- Vorlagen ----------
@@ -49,18 +58,23 @@ const tick=(g,x,y,b,q,col)=>{const c=g.c;if(q<=0)return;c.strokeStyle=col;c.line
 const cross=(g,x,y,b,q,col)=>{const c=g.c;if(q<=0)return;c.strokeStyle=col;c.lineWidth=b*.13;c.lineCap="round";const a=cl(q*2),d=cl(q*2-1);c.beginPath();c.moveTo(x+b*.3,y+b*.3);c.lineTo(x+b*(.3+.4*a),y+b*(.3+.4*a));if(d){c.moveTo(x+b*.7,y+b*.3);c.lineTo(x+b*(.7-.4*d),y+b*(.3+.4*d))}c.stroke()};
 const title=(g,s,maxH,size)=>{if(!s)return 0;const R=fit(g.c,s,g.A.w,maxH,g.f,g.wt,size);rise(g,R.ls,g.A.x,g.y+R.s*.82,R.s,R.lh,g.ink,.05);return R.ls.length*R.lh};
 const center=(g,h)=>g.A.y+Math.max(0,(g.A.h-h)/2);
+// „Kapitel“ als ganzes Bild: riesige Nummer, darunter der Titel
+function kapitel(g){const{c,t,u,A,v}=g,n=String(v.num||""),R=fit(c,v.text||" ",A.w,A.h*.42,g.f,g.wt,150*u);let S=n?Math.min(620*u,A.h*.52):0;if(n){F(g,S);S=Math.min(S,S*A.w/c.measureText(n).width)}
+ const nh=S*.74,gap=n?80*u:0,h=nh+gap+R.ls.length*R.lh,y=center(g,h),p=spring(prog(t,.02,.7)),q=io(prog(t,.25,.45));
+ if(n){c.save();c.beginPath();c.rect(-g.W,y-S*.2,g.W*3,nh+S*.24);c.clip();c.globalAlpha*=cl(t*9);F(g,S);c.fillStyle=g.hi;c.fillText(n,A.x-S*.03,y+nh+(1-p)*S*.8);c.restore();c.fillStyle=g.hi;rr(c,A.x,y+nh+gap*.42,Math.min(A.w,220*u)*q,14*u,7*u)}
+ rise(g,R.ls,A.x,y+nh+gap+R.s*.82+(n?16*u:0),R.s,R.lh,g.ink,n?.22:.05)}
 const T={
- hook(g){const{c,t,u,A,v}=g,text=v.text||"",R=fit(c,text,A.w,A.h*.86,g.f,g.wt,(g.tall?190:165)*u),h=R.ls.length*R.lh,y0=center(g,h)+R.s*.82,mark=String(v.mark||"").toLowerCase().split(/\s+/).filter(Boolean),n=text.split(/\s+/).length,st=Math.min(.11,1.1/Math.max(1,n));F(g,R.s);const sp=c.measureText(" ").width;let i=0;
+ hook(g){const{c,t,u,A,v}=g,text=v.text||"",R=fit(c,text,A.w,A.h*.86,g.f,g.wt,(g.tall?190:165)*u),h=R.ls.length*R.lh,y0=center(g,h)+R.s*.82,mark=String(v.mark||"").toLowerCase().split(/\s+/).filter(Boolean),n=text.split(/\s+/).length,st=v.stay?cl((g.D*.55-.3)/n,.06,.34):Math.min(.11,1.1/Math.max(1,n));F(g,R.s);const sp=c.measureText(" ").width;let i=0;
   R.ls.forEach((l,li)=>{let x=A.x;for(const w of l.split(" ")){F(g,R.s);const ww=c.measureText(w).width,p=spring(prog(t,.05+i*st,.6)),y=y0+li*R.lh,m=mark.includes(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,""));
    if(t>.05+i*st){c.save();c.globalAlpha*=cl((t-.05-i*st)*9);c.translate(x+ww/2,y-R.s*.35+(1-p)*R.s*.55);c.scale(.82+.18*p,.82+.18*p);c.rotate((1-p)*.05);c.translate(-(x+ww/2),-(y-R.s*.35));
-    if(m){const q=io(prog(t,.2+n*st,.4));c.save();c.shadowColor="transparent";c.fillStyle=g.hi;rr(c,x-R.s*.13,y-R.s*.88,(ww+R.s*.26)*q,R.s*1.12,R.s*.14);c.restore();g.txt(w,x,y,R.s,q>.5?g.hiInk:g.ink)}else g.txt(w,x,y,R.s,g.ink);c.restore()}
+    if(m){const q=io(prog(t,.2+n*st,.4));c.save();c.shadowColor="transparent";c.fillStyle=g.hi;rr(c,x-R.s*.13,y-R.s*.88,(ww+R.s*.26)*q,R.s*1.12,R.s*.14);c.restore();if(q>.5)c.shadowColor="transparent";g.txt(w,x,y,R.s,q>.5?g.hiInk:g.ink)}else g.txt(w,x,y,R.s,g.ink);c.restore()}
    x+=ww+sp;i++}})},
  wort(g){const{c,t,D,u,A,v,W,H}=g;let L=split(v.text);if(L.length===1)L=L[0].split(/\s+/);if(!L.length)return;const d=D/L.length,i=Math.min(L.length-1,Math.floor(t/d)),q=t-i*d,p=out(q/.22),flip=i%2===1&&!g.over&&!g.key,ink=flip?g.hiInk:g.ink;
   if(flip){c.fillStyle=g.hi;c.fillRect(-W,-H,W*3,H*3)}const R=fit(c,L[i],A.w,A.h*.8,g.f,g.wt,420*u,1),h=R.ls.length*R.lh;c.save();c.translate(W/2,A.y+A.h/2);const k=i%3;if(k===0)c.scale(1.5-.5*p,1.5-.5*p);if(k===1)c.translate(0,(1-p)*H*.12);if(k===2){c.rotate((1-p)*-.12);c.scale(.7+.3*p,.7+.3*p)}const z=1+.05*q/d;c.scale(z,z);c.globalAlpha*=cl(q*14);c.textAlign="center";F(g,R.s);R.ls.forEach((l,j)=>g.txt(l,0,-h/2+R.s*.84+j*R.lh,R.s,ink));c.restore();c.textAlign="left"},
  zitat(g){const{c,t,u,A,v}=g,R=fit(c,v.text,A.w,A.h*.62,g.f,g.wt,130*u,1.12),h=150*u+R.ls.length*R.lh+(v.sub?130*u:0),y=center(g,h),p=spring(prog(t,.05,.7));
   c.save();c.globalAlpha*=cl(p*2);c.translate(A.x,y+110*u);c.scale(p,p);c.fillStyle=g.hi;for(const x of[0,96]){c.beginPath();c.arc((x+36)*u,-36*u,36*u,0,7);c.fill();c.beginPath();c.moveTo(x*u,-36*u);c.quadraticCurveTo(x*u,-104*u,(x+58)*u,-110*u);c.lineTo((x+62)*u,-88*u);c.quadraticCurveTo((x+34)*u,-80*u,(x+36)*u,-60*u);c.lineTo((x+72)*u,-36*u);c.closePath();c.fill()}c.restore();
   rise(g,R.ls,A.x,y+150*u+R.s*.82,R.s,R.lh,g.ink,.3,.13);if(v.sub){const q=out(prog(t,.6+R.ls.length*.13,.5)),yy=y+150*u+R.ls.length*R.lh+70*u;c.fillStyle=g.hi;rr(c,A.x,yy-16*u,90*u*q,10*u,5*u);c.save();c.globalAlpha*=q;F(g,52*u,700);g.txt(v.sub,A.x+120*u,yy+8*u,52*u,g.ink);c.restore()}},
- punkt(g){const{c,t,u,A,v}=g,S=(g.over?62:92)*u,B=S*2.1,R=fit(c,v.text,A.w-B-S*1.1,S*3.4,g.f,g.wt,S,1.14),h=Math.max(B,R.ls.length*R.lh+S*1),w=B+S*.55+R.w+S*.75,p=spring(prog(t,.02,.65)),q=io(prog(t,.14,.42)),y=g.over?A.y+20*u:center(g,h);
+ punkt(g){if(!g.over&&!g.key)return kapitel(g);const{c,t,u,A,v}=g,S=(g.over?62:92)*u,B=S*2.1,R=fit(c,v.text,A.w-B-S*1.1,S*3.4,g.f,g.wt,S,1.14),h=Math.max(B,R.ls.length*R.lh+S*1),w=B+S*.55+R.w+S*.75,p=spring(prog(t,.02,.65)),q=io(prog(t,.14,.42)),y=g.over?A.y+20*u:center(g,h);
   c.save();c.shadowColor="transparent";if(q>0){c.save();c.beginPath();c.roundRect(A.x+B*.4,y,(w-B*.4)*q,h,S*.42);c.clip();c.fillStyle=g.over?"#ffffff":mixc(g.key?DARK:g.bg,g.ink,.14);c.fillRect(A.x,y,w,h);c.fillStyle=g.over?DARK:g.ink;F(g,R.s);R.ls.forEach((l,i)=>c.fillText(l,A.x+B+S*.55,y+h/2-(R.ls.length-1)*R.lh/2+R.s*.35+i*R.lh));c.restore()}
   c.translate(A.x+B/2,y+h/2);c.scale(p,p);c.rotate((1-p)*-.6);const main=g.over?g.P.main:g.hi;c.fillStyle=main;rr(c,-B/2,-Math.max(B,h)/2,B,Math.max(B,h),S*.42);const n=String(v.num||""),N=Math.min(S*1.45,S*1.45*B*.8/Math.max(1,(F(g,S*1.45),c.measureText(n).width)));F(g,N);c.fillStyle=g.over?on(main):g.hiInk;c.textAlign="center";c.fillText(n,0,N*.36);c.restore();c.textAlign="left"},
  bauch(g){const{c,t,u,A,v,P}=g,S0=(g.tall?74:66)*u;F(g,S0);let w1=c.measureText(v.text||"").width;F(g,S0*.6,500);const w2=c.measureText(v.sub||"").width,k=Math.min(1,(A.w-S0)/Math.max(w1,w2,1)),S=S0*k,s2=S*.6;w1*=k;const y=g.over?g.H*(g.tall?.5:.66):A.y+A.h-S*2.6,p=out(prog(t,.05,.5)),q=out(prog(t,.24,.5));
@@ -113,16 +127,23 @@ const T={
   if(v.sub){const a=s0+.4,q=io(prog(t,a,.45)),S=62*u;F(g,S,700);const w=c.measureText(v.sub).width+S*1.6,yy=y+R.ls.length*R.lh+50*u,pu=1+.025*Math.sin(Math.max(0,t-a-.5)*5);c.save();c.shadowColor="transparent";c.translate(cx,yy+S*.9);c.scale(pu,pu);c.translate(-cx,-yy-S*.9);c.beginPath();c.rect(cx-w/2*q,yy-9,w*q,S*1.8+18);c.clip();c.fillStyle=g.hi;rr(c,cx-w/2,yy,w,S*1.8,S);c.fillStyle=g.hiInk;c.textAlign="center";c.fillText(v.sub,cx,yy+S*1.24);c.restore();c.textAlign="left"}}
 };
 function draw(c,W,H,t,spec,P){
+ // „Handgemacht“ zeigt nur 12 Bilder pro Sekunde und wackelt dabei ganz leicht, wie Papier unter der Kamera
+ const kind=spec.feel||P.feel||"federnd",hand=kind==="hand",step=Math.floor(t*12);feel=FEEL[kind]||FEEL.federnd;const t0=t;if(hand)t=step/12;
  const u=Math.min(W,H)/1080,tall=H>W*1.2,over=spec.bg==="none",key=spec.bg==="green",D=spec.dur||3,bg=key?"#00ff00":spec.bg==="accent"?P.accent:spec.bg==="hell"?"#f4f4f2":P.main;
  const pair=(b,p)=>con(b,p)>=4.5?p:on(b);let hi=spec.bg==="accent"||spec.bg==="hell"?P.main:P.accent;if(con(hi,bg)<1.25&&!over&&!key)hi=on(bg);
  const ink=over||key?"#ffffff":spec.bg==="accent"?pair(bg,P.main):on(bg),hiInk=pair(hi,hi===P.main?P.accent:P.main);
- c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(key){c.fillStyle=bg;c.fillRect(0,0,W,H)}else if(!over)backdrop(c,W,H,t,bg,hi,ink,spec.back||P.back||"verlauf",u);
+ c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(key){c.fillStyle=bg;c.fillRect(0,0,W,H)}else if(!over)backdrop(c,W,H,t0,bg,hi,ink,spec.back||P.back||"verlauf",u);
  const M=90*u,A=over?(tall?{x:M,y:H*.11,w:W-2*M,h:H*.45}:{x:M,y:H*.08,w:W-2*M,h:H*.62}):{x:M,y:tall?H*.14:M,w:W-2*M-(tall&&H>W*1.5?50*u:0),h:0};if(!over)A.h=H-A.y-(tall?H*.2:M);
  const g={c,W,H,t:Math.max(0,t),D,u,A,tall,over,key,ink,hi,hiInk,bg:over?"#1b1b1e":bg,f:`"${P.font}","Schibsted Grotesk",sans-serif`,wt:weight(P.font),v:spec,P};
  // Über Video und auf Greenscreen bleibt Schrift durch Schatten oder Kontur lesbar
  g.txt=(s,x,y,size,col)=>{if(key){c.strokeStyle=DARK;c.lineWidth=size*.14;c.lineJoin="round";c.strokeText(s,x,y)}c.fillStyle=col;c.fillText(s,x,y)};
  c.save();c.textBaseline="alphabetic";c.textAlign="left";c.lineJoin="round";if(over){c.shadowColor="rgba(0,0,0,.5)";c.shadowBlur=26*u;c.shadowOffsetY=5*u}
  const ex=spec.tpl==="ende"||spec.stay?0:io((t-(D-.32))/.32);if(ex>0){c.globalAlpha=1-ex;c.translate(0,-ex*90*u)}
+ if(hand){c.translate(Math.sin(step*12.9)*2.5*u,Math.sin(step*7.3)*2.5*u);c.rotate(Math.sin(step*5.7)*.0035)}
+ // Im Film steht nichts ganz still: Der Inhalt kommt langsam näher
+ if(spec.stay&&!hand){const k=1+.035*cl(t0/D),y=A.y+A.h/2;c.translate(W/2,y);c.scale(k,k);c.translate(-W/2,-y)}
+ // Eigener Platz und eigene Größe, nur über dem Video. dx und dy sind Anteile der Bildgröße
+ if(over&&(spec.dx||spec.dy||spec.gr)){const y=A.y+A.h/2,k=spec.gr||1;c.translate(W/2+(spec.dx||0)*W,y+(spec.dy||0)*H);c.scale(k,k);c.translate(-W/2,-y)}
  T[spec.tpl]?.(g);c.restore();c.globalAlpha=1;
 }
 
@@ -138,17 +159,27 @@ function slide(c,W,H,s,P){const u=W/1080,f=`"${P.font}","Schibsted Grotesk",sans
 function guides(c,W,H){if(H<=W*1.5)return;c.save();c.fillStyle="rgba(255,0,60,.22)";c.fillRect(0,0,W,H*.13);c.fillRect(0,H*.79,W,H*.21);c.fillRect(W*.88,H*.45,W*.12,H*.34);c.restore()}
 
 /* ---------- Export als eigenes Video ---------- */
-async function render(spec,P,onp=()=>{},stop=()=>false){
- const[W,H]=FORMATS[spec.format],fps=30,n=Math.round(spec.dur*fps),cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");await fonts(P);
- if(window.VideoEncoder){const cfg=await Cut.videoConfig(W,H,fps,12e6);
-  if(cfg){const S=[];let desc=null,err=null;const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description)desc=Cut.bytes(m.decoderConfig.description);const b=new Uint8Array(ch.byteLength);ch.copyTo(b);S.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
-   for(let i=0;i<n;i++){if(stop()){enc.close();return null}if(err)throw err;draw(c,W,H,i/fps,spec,P);const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(fr,{keyFrame:i%30===0});fr.close();while(enc.encodeQueueSize>4)await new Promise(r=>setTimeout(r,4));if(i%5===0){onp(i/n);await new Promise(r=>setTimeout(r))}}
-   await enc.flush();enc.close();if(err)throw err;if(desc){const A=spec.snd&&window.Sfx?await Cut.audioTrack(Sfx.track([{at:0,dur:spec.dur,snd:spec.snd,spec}],spec.dur),spec.dur):null;return{blob:Cut.mux({samples:S,desc},A,W,H,fps),ext:"mp4"}}}
+// draw(c,t) zeichnet das Bild zum Zeitpunkt t. audio: fertiger Ton als [links, rechts] oder null
+async function encode({W,H,dur,draw,P,audio=null,onp=()=>{},stop=()=>false}){
+ const fps=30,n=Math.round(dur*fps),cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");await fonts(P);
+ const cfg=window.VideoEncoder&&await Cut.videoConfig(W,H,fps,12e6);
+ if(cfg){
+  const S=[];let desc=null,err=null;
+  const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description)desc=Cut.bytes(m.decoderConfig.description);const b=new Uint8Array(ch.byteLength);ch.copyTo(b);S.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
+  for(let i=0;i<n;i++){
+   if(stop()){enc.close();return null}if(err)throw err;
+   draw(c,i/fps);const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(fr,{keyFrame:i%30===0});fr.close();
+   while(enc.encodeQueueSize>4)await new Promise(r=>setTimeout(r,4));if(i%5===0){onp(i/n);await new Promise(r=>setTimeout(r))}
+  }
+  await enc.flush();enc.close();if(err)throw err;if(desc)return{blob:Cut.mux({samples:S,desc},audio?await Cut.audioTrack(audio,dur):null,W,H,fps),ext:"mp4"};
  }
+ // Browser ohne schnellen Weg: in Echtzeit aufnehmen, dann ohne Ton
  const mime=["video/mp4;codecs=avc1.640028","video/mp4","video/webm;codecs=vp9","video/webm"].find(m=>window.MediaRecorder?.isTypeSupported(m));if(!mime)throw new Error("Dieser Browser kann kein Video speichern");
- const rec=new MediaRecorder(cv.captureStream(fps),{mimeType:mime,videoBitsPerSecond:12e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);draw(c,W,H,0,spec,P);rec.start();const t0=performance.now();
- await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1e3;if(stop()||t>=spec.dur)return r();draw(c,W,H,t,spec,P);onp(t/spec.dur);requestAnimationFrame(f)};f()});rec.stop();await done;if(stop())return null;return{blob:new Blob(ch,{type:mime.split(";")[0]}),ext:mime.includes("mp4")?"mp4":"webm"};
-}
+ const rec=new MediaRecorder(cv.captureStream(fps),{mimeType:mime,videoBitsPerSecond:12e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);draw(c,0);rec.start();const t0=performance.now();
+ await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1e3;if(stop()||t>=dur)return r();draw(c,t);onp(t/dur);requestAnimationFrame(f)};f()});rec.stop();await done;if(stop())return null;return{blob:new Blob(ch,{type:mime.split(";")[0]}),ext:mime.includes("mp4")?"mp4":"webm"}}
+const render=(spec,P,onp,stop)=>{const[W,H]=FORMATS[spec.format];return encode({W,H,dur:spec.dur,P,draw:(c,t)=>draw(c,W,H,t,spec,P),audio:spec.snd&&window.Sfx?Sfx.track([{at:0,dur:spec.dur,snd:spec.snd,spec}],spec.dur):null,onp,stop})};
 async function fonts(P){try{const L=await Promise.all([400,500,600,700,800].map(w=>document.fonts.load(`${w} 40px "${P.font}"`,"Aäß")));if(!fonts.ok?.has(P.font)&&L.some(x=>x.length)){(fonts.ok??=new Set).add(P.font);memo=new Map}}catch{}}
-return{FORMATS,TPL,BACKS,draw,slide,guides,render,fonts,on,con,weight,mixc,rgba};
+// Weitere Vorlagen stehen in szenen.js und benutzen dieselben Bausteine
+const add=o=>Object.assign(T,o),kit={cl,out,io,spring,prog,rgba,mixc,on,split,value,pairs,num,fit,rr,F,rise,card,center,title,tick,cross};
+return{add,kit,FORMATS,TPL,BACKS,FEELS,draw,slide,guides,render,encode,fonts,on,con,weight,mixc,rgba};
 })();

@@ -37,7 +37,7 @@ const A={
  flowadd:()=>{const f=plain(flow());f.splice(f.length-1,0,["x"+uid(),"Neuer Schritt"]);P().flow=f;save("projects",P());render()},flowdel:i=>{const p=P(),old=plain(flow()),f=plain(old);f.splice(i,1);p.flow=f;save("projects",p);render();toast("Schritt entfernt","Rückgängig",()=>{p.flow=old;save("projects",p);render()})},flowup:i=>{const f=plain(flow());i=+i;[f[i-1],f[i]]=[f[i],f[i-1]];P().flow=f;save("projects",P());render()},flowreset:()=>{delete P().flow;save("projects",P());render()},
  delch:id=>{conf({channels:(S.config.main.channels||[]).filter(c=>c.id!==id)});render()},backup:()=>backup(),backup1:()=>backup(S.pid),ics,install:()=>desk?.install?.request?.().catch(()=>{}),cmd:()=>openCmd(),run:i=>{const c=CMD.list[i];CD.close();c?.f()},mic:(_,b)=>mic(b),
  tpplay:tpRun,tpslow:()=>{tv=Math.max(15,tv-12);ls.set("speed",tv)},tpfast:()=>{tv+=12;ls.set("speed",tv)},tpclose:()=>TD.close()};
-document.addEventListener("click",e=>{const m=$$("details.menu[open]").find(d=>!d.contains(e.target)||d.id==="switch"&&e.target.closest("[data-a]"));if(m)m.open=false;const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const k=b.dataset.a,f=A[k]||EA[k]||BA[k]||CA[k]||PA[k]||WA[k]||MA[k]||TA[k]||MORE.click[k]||window.LOCAL?.actions[k];if(f)f(b.dataset.id,b,e)});
+document.addEventListener("click",e=>{const m=$$("details.menu[open]").find(d=>!d.contains(e.target)||d.id==="switch"&&e.target.closest("[data-a]"));if(m)m.open=false;const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const k=b.dataset.a,f=A[k]||EA[k]||BA[k]||CA[k]||PA[k]||WA[k]||MA[k]||TA[k]||MORE.click[k]||FA[k]||window.LOCAL?.actions[k];if(f)f(b.dataset.id,b,e)});
 
 /* ---------- Formulare ---------- */
 const SUB={
@@ -69,7 +69,7 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;if(edInput(t)
  if(d.mx){const[c,k]=d.mx.split("."),v=numv(t.value);p.metrics??={};p.metrics[c]={...p.metrics[c]};if(v==null)delete p.metrics[c][k];else p.metrics[c][k]=v;up()}});
 document.addEventListener("change",async e=>{const t=e.target,d=t.dataset;
  if(d.mode!=null){setMode(d.mode)}if(t.id==="allp"){S.all=t.checked;ls.set("all",S.all);render()}
- if(d.mo){const m=S.mot;if(d.mo==="format")m.format=t.value;else if(d.mo==="bg")m.bg[m.tpl]=t.value;else if(d.mo==="back")m.back=t.value;else if(d.mo==="snd"){(m.snd??={})[m.tpl]=t.value;Sfx.play(t.value)}else m.dur[m.tpl]=clampN(+t.value||4,2,12);keepMot();if(d.mo!=="dur")render()}if(t.id==="m-guides"){S.mot.guides=t.checked;keepMot()}
+ if(d.mo){const m=S.mot;if(d.mo==="format")m.format=t.value;else if(d.mo==="bg")m.bg[m.tpl]=t.value;else if(d.mo==="back")m.back=t.value;else if(d.mo==="feel")m.feel=t.value;else if(d.mo==="snd"){(m.snd??={})[m.tpl]=t.value;Sfx.play(t.value)}else m.dur[m.tpl]=clampN(+t.value||4,2,12);keepMot();if(d.mo!=="dur")render()}if(t.id==="m-guides"){S.mot.guides=t.checked;keepMot()}
  if(t.id==="n-channel")S.num.channel=t.value;if(t.id==="n-date")S.num.date=t.value;if(t.classList.contains("shot"))readShot(t.files[0],t.closest(".drop").dataset.shot);if(t.id==="restore"&&t.files[0]){await restore(t.files[0]);t.value=""}
  if(d.shoot){S.shoot[d.shoot]=t.checked;const L=$$("[data-shoot]");L.forEach(x=>S.shoot[x.dataset.shoot]=x.checked);render()}if(d.sd){const p=S.posts[d.sd];p.shots[d.k].d=t.checked;save("posts",p)}
  if(d.fo){const p=P(),s=new Set(p.fmtOff||[]);t.checked?s.delete(d.fo):s.add(d.fo);p.fmtOff=[...s];save("projects",p)}if(d.mod){const s=new Set(S.config.main?.off||[]);t.checked?s.delete(d.mod):s.add(d.mod);conf({off:[...s]});shell()}
@@ -107,7 +107,7 @@ addEventListener("beforeunload",e=>{if(X.busy)e.preventDefault()});
 
 /* ---------- Start ---------- */
 const typing=()=>{const a=document.activeElement;return a&&$("#view").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
-const quiet=()=>!typing()&&!drag&&!exporting&&!X.busy&&!X.play&&!R.stream&&!$("dialog[open]")&&!$("details.menu[open]")&&!(S.view==="post"&&S.stage==="schnitt"&&X.srcs.length)&&!(S.view==="motion"&&raf);
+const quiet=()=>!typing()&&!drag&&!exporting&&!X.busy&&!X.play&&!F.play&&!F.busy&&!F.rec&&!R.stream&&!$("dialog[open]")&&!$("details.menu[open]")&&!(S.view==="post"&&S.stage==="schnitt"&&X.srcs.length&&!cur()?.film?.on)&&!(S.view==="motion"&&raf);
 async function start(hot){if(hot?.pid)S.pid=hot.pid;if(hot?.stage)S.stage=hot.stage;theme();shell();const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
  use("sample").then(async s=>{if(!s)return;sample=s;limits=await s.limits().catch(()=>null);document.body.classList.remove("noai");if(quiet())render()});use("downloads").then(d=>dl=d);use("assets").then(a=>assets=a);
  document.body.classList.add("novid","nomic");use("mcp").then(m=>{if(m){mcp=m;document.body.classList.remove("novid");if(quiet())render()}});
@@ -125,5 +125,5 @@ async function start(hot){if(hot?.pid)S.pid=hot.pid;if(hot?.stage)S.stage=hot.st
   // Den offenen Post nicht austauschen, solange daran gearbeitet wird: Felder zeigen auf dieses Objekt
   if(col==="posts"&&S.view==="post"&&S.posts[S.id]&&n[S.id]&&JSON.stringify(n[S.id])===JSON.stringify(S.posts[S.id]))n[S.id]=S.posts[S.id];S[col]=n;if(col==="posts"&&X.id)edSync();if(col==="posts"&&S.view==="post"&&s.changed?.has(S.id))fillOpen();
   if(!s.metadata.fromCache||s.docs.length)got.add(col);if(!s.metadata.fromCache&&col==="projects"){clearTimeout(T);if($("#note").textContent.startsWith("Die Daten"))note("")}
-  if(got.has("projects")&&(got.has("posts")||!s.metadata.fromCache)){if(!S.ready){if(["projects","posts","config"].every(c=>got.has(c)))boot()}else{clearTimeout(tick);tick=setTimeout(()=>quiet()&&render(),150)}}},()=>{clearTimeout(T);note("Die Verbindung zu deinen Daten ist weg. Lade die Seite neu.")})}
+  if(got.has("projects")&&(got.has("posts")||!s.metadata.fromCache)){if(!S.ready){if(["projects","posts","config"].every(c=>got.has(c)))boot()}else{clearTimeout(tick);tick=setTimeout(()=>S.view==="post"&&S.miss===S.id&&cur()?route():quiet()&&render(),150)}}},()=>{clearTimeout(T);note("Die Verbindung zu deinen Daten ist weg. Lade die Seite neu.")})}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({pid:S.pid,stage:S.stage}));if(hot?.ready)hot.ready(start);else start(hot?.data??{});

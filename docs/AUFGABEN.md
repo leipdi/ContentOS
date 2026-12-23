@@ -36,6 +36,7 @@ Das konnte bisher niemand prüfen:
 - [ ] Klang der Geräusche und Stimme bei verändertem Tempo
 - [ ] Schnittpaket in DaVinci öffnen
 - [ ] „Datei einlesen“ mit echten Exporten von Instagram, TikTok und YouTube, vor allem mit deutschen Spaltennamen
+- [ ] Video nur aus Grafiken: Stimme aufnehmen, Klang der Geräusche, Umbau mit echtem Claude
 
 ### 3. Desktop-App abrunden
 
@@ -49,12 +50,13 @@ Das konnte bisher niemand prüfen:
 
 ## Ideen
 
-(noch leer)
+- Schriften mitliefern: Sie kommen bisher von Google und brauchen beim ersten Mal Internet
 
 ## Erledigt
 
 - [x] Oberfläche verfeinert: Menü zu jedem Post, Ablage „Ohne Termin“ über dem Monat, Wochenziel neben dem nächsten Post, Einstellungen mit Abschnitten, Hell und Dunkel zum Umschalten, Skriptteile verschieben, einklappbare Leiste, Schutz vor versehentlichem Schließen
 - [x] Zahlen aus den Dateien von Instagram, Facebook, TikTok und YouTube einlesen, mit Vorschau und Rückgängig
+- [x] Mehr Motion Design: 12 neue Grafiken, vier Arten Bewegung, neue Hintergründe, Grafiken im Vorschaubild verschieben, ganze Videos nur aus Grafiken, Übergänge zwischen Clips
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Aus Kommentaren werden Ideen: einfügen, Fragen finden, Format „Antwort auf einen Kommentar“, Erinnerung ans Antworten
