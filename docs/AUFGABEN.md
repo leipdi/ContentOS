@@ -37,7 +37,7 @@ Das konnte bisher niemand prüfen:
 - [x] Mac-Version zum Herunterladen, eine Datei für Apple-Chips und Intel
 - [ ] Auf einem echten Mac ausprobieren: Freigabe beim ersten Start, Kamera, Export, Claude-Knöpfe
 - [ ] Mac-Version ohne Umweg beim ersten Start öffnen (braucht ein Apple-Entwicklerkonto, 99 Dollar im Jahr)
-- [ ] Hinweis in der App, wenn es eine neue Version gibt
+- [x] Hinweis in der App, wenn es eine neue Version gibt
 
 ### 4. Kanäle direkt anbinden
 
@@ -58,6 +58,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Kleines Paket: Erinnerung zur geplanten Zeit, Papierkorb zum Ansehen und Zurückholen, Suche mit passenden Titeln zuerst, Hinweis auf neue Versionen, vier Schönheitsfehler
 - [x] Aufnahmen und fertige Videos liegen als Dateien im eigenen Ordner, unterbrochene Aufnahmen werden gerettet, jeder Post behält sein fertiges Video
 - [x] Neues Design: dunkle Leiste, nächster Post groß in der Projektfarbe, eigene Schrift. Rot steht nur für Fehler, Warnungen, Löschen und überfällige Posts. Einstellungen in acht Bereichen, alles gilt sofort. Schriften liegen bei und brauchen kein Internet mehr
 - [x] Logos der Plattformen neben jedem Kanal und das Claude-Zeichen dort, wo Claude mitarbeitet

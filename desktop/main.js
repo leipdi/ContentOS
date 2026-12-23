@@ -31,7 +31,7 @@ async function serve() {
 }
 
 function rights() {
-  const s = session.defaultSession, ok = new Set(['media', 'fileSystem', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage']);
+  const s = session.defaultSession, ok = new Set(['media', 'fileSystem', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage', 'notifications']);
   s.setPermissionRequestHandler(async (_, what, done, d) => {
     if (!ok.has(what) || !ours(d.requestingUrl)) return done(false);
     // Der Mac fragt für Kamera und Mikrofon selbst noch einmal nach. Mit der nachgestellten Kamera der Tests nicht nötig
@@ -69,7 +69,8 @@ function show() {
   win.webContents.on('will-prevent-unload', e => { if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'ContentOS arbeitet noch', detail: 'Gerade wird aufgenommen oder ein Video gespeichert. Wenn du jetzt schließt, bricht das ab.', buttons: ['Weiterarbeiten', 'Trotzdem schließen'], defaultId: 0, cancelId: 0 }) === 1) e.preventDefault() });
   // Fremde Seiten öffnen sich im normalen Browser, nie in der App
   const out = u => { if (/^https:\/\//.test(u)) shell.openExternal(u) };
-  win.webContents.setWindowOpenHandler(({ url: u }) => { out(u); return { action: 'deny' } });
+  // Eine eigene Adresse in einem neuen Fenster heißt: Jemand hat auf eine Erinnerung geklickt, das Fenster soll nach vorn
+  win.webContents.setWindowOpenHandler(({ url: u }) => { if (ours(u)) { if (win.isMinimized()) win.restore(); win.show(); win.focus() } else out(u); return { action: 'deny' } });
   win.webContents.on('will-navigate', (e, u) => { if (!ours(u)) { e.preventDefault(); out(u) } });
   win.loadURL(url);
 }

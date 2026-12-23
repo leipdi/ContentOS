@@ -110,7 +110,7 @@ async function fSave(list){
  try{const T=Film.total(f.scenes),sound=fMix(),P_=mp();
   for(const fm of list){const[W,H]=Motion.FORMATS[fm],g={...f,format:fm},r=await Motion.encode({W,H,dur:T,P:P_,draw:(c,t)=>filmFrame(c,W,H,t,g,P_),audio:sound,onp:v=>{const x=$("#frp");if(x){x.hidden=false;x.value=v}},stop:()=>job.stop});
    if(!r)break;const fn=fileN(P().name,p.title,fm.replace(":","x"))+"."+r.ext;if(!await saveFile(fn,r.blob))break;if(fm===list[0])setOut(p.id,r.blob,fn);
-   if(fm===list.at(-1)){const q=S.posts[p.id]||p;atLeast(q,"schnitt");q.saved=(q.saved||0)+1;save("posts",q);toast(`Video gespeichert, ${nf(r.blob.size/1e6,1)} MB.`,"Weiter zum Posten",()=>openPost(p.id,"posten"))}}}
+   if(fm===list.at(-1)){const q=S.posts[p.id]||p;atLeast(q,"schnitt");q.saved=(q.saved||0)+1;save("posts",q);toast(`Video gespeichert, ${nf(r.blob.size/1e6,1)} MB.`,...toPost(p))}}}
  catch(e){console.warn(e);oops("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
  finally{F.busy=null;const x=$("#frp");if(x)x.hidden=true;const y=$("#frb");if(y)y.textContent="Video speichern";fPaint()}}
 

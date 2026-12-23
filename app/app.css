@@ -432,3 +432,5 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
  .sheet{border-radius:0}
 }
 @media(max-width:1000px) and (min-width:761px){.kpis>div:nth-child(3){border-left:0}.kpis>div:nth-child(n+3){border-top:1px solid var(--line)}}
+/* Im Monat ist neben „Überfällig“ kein Platz mehr für Kanäle */
+@media(min-width:761px){.dc .card em:has(.late) abbr{display:none}}.dc .card em .late{flex:none}

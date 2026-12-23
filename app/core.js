@@ -176,6 +176,8 @@ const weekCount=(m,id)=>live(id).filter(p=>day(p.date)>=m&&day(p.date)<add(m,7))
 const sumM=(p,k)=>Object.values(p.metrics||{}).reduce((a,m)=>a+Number(m?.[k]||0),0),inter=p=>["likes","comments","shares","saves"].reduce((a,k)=>a+sumM(p,k),0);
 const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(s[(n-1)>>1]+s[n>>1])/2:0};
 const factor=p=>{const v=sumM(p,"views"),o=live(p.project).filter(x=>x.id!==p.id&&sumM(x,"views")).map(x=>sumM(x,"views"));return v&&o.length>=3?v/median(o):null};
+// Der Vergleich in Worten. Kleine Unterschiede sind Zufall und bekommen keine Zahl
+const asUsual=f=>f>=1.2?`${nf(f,1)}-mal so viele Aufrufe wie dein mittlerer Post`:f>.8?"Etwa so viele Aufrufe wie sonst":"Weniger Aufrufe als sonst";
 const chTxt=p=>(p.channels||[]).map(c=>CH[c]?.n).filter(Boolean).join(", ");
 const nextStage=p=>isKar(p)&&["aufnahme","schnitt"].includes(STAGE[p.status])?"folien":STAGE[p.status]||"posten";
 function setStatus(p,k){const was=p.status;p.status=k;if(k==="live"&&(!p.date||p.date>iso(new Date)))p.date=iso(new Date);save("posts",p);if(k==="live"&&was!=="live"){const g=S.projects[p.project].goal||1,n=weekCount(monday(new Date),p.project);if(n>=g)party();toast(n>=g?"Gepostet. Wochenziel geschafft!":`Gepostet. Noch ${g-n} bis zum Wochenziel.`)}}

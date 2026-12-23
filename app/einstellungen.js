@@ -43,14 +43,15 @@ const SETV = {
     const m = ls.get('mode', ''), v = window.LOCAL?.version(), WHAT = { ideen: 'Ideen sammeln und Vorschläge holen', plan: 'Monat, Arbeitsstand und Drehtag', motion: 'Animierte Grafiken als eigenes Video', zahlen: 'Dashboards und Auswertung' };
     return setBox(`<div class="modes" role="radiogroup" aria-label="Darstellung">${[['', 'Wie der Computer', 'auto'], ['light', 'Hell', 'hell'], ['dark', 'Dunkel', 'dunkel']].map(([k, n, c]) => `<label><i class="${c}" aria-hidden="true"><b></b><b></b></i><span><input type="radio" name="mode" data-mode="${k}"${m === k ? ' checked' : ''}>${n}</span></label>`).join('')}</div><p class="small sub">Gilt nur auf diesem Gerät.</p>`, 'Darstellung')
       + setBox(`<p class="small sub">Was du nicht brauchst, verschwindet aus der Leiste. Gilt für alle Projekte.</p>${MODULES.map(([k, n]) => setRow(n, WHAT[k], flip(`data-mod="${k}" id="mod-${k}"`, hasMod(k), n))).join('')}`, 'Bereiche in der Leiste')
-      + setBox(setRow('ContentOS', `${v ? `Version ${esc(v)}. ` : ''}Läuft auf deinem Computer, deine Inhalte gehören dir.`, desk ? '<button data-a="install">Als Programm installieren</button>' : ''));
+      + setBox(remindRow(), 'Erinnerung')
+      + setBox(setRow('ContentOS', `${v ? `Version ${esc(v)}. ` : ''}Läuft auf deinem Computer, deine Inhalte gehören dir.`, desk ? '<button data-a="install">Als Programm installieren</button>' : '') + (window.LOCAL?.news() || ''));
   },
   claude: () => setBox(window.LOCAL ? LOCAL.claudeSet() : setRow('Claude', sample ? 'Verbunden' : 'Hier nicht verfügbar'), `${CL} Claude`)
     + setBox(setRow('Zahlen und Beispiele', 'Von Instagram, TikTok und YouTube, über dein vidIQ-Konto.', '', `<p class="small">${mcp ? 'Über dein Claude-Konto erreichbar.' : window.LOCAL ? 'Frag dafür im Claude-Chat, dort ist vidIQ nutzbar.' : 'Nicht verbunden.'}</p>`), 'vidIQ'),
   konto: () => window.KONTO.panel(),
   sicherung: () => setBox(setRow('Alles sichern', 'Alle Projekte in einer Datei, ohne Aufnahmen und Videos.', '<button class="pri" data-a="backup">Herunterladen</button>') + setRow('Nur dieses Projekt', `„${esc(P().name)}“ zum Weitergeben oder Aufheben.`, '<button data-a="backup1">Herunterladen</button>')
-    + setRow('Sicherung einspielen', 'Ergänzt, was fehlt. Vorhandenes bleibt, wie es ist.', '<label class="btn">Datei wählen<input type="file" id="restore" accept=".json,application/json"></label>') + setRow('Plan als Kalenderdatei', 'Für den Kalender auf dem Handy oder Computer.', '<button data-a="ics">Herunterladen</button>'))
-    + (window.LOCAL ? setBox(LOCAL.space() + LOCAL.history() + LOCAL.folder()) : ''),
+    + setRow('Sicherung einspielen', 'Ergänzt, was fehlt. Vorhandenes bleibt, wie es ist.', '<label class="btn">Datei wählen<input type="file" id="restore" accept=".json,application/json"></label>') + setRow('Plan als Kalenderdatei', 'Für den Kalender auf dem Handy oder Computer, mit Erinnerung zur geplanten Zeit.', '<button data-a="ics">Herunterladen</button>'))
+    + (window.LOCAL ? setBox(setRow('Papierkorb', 'Gelöschte Posts und Projekte bleiben 30 Tage erhalten.', '<button data-a="bin">Ansehen</button>') + LOCAL.space() + LOCAL.history() + LOCAL.folder()) : ''),
   tasten: () => setBox(keysHtml())
 };
 

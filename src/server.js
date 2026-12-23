@@ -13,6 +13,8 @@ import { connect, config } from './connect.js';
 import { Sync } from './sync.js';
 import { CloudError } from './cloud.js';
 import { typeOf } from './medien.js';
+import { trashList, takeBack } from './papierkorb.js';
+import { news } from './neues.js';
 import { TikTok, TikTokError } from './tiktok.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
@@ -49,6 +51,9 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
           try { line({ type: 'done', ...await agent({ prompt: q.prompt, history: q.history, context: q.context, dir: store.dir, signal: ac.signal, on: line }) }) } catch (e) { line({ type: 'error', code: e instanceof ClaudeError ? e.code : 'upstream_error', changes: e.changes || [] }) } return res.end() }
         if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
         if (seg[1] === 'medien') return await medien(store.medien, req, res, url, seg, send);
+        if (seg[1] === 'papierkorb' && M === 'GET') return send(res, 200, await trashList(store));
+        if (seg[1] === 'papierkorb' && M === 'POST') { const q = JSON.parse((await body(req, 1e4)).toString()); return send(res, 200, await takeBack(store, q.file, q.into)) }
+        if (seg[1] === 'neues' && M === 'GET') return send(res, 200, await news(VERSION));
         if (seg[1] === 'status') { recheck(); const claude = await version(); return send(res, 200, { version: VERSION, claude, login: claude ? await loggedIn() : null, data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
