@@ -22,7 +22,7 @@ export class Store {
     if (!okId(id)) throw new DataError('invalid_argument', `Ungültige Kennung: ${id}`);
     return path.join(this.dir, col, id + '.json');
   }
-  async get(col, id) { try { return JSON.parse(await fs.readFile(this.file(col, id), 'utf8')) } catch (e) { if (e.code === 'ENOENT') return null; throw e } }
+  async get(col, id) { try { return JSON.parse(await retry(() => fs.readFile(this.file(col, id), 'utf8'))) } catch (e) { if (e.code === 'ENOENT') return null; throw e } }
   // broken sammelt auf Wunsch die Dateien, die sich nicht lesen lassen
   async all(col, broken) {
     if (!COLS.includes(col)) throw new DataError('invalid_argument', `Unbekannter Bereich: ${col}`);
