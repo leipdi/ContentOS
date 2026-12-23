@@ -4,11 +4,13 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
 const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kommentare.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Asks');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -44,6 +46,13 @@ test('Speicher: Teiländerung, ersetzte Fassung im Papierkorb', async () => {
   r = await s.merge('posts', 'a', { set: { caption: 'von mir' }, drop: [], from: { caption: '' } }); assert.deepEqual(r.conflicts, [{ field: 'caption', other: 'von Claude' }]); assert.equal(r.doc.caption, 'von mir');
   const [t] = await fs.readdir(path.join(s.dir, 'papierkorb')); assert.equal(JSON.parse(await fs.readFile(path.join(s.dir, 'papierkorb', t), 'utf8')).caption, 'von Claude');
   await assert.rejects(s.merge('posts', 'weg', { set: {}, drop: [], from: {} }), { code: 'not_found' }); assert.equal((await s.merge('posts', 'neu', { set: { title: 'N' }, drop: [], from: {} }, { create: true })).doc.v, 1); await assert.rejects(s.merge('posts', 'a', { set: [] }), { code: 'invalid_argument' });
+});
+test('Kommentare: aufräumen, Fragen finden, gleiche zusammenfassen', () => {
+  const lies = t => JSON.parse(JSON.stringify(Asks.parse(t))).map(x => [x.t, x.by, x.kind, x.n]);
+  // So sieht es aus, wenn man bei YouTube und Instagram alles markiert und kopiert
+  assert.deepEqual(lies('@holz-fan\nvor 2 Tagen (bearbeitet)\nWelches Öl nimmst du für den Tisch?\n12\nAntworten\n1 Antwort\nmax.muster\n3 Std.\nRichtig stark!\n5 „Gefällt mir“-Angaben\nAntworten\nWeitere Antworten ansehen (2)\nlisa_baut\n1 Wo.\nWelches Öl ist das auf dem Tisch\nAntworten'), [['Welches Öl nimmst du für den Tisch?', '@holz-fan', 'frage', 2], ['Richtig stark!', 'max.muster', '', 1]]);
+  assert.deepEqual(['Mach mal ein Video über Leim', 'Teil 2 bitte', 'Wie cool ist das denn!', 'Was kostet das', 'Was kostet das ungefähr', 'echt?', 'Super erklärt, danke', 'How long does it dry?'].map(t => Asks.kind(t)), ['wunsch', 'wunsch', '', '', 'frage', '', '', 'frage']);
+  assert.deepEqual(lies('@anna: Geht das auch mit Buche?\nGeht das auch mit Eiche?').map(x => [x[1], x[3]]), [['@anna', 1], ['', 1]], 'verschiedene Fragen bleiben getrennt'); assert.deepEqual(lies('\n 12 \nAntworten'), []);
 });
 test('Sicherung: Bilder sind dabei, beschädigte Dateien werden genannt', async () => {
   const s = new Store(await tmp()), bild = path.join(s.dir, 'assets', 'logo.png'); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', {}); await fs.writeFile(bild, 'bild'); await fs.writeFile(path.join(s.dir, 'posts', 'b.json'), '{"halb');

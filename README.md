@@ -65,6 +65,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
 
+**Aus Kommentaren werden Ideen.** Kopier die Kommentare unter einem Post und füg sie in ContentOS ein. Es sucht die Fragen und Wünsche heraus, zählt gleiche zusammen und macht daraus Ideen mit fertiger Gliederung. Im Schnitt steht der Kommentar schon in der Sprechblase.
+
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
 ### Spracherkennung
@@ -114,6 +116,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/ears.js` | Spracherkennung |
 | `app/bot.js` | Claude-Leiste in der App |
+| `app/kommentare.js` | Aus Kommentaren werden Ideen |
 | `app/start.js` | Geführter Start und „Erste Schritte“ |
 | `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |

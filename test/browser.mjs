@@ -161,6 +161,13 @@ test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus un
   assert.deepEqual([p.name, p.channels, p.days, p.goal, p.font], ['Von Claude', ['youtube'], [3], 1, 'Anton']); assert.equal(q.hook, 'Schau dir das an'); assert.equal(q.pillar, 'Fragen'); assert.equal(q.beats[0].x, q.hook);
 });
 
+test('Aus Kommentaren werden Ideen: einfügen, anlegen, Kommentar steht im Post', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="asks"]');
+  await page.fill('#akt', '@anna\nvor 2 Tagen\nWie lange muss das trocknen?\nAntworten\n@ben\nToll gemacht!'); await page.click('[data-a="askmake"]:has-text("1 Idee anlegen")');
+  const p = await until('Idee nicht angelegt', () => post('Wie lange muss das trocknen?'), Boolean); assert.deepEqual([p.format, p.ask.by, p.beats[0].x, p.status], ['antwort', '@anna', p.title, 'idee']);
+  await page.click(`#ideas [data-id="${p.id}"]`); assert.match(await page.textContent('.askc'), /@anna.*trocknen/s);
+});
+
 test('Claude ist da, aber nicht angemeldet: Anleitung statt Fehlermeldung, nach dem Anmelden geht es weiter', async () => {
   const reset = async login => { const end = new Promise(r => server.once('exit', r)); server.kill(); await end; process.env.FAKE_LOGIN = login; await start() };
   await reset('0'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('.sets [data-a="lsetup"]');
