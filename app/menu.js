@@ -69,6 +69,7 @@ const slim=()=>{S.slim=!S.slim;ls.set("slim",S.slim);shell();drawArt()};
 addEventListener("keydown",e=>{
   if(inSetup()||$("dialog[open]"))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="b"){e.preventDefault();slim();return}
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&UNDO&&Date.now()-UNDO.at<6e4&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!(S.view==="post"&&S.stage==="schnitt")){e.preventDefault();const{t,fn}=UNDO;fn();return toast(`Zurückgenommen: ${t}`)}
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||!/^Arrow(Left|Right)$/.test(e.key)||!PMENU.el.hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const f=S.view==="heute"?A.week:S.view==="plan"&&S.planMode==="monat"?A.month:null;
   if(f){e.preventDefault();f(e.key==="ArrowLeft"?-1:1)}

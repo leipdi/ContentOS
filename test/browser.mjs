@@ -166,7 +166,8 @@ test('Menü zu einem Post: Termin und Arbeitsstand ändern, alles lässt sich zu
   await page.keyboard.press('n'); await page.fill('#qd', idea); await page.keyboard.press('Control+Enter'); const { id } = await until('Idee nicht gespeichert', () => post(idea), Boolean);
   const row = `.idea[data-post="${id}"]`, now = () => read('posts', id);
   await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); const { date } = await until('Kein Termin gesetzt', now, p => !!p.date);
-  await page.click('#toast button'); await until('Rückgängig wirkt nicht', now, p => !p.date);
+  await page.keyboard.press('Control+z'); await until('Strg+Z wirkt nicht', now, p => !p.date);
+  await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); await until('Kein Termin gesetzt', now, p => !!p.date); await page.click('#toast button'); await until('Rückgängig wirkt nicht', now, p => !p.date);
   await page.click(row, { button: 'right' }); await page.focus('#pmenu [data-k="skript"]'); await page.keyboard.press('Enter'); await until('Arbeitsstand nicht geändert', now, p => p.status === 'skript');
   await page.click('[data-a="nav"][data-id="plan"]'); await page.click('[data-a="pm"][data-id="monat"]');
   await page.dragAndDrop(`.tray [data-post="${id}"]`, '.dc.today'); await until('Ziehen auf einen Tag plant nicht ein', now, p => p.date && p.date !== date);

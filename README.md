@@ -55,7 +55,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Claude arbeitet mit.** Der Knopf „Claude fragen“ (⌘ J oder Strg J) öffnet eine Leiste: „Plan mir die nächsten zwei Wochen“, „Kürze das Skript auf 25 Sekunden“, „Schneide es knackiger“. Claude erledigt es in der App, du siehst jeden Schritt und nimmst es mit einem Klick zurück. Er kommt dabei nur an ContentOS, nicht an andere Dateien.
 
-**Planen ohne Umwege.** Über dem Monat liegt alles, was noch keinen Termin hat: auf einen Tag ziehen, fertig. Ein Rechtsklick auf einen Post ändert Termin und Arbeitsstand, dupliziert oder löscht ihn, jeweils mit „Rückgängig“. Pfeiltasten blättern durch Wochen und Monate, Strg+B klappt die Leiste ein.
+**Planen ohne Umwege.** Über dem Monat liegt alles, was noch keinen Termin hat: auf einen Tag ziehen, fertig. Ein Rechtsklick auf einen Post ändert Termin und Arbeitsstand, dupliziert oder löscht ihn, jeweils mit „Rückgängig“. Pfeiltasten blättern durch Wochen und Monate, Strg+B klappt die Leiste ein, Strg+Z nimmt die letzte Änderung zurück.
 
 **Skripte umbauen.** Teile lassen sich verschieben, ergänzen und entfernen, schon aufgenommene Stücke wandern mit.
 

@@ -139,7 +139,9 @@ async function catchUp(){
 addEventListener("visibilitychange",()=>{if(document.hidden)leave()});
 addEventListener("pagehide",leave);
 function note(t){const n=$("#note");n.hidden=!t;n.textContent=t||""}
-function toast(t,label,fn){const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{fn();d.remove()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);setTimeout(()=>d.remove(),label?7000:3500)}
+// Die letzte Änderung mit „Rückgängig“ bleibt eine Minute lang mit Strg+Z erreichbar, auch wenn die Meldung schon weg ist
+let UNDO=null;
+function toast(t,label,fn){if(label==="Rückgängig"){const f=fn,me=UNDO={t,at:Date.now(),fn:()=>{if(UNDO===me)UNDO=null;f()}};fn=me.fn}const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{fn();d.remove()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);const bye=()=>d.matches(":hover,:focus-within")?setTimeout(bye,1500):d.remove();setTimeout(bye,label?7000:3500)}
 
 /* ---------- Ableitungen ---------- */
 const P=()=>S.projects[S.pid],projs=()=>Object.values(S.projects).sort((a,b)=>(a.order??9)-(b.order??9));
