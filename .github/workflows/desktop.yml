@@ -1,6 +1,6 @@
 name: Desktop-App
-# Baut den Windows-Installer, installiert ihn und prüft die installierte App. Der Installer liegt danach unter „Artifacts“.
-# Eine Marke wie v5.1.0 veröffentlicht ihn zusätzlich als Download unter „Releases“.
+# Baut die App für Windows und Mac, installiert sie und prüft die installierte App. Beide Dateien liegen danach unter „Artifacts“.
+# Eine Marke wie v5.1.0 veröffentlicht sie zusätzlich als Download unter „Releases“.
 on:
   workflow_dispatch:
   push:
@@ -51,20 +51,79 @@ jobs:
           name: Bild vom Fenster
           path: desktop/fertig/fenster.png
           if-no-files-found: ignore
+  mac-bauen:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run build
+        working-directory: desktop
+        env:
+          # Sonst lässt electron-builder bei Pull Requests die Signatur weg. Schlüssel sind hier keine im Spiel
+          CSC_FOR_PULL_REQUEST: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ContentOS-Mac
+          path: desktop/fertig/ContentOS-Mac.dmg
+          if-no-files-found: error
+  mac:
+    needs: mac-bauen
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, chip: arm64 }
+          - { os: macos-26-intel, chip: x86_64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: ContentOS-Mac
+      - name: Installieren wie ein Nutzer
+        run: |
+          test "$(uname -m)" = "${{ matrix.chip }}"
+          hdiutil attach ContentOS-Mac.dmg -mountpoint /tmp/dmg -nobrowse
+          test -L /tmp/dmg/Applications
+          cp -R /tmp/dmg/ContentOS.app /Applications/
+          hdiutil detach /tmp/dmg
+          lipo -archs /Applications/ContentOS.app/Contents/MacOS/ContentOS | grep x86_64 | grep arm64
+          codesign --verify --deep --strict --verbose=2 /Applications/ContentOS.app
+          plutil -extract LSMinimumSystemVersion raw /Applications/ContentOS.app/Contents/Info.plist
+      - run: npm i --no-save playwright-core@1.63.0
+      - run: node test/desktop.mjs /Applications/ContentOS.app/Contents/MacOS/ContentOS
+        env:
+          BILD: fenster.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bild vom Mac-Fenster (${{ matrix.chip }})
+          path: fenster.png
+          if-no-files-found: ignore
   veroeffentlichen:
     if: github.ref_type == 'tag'
-    needs: windows
+    needs: [windows, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ContentOS-Setup
-      # Wer die Veröffentlichung auf der GitHub-Seite angelegt hat, bekommt den Installer dort angehängt
+          pattern: ContentOS-*
+          merge-multiple: true
+      # Wer die Veröffentlichung auf der GitHub-Seite angelegt hat, bekommt beide Dateien dort angehängt
       - run: |
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "ContentOS ${GITHUB_REF_NAME#v}" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" ContentOS-Setup.exe --clobber
+          gh release upload "$GITHUB_REF_NAME" ContentOS-Setup.exe ContentOS-Mac.dmg --clobber
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

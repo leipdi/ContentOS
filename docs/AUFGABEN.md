@@ -34,7 +34,9 @@ Das konnte bisher niemand prüfen:
 ### 3. Desktop-App abrunden
 
 - [ ] Auf einem echten Windows-PC ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
-- [ ] Mac-Version (braucht für einen Start ohne Umwege ein Apple-Entwicklerkonto, 99 Dollar im Jahr)
+- [x] Mac-Version zum Herunterladen, eine Datei für Apple-Chips und Intel
+- [ ] Auf einem echten Mac ausprobieren: Freigabe beim ersten Start, Kamera, Export, Claude-Knöpfe
+- [ ] Mac-Version ohne Umweg beim ersten Start öffnen (braucht ein Apple-Entwicklerkonto, 99 Dollar im Jahr)
 - [ ] Hinweis in der App, wenn es eine neue Version gibt
 
 ### 4. Kanäle direkt anbinden

@@ -2,7 +2,7 @@
 
 Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Motion Design und Zahlen, getrennt nach Projekten. Es läuft auf deinem Computer, deine Inhalte liegen als Dateien bei dir, und Claude kann es bedienen.
 
-**[ContentOS für Windows herunterladen](https://github.com/leipdi/ContentOS/releases/latest/download/ContentOS-Setup.exe)** · [Alle Versionen](https://github.com/leipdi/ContentOS/releases) · Mac: [ohne Installation starten](#ohne-installation-starten)
+**[ContentOS für Windows herunterladen](https://github.com/leipdi/ContentOS/releases/latest/download/ContentOS-Setup.exe)** · **[ContentOS für den Mac herunterladen](https://github.com/leipdi/ContentOS/releases/latest/download/ContentOS-Mac.dmg)** · [Alle Versionen](https://github.com/leipdi/ContentOS/releases)
 
 ![Startseite von ContentOS: der nächste Post und die Woche als Titelbilder](docs/bilder/heute.png)
 
@@ -12,16 +12,24 @@ Dein Werkzeug für Social-Media-Content: Ideen, Skripte, Plan, Videoschnitt, Mot
 2. Windows warnt beim ersten Mal, weil die App nicht signiert ist. Klick auf **Weitere Informationen**, dann auf **Trotzdem ausführen**.
 3. ContentOS öffnet sich und steht danach im Startmenü und auf dem Desktop.
 
+## Installieren auf dem Mac
+
+1. [ContentOS-Mac.dmg](https://github.com/leipdi/ContentOS/releases/latest/download/ContentOS-Mac.dmg) herunterladen und öffnen. Die Datei passt für Apple-Chips und Intel.
+2. Zieh ContentOS auf den Ordner **Programme** und öffne es dort.
+3. Der Mac blockiert die App beim ersten Mal, weil sie nicht bei Apple angemeldet ist. Schließ die Meldung, ohne die App in den Papierkorb zu legen. Öffne **Systemeinstellungen**, **Datenschutz & Sicherheit**, scroll nach unten und klick auf **Dennoch öffnen**. Das ist nach jeder neuen Version einmal nötig.
+
+## Nach dem Installieren
+
 Mehr brauchst du nicht. ContentOS startet leer: Beim ersten Öffnen führen dich fünf kurze Fragen bis zu deinem ersten Post.
 
 **Claude dazunehmen (freiwillig):** Klick in ContentOS auf „Claude einrichten“. Dort steht jeder Schritt, um [Claude Code](https://code.claude.com/docs/de/setup) zu installieren und dich mit deinem eigenen Claude-Abo anzumelden. Dann funktionieren die Claude-Knöpfe in der App. Planen, Schreiben und Schneiden gehen auch ohne Claude.
 
 **Gut zu wissen**
 
-- **Neue Version:** neuen Installer herunterladen und öffnen, die Inhalte bleiben.
-- **Deinstallieren:** in den Windows-Einstellungen unter „Apps“. Deine Inhalte im Ordner `ContentOS-Daten` bleiben liegen.
-- **Speichern:** Fertige Videos liegen im Ordner „Downloads“. Die Alt-Taste zeigt das Menü.
-- **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H). Die Spracherkennung für Videos ist auch in der App dabei.
+- **Neue Version:** neu herunterladen und genauso installieren, auf dem Mac die alte App ersetzen. Die Inhalte bleiben.
+- **Deinstallieren:** unter Windows in den Einstellungen unter „Apps“, auf dem Mac die App aus „Programme“ in den Papierkorb legen. Deine Inhalte im Ordner `ContentOS-Daten` bleiben liegen.
+- **Speichern:** Fertige Videos liegen im Ordner „Downloads“. Unter Windows zeigt die Alt-Taste das Menü.
+- **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H) oder vom Mac (einschalten unter Systemeinstellungen, „Tastatur“). Die Spracherkennung für Videos ist auch in der App dabei.
 - **Umstieg von der Browser-Version:** Projekte, Posts und Schnitte sind sofort da. Aufnahmen, die im Browser liegen, ziehen nicht mit um, exportiere sie vorher. Drück in der App einmal neu auf „Mit Claude verbinden“.
 
 ## Ohne Installation starten
@@ -167,14 +175,14 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/bot.js` | Claude-Leiste in der App |
 | `app/kommentare.js` | Aus Kommentaren werden Ideen |
 | `app/start.js` | Geführter Start und „Erste Schritte“ |
-| `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
+| `desktop` | Hülle für die App unter Windows und auf dem Mac (Electron) und Bauplan für die Installer |
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
 | `src/sync.js`, `src/cloud.js`, `app/konto.js`, `supabase` | Konto und Abgleich zwischen Geräten |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
 | `test` | `npm test` für Server und Regeln, `browser.mjs` für die wichtigsten Wege in einem echten Chrome, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
-| `test/desktop.mjs` | Prüft die installierte Windows-App |
+| `test/desktop.mjs` | Prüft die installierte App unter Windows und auf dem Mac |
 | `docs/AUFGABEN.md` | Was als Nächstes gebaut wird |
 | `CLAUDE.md` | Regeln und Hinweise für Claude Code |
 
@@ -187,6 +195,6 @@ npm start        # App ohne Installer starten
 npm run build    # Installer bauen, liegt danach in desktop/fertig
 ```
 
-Veröffentlichen: Version in `package.json` erhöhen, nach `main` bringen, dann auf GitHub unter [Releases](https://github.com/leipdi/ContentOS/releases/new) eine Veröffentlichung mit einer Marke wie `v5.1.0` anlegen. GitHub baut und prüft den Installer und hängt ihn nach ein paar Minuten an.
+Veröffentlichen: Version in `package.json` erhöhen, nach `main` bringen, dann auf GitHub unter [Releases](https://github.com/leipdi/ContentOS/releases/new) eine Veröffentlichung mit einer Marke wie `v5.1.0` anlegen. GitHub baut und prüft die Dateien für Windows und Mac und hängt sie nach ein paar Minuten an.
 
 Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine persönliche Nutzung gedacht. Wenn du ContentOS anderen anbieten willst, brauchen die einen eigenen Zugang oder du einen API-Schlüssel.

@@ -1,5 +1,5 @@
 // Prüft die fertig gebaute Desktop-App: starten, speichern, Rechte, Videoformate, MCP und zweiter Start.
-// Läuft bei GitHub unter Windows (siehe .github/workflows/desktop.yml). Aufruf: node test/desktop.mjs <Pfad zur App>
+// Läuft bei GitHub unter Windows und auf Macs (siehe .github/workflows/desktop.yml). Aufruf: node test/desktop.mjs <Pfad zur App>
 import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
 const { _electron } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright-core');
 const exe = path.resolve(process.argv[2]), D = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(D, 'daten'), here = path.dirname(fileURLToPath(import.meta.url)), PORT = '4902';
@@ -14,7 +14,7 @@ try {
   await p.evaluate(() => idb.set('probe', new Blob(['hallo'])));
 
   const k = await p.evaluate(async () => ({ h264: (await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8e6, framerate: 30 })).supported, h264lesen: (await VideoDecoder.isConfigSupported({ codec: 'avc1.640028' })).supported, aac: (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 })).supported, hevc: (await VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90', codedWidth: 1920, codedHeight: 1080 })).supported, webgpu: !!navigator.gpu }));
-  ok('Video speichern als H.264', k.h264 && k.h264lesen, JSON.stringify(k)); if (process.platform === 'win32') ok('Ton speichern als AAC', k.aac);
+  ok('Video speichern als H.264', k.h264 && k.h264lesen, JSON.stringify(k)); if (process.platform !== 'linux') ok('Ton speichern als AAC', k.aac);
   ok('Kamera und Mikrofon erlaubt', await p.evaluate(async () => { try { const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); s.getTracks().forEach(t => t.stop()); return true } catch (e) { return e.name } }) === true);
   ok('Standort bleibt gesperrt', await p.evaluate(() => new Promise(r => navigator.geolocation.getCurrentPosition(() => r(0), e => r(e.code)))) === 1);
   await p.bringToFront(); ok('Kopieren geht', await p.evaluate(() => navigator.clipboard.writeText('x').then(() => true, e => e.message)) === true);
