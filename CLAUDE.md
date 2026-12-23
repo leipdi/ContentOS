@@ -42,11 +42,14 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
 - `src/tiktok.js` spricht mit TikTok, `app/tiktok.js` ist die Oberfläche dazu, beides pro Projekt. Geprüft gegen `test/falsches-tiktok.js`. Es gibt bewusst kein direktes Veröffentlichen, nur Entwürfe.
 - `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.
+- `app/einstellungen.js` ist die Ansicht „Einstellungen“: ein Bereich zur Zeit, jeder mit Adresse (`#mehr-konto`). Ein Kanal mit eigener Anmeldung kommt in `CONNECT` dazu und liefert `panel()` und `alarm()`.
 - `handy/` ist die Handyseite: statisch, ohne Server, spricht direkt mit Supabase. `handy/bauen.mjs` stellt sie zusammen und nimmt `app/shared.js` und `app/merge.js` mit. Sie wird nur von Hand über den Ablauf „Handyseite“ veröffentlicht.
 - `desktop/main.js` ist die Hülle für die App unter Windows und auf dem Mac: Fenster, Menü, Rechte, Downloads. Sie startet denselben Server aus `src/`. `bauen.mjs` beschreibt den Installer, `test/desktop.mjs` prüft ihn auf GitHub („Desktop-App“).
 
 ## Stolperfallen
 
+- Rot (`--bad`, `oops()` statt `toast()`, `.note`) steht nur für Fehler, Warnungen, Löschen und Überfälliges. Für alles andere eine andere Farbe nehmen.
+- Schriften liegen in `app/schriften`. Keine Schriften aus dem Netz laden.
 - In der Desktop-App ist `process.execPath` die App selbst. Wer damit ein Skript startet, braucht `asNode()` aus `src/claude.js`.
 - Aufnahmen hängen an der Adresse `http://localhost:4870`. Die Desktop-App darf deshalb nie auf einen anderen Port ausweichen.
 - Oberfläche und MCP-Server sind getrennte Prozesse auf demselben Ordner. Im Server nichts zwischenspeichern. Vorhandene Einträge nur mit `store.change` oder `store.merge` ändern, nie mit `get` und danach `set`, sonst geht verloren, was der andere Prozess gerade schreibt.

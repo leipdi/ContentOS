@@ -24,7 +24,7 @@ async function clipAi(btn) {
   const r = await ask(btn, 'Claude liest', sig => sample.json(`Du suchst in einem langen Video Stellen, die als eigenes kurzes Hochkantvideo funktionieren. Du siehst jeden Satz mit seiner Nummer und dem Beginn in Sekunden.\n\n${ctx()}\nPost: ${S.posts[id].title}\n\n${U.map((u, k) => `[${k}] ${Math.round(u.a)}s: ${X.words.slice(u.i, u.j + 1).map(w => w.w).join(' ')}`).join('\n')}\n\nWähl höchstens 6 Stellen von je 20 bis 60 Sekunden. Regeln: Wer das lange Video nicht kennt, versteht die Stelle. Der erste Satz macht neugierig und bezieht sich nicht auf etwas davor. Pointe, Ergebnis oder Begründung sind mit drin, lieber einen Satz mehr. Stellen überschneiden sich nicht. Lieber wenige gute.\nAntworte nur mit einem JSON-Array: [{"von":nummer,"bis":nummer,"titel":"kurz, wie man es jemandem erzählt","warum":"ein kurzer Satz"}]`, { signal: sig, cache: false }));
   if (!Array.isArray(r) || X.id !== id) return;
   const L = r.filter(c => U[c.von] && U[c.bis] && c.von <= c.bis).slice(0, 8).map(c => ({ i: U[c.von].i, j: U[c.bis].j, title: String(c.titel || '').slice(0, 120), why: String(c.warum || '').slice(0, 160) })).filter(c => X.words[c.i].s === X.words[c.j].s).sort((a, b) => a.i - b.i);
-  if (!L.length) return toast('Claude hat keine passende Stelle gefunden.');
+  if (!L.length) return oops('Claude hat keine passende Stelle gefunden.');
   X.clips.list = withTitles(L); if (DG.open) clipSheet();
 }
 

@@ -75,4 +75,4 @@ addEventListener("keydown",e=>{
   const f=S.view==="heute"?A.week:S.view==="plan"&&S.planMode==="monat"?A.month:null;
   if(f){e.preventDefault();f(e.key==="ArrowLeft"?-1:1)}
 });
-const MA={slim,early:()=>{S.early=true;render()},setgo:i=>{const s=setPanels()[i];if(!s)return;SETAT=$("h2",s).textContent;setMark();s.scrollIntoView({behavior:calm()?"auto":"smooth",block:"start"})},pmenu:(id,b)=>{if(!PMENU.el.hidden&&PMENU.id===id)return closeMenu(true);const r=b.getBoundingClientRect();openMenu(id,r.left,r.bottom+4,b)}};
+const MA={slim,early:()=>{S.early=true;render()},setgo:k=>goSet(k),pmenu:(id,b)=>{if(!PMENU.el.hidden&&PMENU.id===id)return closeMenu(true);const r=b.getBoundingClientRect();openMenu(id,r.left,r.bottom+4,b)}};

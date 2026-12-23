@@ -382,12 +382,24 @@ test('Skript: Teile umsortieren und entfernen, die Aufnahme wandert mit', async 
   assert.equal(await page.textContent('#sav'), 'Gespeichert');
 });
 
-test('Darstellung: dunkel bleibt nach dem Neuladen', async () => {
-  await page.goto(`http://localhost:${port}/#mehr`); await page.check('[data-mode="dark"]'); await page.reload(); await page.waitForSelector('.sets');
+test('Einstellungen: ein Bereich zur Zeit, alles gilt sofort, dunkel bleibt nach dem Neuladen', async () => {
+  const pid = await page.evaluate(() => S.pid), proj = () => read('projects', pid);
+  await page.goto(`http://localhost:${port}/#mehr-allgemein`); await page.check('[data-mode="dark"]'); await page.reload(); await page.waitForSelector('.modes');
   assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'); await page.check('[data-mode=""]'); assert.equal(await page.getAttribute('html', 'data-theme'), null);
-  await page.click('#setn button:has-text("Tastenkürzel")'); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")');
-  // Auch wenn die Seite beim Scrollen neu gezeichnet wird, bleibt der Abschnitt gewählt und zu sehen
-  await page.click('#setn button:has-text("Darstellung")'); await page.click('#setn button:has-text("Tastenkürzel")'); await page.evaluate(() => render()); await page.waitForTimeout(300); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")'); await page.waitForFunction(() => { const r = [...document.querySelectorAll('.sets>.panel h2')].find(h => h.textContent === 'Tastenkürzel').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight });
+  await page.uncheck('#mod-motion'); await page.waitForSelector('#rail [data-id="motion"]', { state: 'detached' }); await page.check('#mod-motion'); await page.waitForSelector('#rail [data-id="motion"]');
+  await page.click('#setn button:has-text("Kanäle")'); await page.waitForSelector('#setn button[aria-current]:has-text("Kanäle")'); assert.equal(await page.locator('.modes').count(), 0);
+  await page.check('#uc-linkedin'); await until('Kanal nicht eingeschaltet', proj, p => p.channels.includes('linkedin')); await page.uncheck('#uc-linkedin'); await until('Kanal nicht ausgeschaltet', proj, p => !p.channels.includes('linkedin'));
+  // Namen ändern und gleich auf den nächsten Knopf: Beides muss ankommen
+  await page.click('#setn button:has-text("Ablauf")'); await page.fill('#fl-1', 'Text fertig'); await page.click('[data-a="flowadd"]'); await until('Schritte nicht gespeichert', proj, p => p.flow?.[1][1] === 'Text fertig' && p.flow.length === 7);
+  await page.click('[data-a="flowreset"]'); await until('Standard nicht zurück', proj, p => !p.flow);
+  await page.goBack(); await page.waitForSelector('#setn button[aria-current]:has-text("Kanäle")');
+  // Schmal: erst die Liste, dann der Bereich, und wieder zurück
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`http://localhost:${port}/#mehr`); await page.click('#setn button:has-text("Sicherung")'); await page.waitForSelector('[data-a="backup"]:visible'); assert.ok(await page.isHidden('#setn')); await page.click('.setback'); await page.waitForSelector('#setn:visible'); await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test('Rot: Fehler und überfällige Posts sind als Warnung zu erkennen', async () => {
+  await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.setInputFiles('#restore', { name: 'falsch.json', mimeType: 'application/json', buffer: Buffer.from('{}') }); await page.waitForSelector('#toast .bad:has-text("keine ContentOS-Sicherung")');
+  assert.deepEqual(await page.evaluate(() => { const t = iso(add(new Date(), -1)); return [late({ date: t, status: 'skript' }), late({ date: t, status: 'live' }), late({ date: iso(new Date()), status: 'skript' }), late({ date: null, status: 'idee' })] }), [true, false, false, false]);
 });
 
 test('Aus Versehen geschlossen: Getipptes lässt sich zurückholen', async () => {
@@ -413,7 +425,7 @@ test('Schmale Leiste und Pfeiltasten', async () => {
 
 test('Claude ist da, aber nicht angemeldet: Anleitung statt Fehlermeldung, nach dem Anmelden geht es weiter', async () => {
   const reset = async login => { const end = new Promise(r => server.once('exit', r)); server.kill(); await end; process.env.FAKE_LOGIN = login; await start() };
-  await reset('0'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('.sets [data-a="lsetup"]');
+  await reset('0'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr-claude`); await page.click('.sets [data-a="lsetup"]');
   assert.match(await page.textContent('#dlg .lead'), /fehlt nur noch die Anmeldung/); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg .note');
   await reset('1'); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg h1:has-text("Claude ist bereit")');
 });
@@ -422,7 +434,7 @@ test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geän
   const S = await fakeSupabase(), port2 = await free(), other = await launch(path.join(work, 'geraet2'), port2), ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'de-DE' });
   t.after(async () => { await ctx.close(); const end = new Promise(r => other.once('exit', r)); other.kill(); await end; S.close() }); S.user('ich@test.de', 'geheim');
   const { gespeichert } = await claude('save_project', { name: 'Unterwegs' }), [{ id }] = (await claude('create_posts', { project: gespeichert, posts: [{ title: 'Auf zwei Geräten' }] })).angelegt;
-  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('#kontop [data-a="klogin"]');
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr-konto`); await page.click('#kontop [data-a="klogin"]');
   await page.fill('#ko-url', S.url); await page.fill('#ko-key', 'sb_secret_nein'); await page.fill('#ko-mail', 'ich@test.de'); await page.fill('#ko-pw', 'geheim'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#ko-msg:has-text("geheime Schlüssel")');
   await page.fill('#ko-key', S.key); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg h1:has-text("Abgleich starten")'); assert.equal(S.data.size, 0, 'Vor dem Start darf nichts hochgeladen sein'); await page.click('[data-a="kstart"]');
   await page.waitForSelector('#kontobtn.ok'); const mine = await posts(); assert.equal([...S.data.values()].filter(r => r.col === 'posts').length, mine.length);
@@ -441,13 +453,13 @@ test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geän
   await claude('update_post', { id, title: 'Vom ersten Gerät', caption: 'Nebenbei' }); await meet(); await until('Frage erscheint nicht', async () => [await page.getAttribute('#kontobtn', 'class'), await two.getAttribute('#kontobtn', 'class')], l => l.includes('warn'), 40000);
   const asks = (await page.getAttribute('#kontobtn', 'class')) === 'warn' ? page : two; await asks.click('#kontobtn'); await asks.waitForSelector('.kstreit'); assert.match(await asks.textContent('.kstreit'), /Vom ersten Gerät/); await asks.click('.kstreit .kduo > div:has-text("Vom zweiten Gerät") button'); await until('Frage noch offen', () => asks.locator('#kontobtn.warn').count(), c => !c); await meet();
   for (const f of [() => read('posts', id), () => read2(id)]) { const p = await until('Wahl nicht übernommen', f, p => p.title === 'Vom zweiten Gerät' && p.caption === 'Nebenbei', 40000); assert.ok(p) }
-  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('[data-a="kaus"]'); await page.click('[data-a="kaus"]'); await page.waitForSelector('#kontop [data-a="ksetup"]'); assert.equal((await posts()).length, mine.length);
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr-konto`); await page.click('[data-a="kaus"]'); await page.click('[data-a="kaus"]'); await page.waitForSelector('#kontop [data-a="ksetup"]'); assert.equal((await posts()).length, mine.length);
 });
 
 test('TikTok: einrichten, anmelden, Videos zuordnen, Dashboard umschalten, Entwurf schicken', async () => {
   const { gespeichert } = await claude('save_project', { name: 'Tanzschule' }), [{ id }] = (await claude('create_posts', { project: gespeichert, posts: [{ title: 'Drei Schritte für den Anfang' }] })).angelegt, day = n => Math.floor(Date.now() / 1000) - n * 86400;
   tiktok.videos = [{ id: '7500000000000000001', create_time: day(2), title: '', video_description: 'Drei Schritte für den Anfang #tanzen', view_count: 1200, like_count: 90, comment_count: 4, share_count: 12 }, { id: '7500000000000000002', create_time: day(9), title: '', video_description: 'Schuhe kaufen', view_count: 300, like_count: 9, comment_count: 0, share_count: 1 }]; tiktok.followers = 480;
-  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.waitForSelector('#ttp [data-a]'); await page.evaluate(id => { S.pid = id; render() }, gespeichert); await page.click('#ttp [data-a="ttsetup"]');
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr-kanaele`); await page.waitForSelector('#ttp [data-a]'); await page.evaluate(id => { S.pid = id; render() }, gespeichert); await page.click('#ttp [data-a="ttsetup"]');
   // Erst ein falsches Secret: Die Meldung nennt den Text von TikTok und führt zurück zu den Feldern
   await page.fill('#tt-key', tiktok.key); await page.fill('#tt-secret', '••••••••••••'); await page.click('[data-s="ttkeys"] button.pri'); await page.waitForSelector('#tt-msg:has-text("nur Platzhalter")'); await page.fill('#tt-secret', 'falschfalschfalsch'); await page.click('[data-s="ttkeys"] button.pri');
   const [no] = await Promise.all([page.context().waitForEvent('page'), page.click('#tt-go')]); await no.waitForSelector('h1:has-text("nicht geklappt")'); await no.close(); await page.waitForSelector('#tt-msg:has-text("TikTok meldet: „invalid_client")'); await page.click('#tt-keys');
@@ -485,7 +497,7 @@ test('Handy: per QR-Bild anmelden, Idee ohne Internet festhalten, Text kopieren 
   const api = async (p, body, method = body ? 'POST' : 'GET') => fetch(`http://localhost:${port2}/api/${p}`, { method, headers: { 'X-ContentOS': '1' }, body: body && JSON.stringify(body) }).then(r => r.status === 204 ? null : r.json()), heute = new Date().toLocaleDateString('sv');
   await api('konto/anmelden', { url: S.url, key: S.key, email: 'ich@test.de', password: 'geheim' }); await api('konto/beginnen', {});
   await api('db/projects/pr', { name: 'Mobil', channels: ['instagram', 'youtube'], order: 0 }, 'PUT'); await api('db/posts/po', { project: 'pr', title: 'Heute dran', status: 'bereit', date: heute, time: '18:00', channels: ['instagram', 'youtube'], caption: 'Für alle', tags: '#eins', caps: { youtube: { title: 'Titel YT', text: 'Nur YT' } }, beats: [{ k: 'Hook', s: 3, x: '<b>Los</b>' }], edit: { segs: [] } }, 'PUT'); await api('konto/jetzt', {});
-  const desk = await ctx.newPage(); desk.on('pageerror', e => errors.push(e.message)); await desk.goto(`http://localhost:${port2}/#mehr`); await desk.click('#kontop [data-a="kcode"]'); await desk.waitForSelector('#dlg svg.qr'); if (process.env.CONTENTOS_BILDER) await desk.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-qr.png' }); const code = await desk.textContent('#dlg .cmdbox code'); await desk.close();
+  const desk = await ctx.newPage(); desk.on('pageerror', e => errors.push(e.message)); await desk.goto(`http://localhost:${port2}/#mehr-konto`); await desk.click('#kontop [data-a="kcode"]'); await desk.waitForSelector('#dlg svg.qr'); if (process.env.CONTENTOS_BILDER) await desk.screenshot({ path: process.env.CONTENTOS_BILDER + '/handy-qr.png' }); const code = await desk.textContent('#dlg .cmdbox code'); await desk.close();
   // Die Testadresse von Supabase ist hier die Seite selbst
   const [, key, mail] = JSON.parse(Buffer.from(code.slice(10), 'base64url')), hash = 'contentos-' + Buffer.from(JSON.stringify([home.slice(0, -1), key, mail])).toString('base64url');
   const h = await ctx.newPage(); h.setDefaultTimeout(10000); h.on('pageerror', e => errors.push(e.message)); h.on('console', m => { if (/Content Security/.test(m.text())) errors.push(m.text()) }); await h.goto(home + '#' + hash); assert.equal(new URL(h.url()).hash, '', 'Der Code darf nicht im Verlauf bleiben');

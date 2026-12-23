@@ -96,12 +96,12 @@ const fGo=id=>{const L=Film.plan(film().scenes),r=L.find(r=>r.s.id===id);if(r)F.
 /* ---------- Stimme ---------- */
 const readAudio=async b=>new OfflineAudioContext(1,1,Cut.RATE).decodeAudioData(await b.arrayBuffer());
 async function fVoice(){
- if(F.rec)return F.rec.stop();fPause();let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}catch{return toast("Das Mikrofon ist nicht verfügbar. Erlaube es in den Einstellungen und versuch es noch einmal.")}
+ if(F.rec)return F.rec.stop();fPause();let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}catch{return oops("Das Mikrofon ist nicht verfügbar. Erlaube es in den Einstellungen und versuch es noch einmal.")}
  if(!fOn())return st.getTracks().forEach(t=>t.stop());
  const id=S.id,ch=[],r=F.rec=new MediaRecorder(st);r.ondataavailable=e=>e.data.size&&ch.push(e.data);
  // Wer die Seite verlässt, beendet damit auch die Aufnahme
  const away=setInterval(()=>{if(!fOn()&&r.state==="recording")r.stop()},400);
- r.onstop=async()=>{clearInterval(away);st.getTracks().forEach(t=>t.stop());F.rec=null;fPause();const blob=new Blob(ch,{type:r.mimeType});try{const buf=await readAudio(blob);await idb.set("v-"+id,{blob});if(S.id===id)F.voice={buf}}catch{toast("Die Aufnahme konnte nicht gelesen werden. Versuch es noch einmal.")}F.t=Math.min(1.6,fLen()*.5);if(fOn())fDraw()};
+ r.onstop=async()=>{clearInterval(away);st.getTracks().forEach(t=>t.stop());F.rec=null;fPause();const blob=new Blob(ch,{type:r.mimeType});try{const buf=await readAudio(blob);await idb.set("v-"+id,{blob});if(S.id===id)F.voice={buf}}catch{oops("Die Aufnahme konnte nicht gelesen werden. Versuch es noch einmal.")}F.t=Math.min(1.6,fLen()*.5);if(fOn())fDraw()};
  r.start(300);F.t=0;fPanel();fPlay(true)}
 
 /* ---------- Speichern ---------- */
@@ -111,7 +111,7 @@ async function fSave(list){
   for(const fm of list){const[W,H]=Motion.FORMATS[fm],g={...f,format:fm},r=await Motion.encode({W,H,dur:T,P:P_,draw:(c,t)=>filmFrame(c,W,H,t,g,P_),audio:sound,onp:v=>{const x=$("#frp");if(x){x.hidden=false;x.value=v}},stop:()=>job.stop});
    if(!r)break;const fn=fileN(P().name,p.title,fm.replace(":","x"))+"."+r.ext;if(!await saveFile(fn,r.blob))break;if(fm===list[0])setOut(p.id,r.blob,fn);
    if(fm===list.at(-1)){const q=S.posts[p.id]||p;atLeast(q,"schnitt");q.saved=(q.saved||0)+1;save("posts",q);toast(`Video gespeichert, ${nf(r.blob.size/1e6,1)} MB.`,"Weiter zum Posten",()=>openPost(p.id,"posten"))}}}
- catch(e){console.warn(e);toast("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
+ catch(e){console.warn(e);oops("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
  finally{F.busy=null;const x=$("#frp");if(x)x.hidden=true;const y=$("#frb");if(y)y.textContent="Video speichern";fPaint()}}
 
 /* ---------- Karussell als Video ---------- */
@@ -127,7 +127,7 @@ async function karVideo(){
  try{const S=p.beats.map((_,i)=>slideOf(p,i)),L=Film.slides(S.map(s=>s.x)),T=Film.total(L.map(x=>x.s)),P_=mp(),sound=Cut.mix([],[],{gfx:L.slice(1).map(x=>({at:x.at,dur:.45,snd:"wusch",spec:{}})),sfxVol:.35},T);
   const r=await Motion.encode({W:1080,H:1350,dur:T,P:P_,draw:(c,t)=>karFrame(c,1080,1350,t,L,S,P_),audio:sound,onp:v=>say(`${Math.round(v*100)} % · Abbrechen`),stop:()=>job.stop}),fn=r&&fileN(P().name,p.title,"Karussell")+"."+r.ext;
   if(r&&await saveFile(fn,r.blob)){const q=S.posts[p.id]||p;setOut(p.id,r.blob,fn);atLeast(q,"schnitt");save("posts",q);toast(`Video gespeichert, ${Math.round(T)} Sekunden.`)}}
- catch(e){console.warn(e);toast("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
+ catch(e){console.warn(e);oops("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
  finally{F.busy=null;say("Als Video speichern")}}
 
 /* ---------- Bauen lassen ---------- */
@@ -136,7 +136,7 @@ const fBlank=()=>({on:true,format:cur().format==="lang"?"16:9":"9:16",feel:"fede
 async function fClaude(btn){
  const p=cur(),r=await ask(btn,"Claude baut",sig=>sample.json(`Du baust ein kurzes Social-Media-Video nur aus animierten Grafiken, ohne Kamera. Es wird meist ohne Ton gesehen, die Szenen müssen allein verständlich sein.\n\n${ctx()}\n\nTitel: ${p.title}\nErster Satz: ${p.hook||"noch offen"}\nSkript:\n${(p.beats||[]).map(b=>`${b.k}: ${b.x||b.h||""}`).join("\n").slice(0,5000)}\n\nRegeln:\n- 6 bis 12 Szenen, zusammen 20 bis 45 Sekunden. Ein Gedanke pro Szene, höchstens 12 Wörter.\n- Die erste Szene zeigt in den ersten zwei Sekunden, worum es geht.\n- Nimm die Vorlage, die den Inhalt am klarsten zeigt, und wechsle ab. Dieselbe Vorlage nie zweimal hintereinander.\n- Nur Inhalte aus dem Skript. Erfinde keine Zahlen, Namen oder Zitate.\n- Dauer so, dass man den Text in Ruhe lesen kann: etwa 1 Sekunde plus 0,4 Sekunden pro Wort.\n- say ist der Satz aus dem Skript, der zu der Szene gesprochen wird, wörtlich. Bei Szenen ohne Sprache leer.\n- bg ist "main", "accent" oder "hell". Meist main, accent nur für das Wichtigste.\n- Die letzte Szene ist "ende" mit einer Aufforderung.\nVorlagen:\n${Edit.help(GFX)}\n\nMehrere Zeilen in einem Feld mit \\n trennen. Antworte nur mit JSON: {"scenes":[{"tpl":"hook","v":{"text":"...","mark":"..."},"d":3,"bg":"main","say":"..."}],"warum":"ein kurzer Satz"}`,{signal:sig,cache:false}));
  const now=S.posts[p.id];if(!r||!now)return;const x=Film.direct(now.film,{scenes:Array.isArray(r.scenes)?r.scenes:[]},{GFX,id:uid});if(x.log.length)console.info("Übersprungen:",x.log);const same=!x.film.scenes.length||JSON.stringify(x.film.scenes)===JSON.stringify(now.film?.scenes||[]);if(S.id!==p.id||!fOn()){if(!same){now.film=x.film;save("posts",now)}return}
- if(same)return toast("Claude hat keine brauchbaren Szenen geliefert. Versuch es noch einmal.");fPause();F.sel=null;F.t=0;F.add=false;fChange(()=>cur().film=x.film);toast(String(r.warum||"Fertig gebaut").slice(0,160),"Rückgängig",filmBack())}
+ if(same)return oops("Claude hat keine brauchbaren Szenen geliefert. Versuch es noch einmal.");fPause();F.sel=null;F.t=0;F.add=false;fChange(()=>cur().film=x.film);toast(String(r.warum||"Fertig gebaut").slice(0,160),"Rückgängig",filmBack())}
 
 const FA={
  karvid:karVideo,
@@ -175,7 +175,7 @@ document.addEventListener("change",async e=>{const t=e.target,d=t.dataset;if(!fO
  if(d.fs==="tpl")return fChange(()=>{const s=fSel(),n=demoSpec(t.value),old=s.v;s.tpl=t.value;s.v=Object.fromEntries(GFX[t.value].fields.map(([k,,ty])=>[k,ty.startsWith("select")?n[k]:old[k]||n[k]||""]));delete s.snd;fGo(s.id)});
  if(d.fs&&d.fs!=="d"){if(d.fs==="snd")Sfx.play(t.value,.4);return fChange(()=>{const s=fSel();if(t.value||d.fs==="snd")s[d.fs]=t.value;else delete s[d.fs];fGo(s.id)})}
  if(d.ff==="back")return fChange(f=>f.back=t.value);if(d.ff==="mute")return fChange(f=>f.mute=!t.checked);
- if(t.id==="fmusic"&&t.files[0]){fPause();try{F.music={name:t.files[0].name,buf:await readAudio(t.files[0])};fPanel()}catch{toast("Diese Musikdatei kann nicht gelesen werden. Nimm MP3 oder WAV.")}}});
+ if(t.id==="fmusic"&&t.files[0]){fPause();try{F.music={name:t.files[0].name,buf:await readAudio(t.files[0])};fPanel()}catch{oops("Diese Musikdatei kann nicht gelesen werden. Nimm MP3 oder WAV.")}}});
 document.addEventListener("click",e=>{if(e.target.id==="fv")fPlay()});
 // Szenen in der Leiste umsortieren
 let fDrag=null;

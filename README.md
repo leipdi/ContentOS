@@ -103,7 +103,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Auf einen Blick.** Neben jedem Kanal steht sein Logo oder ein schlichtes Zeichen: im Plan, beim Posten, in den Zahlen und auf der Handyseite. Das Claude-Zeichen zeigt, wo Claude mitarbeitet.
 
-**TikTok verbinden.** In den Einstellungen unter „TikTok“ führt dich ContentOS durch die Einrichtung. Danach holt es Follower, Aufrufe, Likes, Kommentare und Geteilt von selbst und schickt ein fertiges Video als Entwurf an deine TikTok-App. Gepostet wird dort, von dir. Du brauchst dafür eine eigene, kostenlose App bei TikTok im Testmodus. Schlüssel und Anmeldung bleiben auf deinem Computer. Mit einem echten TikTok-Konto ist das noch nicht ausprobiert.
+**TikTok verbinden.** In den Einstellungen unter „Kanäle“ führt dich ContentOS durch die Einrichtung. Danach holt es Follower, Aufrufe, Likes, Kommentare und Geteilt von selbst und schickt ein fertiges Video als Entwurf an deine TikTok-App. Gepostet wird dort, von dir. Du brauchst dafür eine eigene, kostenlose App bei TikTok im Testmodus. Schlüssel und Anmeldung bleiben auf deinem Computer. Mit einem echten TikTok-Konto ist das noch nicht ausprobiert.
 
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
@@ -115,7 +115,7 @@ Beim ersten Mal lädt der Browser einmalig das Modell Whisper von Hugging Face, 
 
 ## Mit Claude verbinden
 
-In ContentOS: **Einstellungen**, **Mit Claude verbinden**. Das trägt ContentOS bei Claude Desktop und Claude Code ein. Danach Claude Desktop ganz beenden und neu starten.
+In ContentOS: **Einstellungen**, **Claude und vidIQ**, **Verbinden**. Das trägt ContentOS bei Claude Desktop und Claude Code ein. Danach Claude Desktop ganz beenden und neu starten.
 
 Dann kannst du im Chat zum Beispiel sagen:
 
@@ -147,7 +147,7 @@ Jeder verwaltet sein eigenes Supabase-Projekt, es gibt keinen gemeinsamen Dienst
 
 Im Ordner `ContentOS-Daten` in deinem Benutzerordner (Mac: `/Users/<du>`, Windows: `C:\Users\<du>`), eine JSON-Datei pro Post. Der Ordner liegt absichtlich außerhalb des Repos, damit nichts Privates auf GitHub landet.
 
-- `verlauf` enthält einen Stand pro Tag, 30 Tage lang, dazu deine Bilder. Zurückholen geht in den Einstellungen. Ist eine Datei beschädigt, sagt ContentOS dir das.
+- `verlauf` enthält einen Stand pro Tag, 30 Tage lang, dazu deine Bilder. Zurückholen geht in den Einstellungen unter „Sicherung“. Ist eine Datei beschädigt, sagt ContentOS dir das.
 - `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage. Ändern du und Claude gleichzeitig dasselbe Feld, gilt deine Fassung und der Stand davor landet auch dort.
 - Videoaufnahmen aus ContentOS liegen im Browser, nicht in diesem Ordner. Exportiere, was du behalten willst.
 - Videos, die du auswählst, werden nicht kopiert. Chrome merkt sich nur, wo sie liegen. Verschiebst du sie, wählst du sie neu aus, der Schnitt bleibt gespeichert.
