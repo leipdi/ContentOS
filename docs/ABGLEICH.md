@@ -39,6 +39,8 @@ Gelöschtes hinterlässt im Konto eine leere Zeile, damit die anderen Geräte da
 
 Videos und Aufnahmen. Den Schnitt siehst du überall, das Video wählst du auf dem anderen Gerät noch einmal aus.
 
+Der Grund ist der Platz: Im kostenlosen Tarif von Supabase sind [1 GB Dateien und höchstens 50 MB pro Datei](https://supabase.com/pricing) enthalten (Stand Dezember 2026). Das füllen wenige Videos. Gegen eine kaputte Festplatte hilft die zweite Kopie in den Einstellungen unter „Sicherung“, sie braucht kein Supabase.
+
 ## Das Handy
 
 Die Handyseite ist eine einfache Webseite ohne eigenen Server. Sie besteht nur aus Programmteilen, Inhalte stehen dort keine. Nach der Anmeldung holt dein Handy die Inhalte direkt aus deinem Supabase-Projekt.

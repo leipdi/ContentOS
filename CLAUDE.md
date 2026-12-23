@@ -43,6 +43,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `src/tiktok.js` spricht mit TikTok, `app/tiktok.js` ist die Oberfläche dazu, beides pro Projekt. Geprüft gegen `test/falsches-tiktok.js`. Es gibt bewusst kein direktes Veröffentlichen, nur Entwürfe.
 - `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.
 - `app/einstellungen.js` ist die Ansicht „Einstellungen“: ein Bereich zur Zeit, jeder mit Adresse (`#mehr-konto`). Ein Kanal mit eigener Anmeldung kommt in `CONNECT` dazu und liefert `panel()` und `alarm()`.
+- `src/kopie.js` legt die zweite Kopie an (externe Festplatte oder Cloud-Ordner) und holt sie zurück, `app/kopie.js` ist die Oberfläche dazu. Der gewählte Ordner steht pro Gerät in `~/.contentos`. Fehlt dort `kopie.json`, wird nie geschrieben, sonst landet die Kopie bei abgezogener Festplatte am falschen Ort.
 - `src/neues.js` fragt GitHub nach der neuesten Version, installiert nichts. Tests setzen `CONTENTOS_NEU=aus`.
 - `handy/` ist die Handyseite: statisch, ohne Server, spricht direkt mit Supabase. `handy/bauen.mjs` stellt sie zusammen und nimmt `app/shared.js` und `app/merge.js` mit. Sie wird nur von Hand über den Ablauf „Handyseite“ veröffentlicht.
 - `desktop/main.js` ist die Hülle für die App unter Windows und auf dem Mac: Fenster, Menü, Rechte, Downloads. Sie startet denselben Server aus `src/`. `bauen.mjs` beschreibt den Installer, `test/desktop.mjs` prüft ihn auf GitHub („Desktop-App“).

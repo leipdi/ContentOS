@@ -449,6 +449,19 @@ test('Einstellungen: ein Bereich zur Zeit, alles gilt sofort, dunkel bleibt nach
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`http://localhost:${port}/#mehr`); await page.click('#setn button:has-text("Sicherung")'); await page.waitForSelector('[data-a="backup"]:visible'); assert.ok(await page.isHidden('#setn')); await page.click('.setback'); await page.waitForSelector('#setn:visible'); await page.setViewportSize({ width: 1440, height: 900 });
 });
 
+test('Zweite Kopie: Ordner angeben, sichern, auf einem leeren Computer zurückholen', async () => {
+  const ziel = path.join(work, 'platte'), key = `http://localhost:${port}/#mehr-sicherung`; fs.mkdirSync(ziel);
+  const id = await page.evaluate(async () => { const p = newPost({ title: 'Extern gesichert' }); save('posts', p); await idb.set(p.id, { 0: { blob: new Blob(['film'], { type: 'video/mp4' }), len: 2 } }); return p.id }); await until('Post fehlt', () => post('Extern gesichert'), Boolean);
+  await page.goto(key); await page.click('#kopie [data-a="kpset"]'); await page.fill('#kp-ort', path.join(work, 'gibtesnicht')); await page.click('#dlg form button'); await page.waitForSelector('#toast .bad:has-text("gibt es nicht")'); await page.fill('#kp-ort', ziel); await page.click('#dlg form button');
+  await page.waitForSelector('#kopie:has-text("Zuletzt heute")'); const box = path.join(ziel, 'ContentOS-Sicherung', fs.readdirSync(path.join(ziel, 'ContentOS-Sicherung'))[0]); assert.ok(fs.readdirSync(path.join(box, 'aufnahmen', id)).some(f => f.endsWith('.mp4')));
+  const p2 = await free(), leer = await launch(path.join(work, 'neu'), p2, { CONTENTOS_KONTO: path.join(work, 'konto-neu') }), ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE' });
+  try {
+    const q = await ctx.newPage(); q.setDefaultTimeout(15000); q.on('pageerror', e => errors.push(e.message)); await q.goto(`http://localhost:${p2}/`); await q.click('.setin footer [data-a="kpback"]'); await q.waitForSelector('#kp-such'); await q.fill('#kp-such', ziel); await q.click('#dlg form button'); await q.click('#dlg [data-a="kptake"]');
+    await q.waitForSelector('.today-v'); await q.waitForFunction(id => S.posts[id], id); assert.equal(await q.evaluate(async id => (await idb.get(id))[0].blob.text(), id), 'film');
+  } finally { await ctx.close(); leer.kill() }
+  await page.click('#kopie [data-a="kpoff"]'); await page.waitForSelector('#kopie [data-a="kpset"]:has-text("Einrichten")'); assert.ok(fs.existsSync(path.join(box, 'kopie.json'))); await page.evaluate(id => del('posts', id), id);
+});
+
 test('Rot: Fehler und überfällige Posts sind als Warnung zu erkennen', async () => {
   await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.setInputFiles('#restore', { name: 'falsch.json', mimeType: 'application/json', buffer: Buffer.from('{}') }); await page.waitForSelector('#toast .bad:has-text("keine ContentOS-Sicherung")');
   assert.deepEqual(await page.evaluate(() => { const t = iso(add(new Date(), -1)); return [late({ date: t, status: 'skript' }), late({ date: t, status: 'live' }), late({ date: iso(new Date()), status: 'skript' }), late({ date: null, status: 'idee' })] }), [true, false, false, false]);
