@@ -37,7 +37,7 @@ const free = () => new Promise(ok => { const s = net.createServer().listen(0, '1
 let tiktok;
 const start = async () => { tiktok ??= await fakeTikTok(); server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url }) };
 const launch = async (data, port, env) => {
-  const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_NEU: 'aus', CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
   return server;
 };
@@ -142,6 +142,32 @@ test('Löschen und zurückholen', async () => {
   await page.goto(`http://localhost:${port}/#p-${id}`); await page.click('.sthead details.menu summary'); await page.click('[data-a="delpost"]');
   await until('Post nicht gelöscht', () => post('Kann weg'), p => !p);
   await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', () => post('Kann weg'), Boolean);
+});
+
+test('Papierkorb: Gelöschtes Tage später wiederfinden, über die Einstellungen', async () => {
+  const id = await page.evaluate(() => { const p = newPost({ title: 'Verschollen' }); save('posts', p); return p.id }); await until('Post fehlt', () => post('Verschollen'), Boolean); await page.evaluate(id => del('posts', id), id); await until('Post nicht gelöscht', () => post('Verschollen'), p => !p);
+  await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.reload(); await page.click('[data-a="bin"]'); await page.click('#binl .item:has-text("Verschollen") button'); await until('Post nicht zurück', () => post('Verschollen'), Boolean); await page.waitForFunction(id => S.posts[id], id);
+  assert.equal(await page.locator('#binl .item:has-text("Verschollen")').count(), 0); await page.click('#toast button:has-text("Öffnen")'); await page.waitForFunction(id => S.view === 'post' && S.id === id && !DG.open, id); await page.evaluate(id => del('posts', id), id);
+});
+
+test('Suche: der passende Titel steht vor Treffern im Skript', async () => {
+  const ids = await page.evaluate(() => [...Array(15)].map((_, i) => newPost({ title: i ? 'Anderes ' + i : 'Warum die Laterne flackert', created: i, beats: [{ k: 'Teil', s: 5, h: '', x: i ? 'Hier geht es um die Laterne.' : '' }] })).map(p => (save('posts', p), p.id)));
+  await page.keyboard.press('Control+k'); await page.fill('#cmdq', 'laterne'); assert.match(await page.textContent('#cmdl button >> nth=0'), /Warum die Laterne flackert/); assert.match(await page.textContent('#cmdl'), /Noch 4 weitere/); await page.keyboard.press('Enter'); await page.waitForFunction(id => S.id === id, ids[0]);
+  await page.goto(`http://localhost:${port}/#heute`); await page.evaluate(L => L.forEach(id => del('posts', id)), ids);
+});
+
+test('Erinnerung: meldet sich einmal zur geplanten Zeit, im Hintergrund als Mitteilung, abschaltbar', async () => {
+  await page.goto(`http://localhost:${port}/#heute`); await page.waitForSelector('.today-v');
+  const id = await page.evaluate(() => { window.echt = Notification; window.gemeldet = []; const p = newPost({ title: 'Jetzt dran', status: 'bereit', date: iso(new Date), time: '00:00' }); save('posts', p); ls.set('erinnern', false); remind(); return p.id }); assert.equal(await page.locator('#toast:has-text("Jetzt dran")').count(), 0);
+  await page.evaluate(() => { ls.set('erinnern', true); document.hasFocus = () => true; remind() }); await page.waitForSelector('#toast:has-text("Zeit zum Posten: „Jetzt dran“")'); await page.evaluate(() => { $('#toast').replaceChildren(); remind() }); assert.equal(await page.locator('#toast:has-text("Jetzt dran")').count(), 0);
+  await page.evaluate(() => { document.hasFocus = () => false; window.Notification = class { static permission = 'granted'; constructor(t, o) { gemeldet.push([t, o.body]); window.letzte = this } close() {} }; ls.set('erinnert', []); remind() }); assert.deepEqual(await page.evaluate(() => gemeldet), [['Zeit zum Posten', '„Jetzt dran“, geplant für 00:00 Uhr']]);
+  await page.evaluate(() => letzte.onclick()); await page.waitForFunction(id => S.view === 'post' && S.id === id, id); await page.evaluate(id => { window.Notification = echt; delete document.hasFocus; go('heute'); del('posts', id) }, id);
+});
+
+test('Neue Version: Hinweis mit Link, einmal pro Version, abschaltbar', async () => {
+  await page.route('**/api/neues', r => r.fulfill({ json: { neu: '99.0.0', url: 'https://github.com/leipdi/ContentOS/releases/tag/v99.0.0' } })); await page.goto(`http://localhost:${port}/#heute`); await page.waitForSelector('.today-v');
+  await page.evaluate(() => LOCAL.lookNews()); await page.click('#toast button:has-text("Ansehen")'); assert.equal(await page.getAttribute('.sbox a.btn', 'href'), 'https://github.com/leipdi/ContentOS/releases/tag/v99.0.0'); await page.evaluate(() => { $('#toast').replaceChildren(); return LOCAL.lookNews() }); assert.equal(await page.locator('#toast:has-text("99.0.0")').count(), 0);
+  await page.uncheck('#j-news'); await page.waitForSelector('.sbox a.btn', { state: 'detached' }); await page.unroute('**/api/neues'); await page.check('#j-news'); await page.waitForTimeout(200);
 });
 
 test('Zahlen aus einer Datei: ZIP von YouTube zuordnen, übernehmen, zurücknehmen', async () => {
@@ -426,6 +452,11 @@ test('Einstellungen: ein Bereich zur Zeit, alles gilt sofort, dunkel bleibt nach
 test('Rot: Fehler und überfällige Posts sind als Warnung zu erkennen', async () => {
   await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.setInputFiles('#restore', { name: 'falsch.json', mimeType: 'application/json', buffer: Buffer.from('{}') }); await page.waitForSelector('#toast .bad:has-text("keine ContentOS-Sicherung")');
   assert.deepEqual(await page.evaluate(() => { const t = iso(add(new Date(), -1)); return [late({ date: t, status: 'skript' }), late({ date: t, status: 'live' }), late({ date: iso(new Date()), status: 'skript' }), late({ date: null, status: 'idee' })] }), [true, false, false, false]);
+  // Im Monat ist „Überfällig“ ganz zu lesen, auch mit vielen Kanälen
+  const id = await page.evaluate(() => { const p = newPost({ title: 'Zu spät', status: 'skript', date: iso(add(new Date, -1)), channels: ['instagram', 'tiktok', 'youtube'] }); save('posts', p); S.planMode = 'monat'; S.month = new Date().getDate() === 1 ? -1 : 0; go('plan', true); return p.id });
+  await page.waitForSelector(`[data-post="${id}"] .late`); assert.ok(await page.evaluate(id => { const e = $(`.dc [data-post="${id}"] .late`), r = e.parentElement; return e.scrollWidth <= e.clientWidth && r.scrollWidth <= r.clientWidth }, id)); await page.evaluate(id => { S.month = 0; del('posts', id) }, id);
+  // Wer schon beim Posten ist, braucht den Knopf dorthin nicht. Kleine Unterschiede bekommen keine Zahl
+  assert.deepEqual(await page.evaluate(() => { const p = { id: 'x' }, was = [S.view, S.id, S.stage]; [S.view, S.id, S.stage] = ['post', 'x', 'posten']; const a = toPost(p).length; S.stage = 'schnitt'; const b = toPost(p)[0]; [S.view, S.id, S.stage] = was; return [a, b, asUsual(.3), asUsual(1.1), asUsual(2.5)] }), [0, 'Weiter zum Posten', 'Weniger Aufrufe als sonst', 'Etwa so viele Aufrufe wie sonst', '2,5-mal so viele Aufrufe wie dein mittlerer Post']);
 });
 
 test('Aus Versehen geschlossen: Getipptes lässt sich zurückholen', async () => {

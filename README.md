@@ -26,7 +26,7 @@ Mehr brauchst du nicht. ContentOS startet leer: Beim ersten Öffnen führen dich
 
 **Gut zu wissen**
 
-- **Neue Version:** neu herunterladen und genauso installieren, auf dem Mac die alte App ersetzen. Die Inhalte bleiben.
+- **Neue Version:** ContentOS sieht ab und zu bei GitHub nach und zeigt dir einen Hinweis mit Link, abschaltbar in den Einstellungen unter „Allgemein“. Neu herunterladen und genauso installieren, auf dem Mac die alte App ersetzen. Die Inhalte bleiben.
 - **Deinstallieren:** unter Windows in den Einstellungen unter „Apps“, auf dem Mac die App aus „Programme“ in den Papierkorb legen. Deine Inhalte im Ordner `ContentOS-Daten` bleiben liegen.
 - **Speichern:** Fertige Videos liegen im Ordner „Downloads“. Unter Windows zeigt die Alt-Taste das Menü.
 - **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H) oder vom Mac (einschalten unter Systemeinstellungen, „Tastatur“). Die Spracherkennung für Videos ist auch in der App dabei.
@@ -105,6 +105,10 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **TikTok verbinden.** In den Einstellungen unter „Kanäle“ führt dich ContentOS durch die Einrichtung. Danach holt es Follower, Aufrufe, Likes, Kommentare und Geteilt von selbst und schickt ein fertiges Video als Entwurf an deine TikTok-App. Gepostet wird dort, von dir. Du brauchst dafür eine eigene, kostenlose App bei TikTok im Testmodus. Schlüssel und Anmeldung bleiben auf deinem Computer. Mit einem echten TikTok-Konto ist das noch nicht ausprobiert.
 
+**Erinnert dich ans Posten.** Zur geplanten Zeit meldet sich ContentOS, solange es offen ist. Der Plan als Kalenderdatei enthält Erinnerungen fürs Handy. Beides steht in den Einstellungen.
+
+**Nichts ist gleich weg.** Gelöschte Posts und Projekte liegen 30 Tage im Papierkorb, zu finden in den Einstellungen unter „Sicherung“ oder über die Suche. Ein Klick holt sie samt Aufnahmen zurück.
+
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
 **Auf mehreren Geräten.** Mit einem eigenen, kostenlosen Supabase-Projekt siehst du dieselben Projekte, Posts und Schnitte auf all deinen Computern. Ohne Internet arbeitest du weiter, später wird nachgeholt. Haben zwei Geräte dasselbe geändert, fragt ContentOS dich.
@@ -148,7 +152,7 @@ Jeder verwaltet sein eigenes Supabase-Projekt, es gibt keinen gemeinsamen Dienst
 Im Ordner `ContentOS-Daten` in deinem Benutzerordner (Mac: `/Users/<du>`, Windows: `C:\Users\<du>`), eine JSON-Datei pro Post. Der Ordner liegt absichtlich außerhalb des Repos, damit nichts Privates auf GitHub landet.
 
 - `verlauf` enthält einen Stand pro Tag, 30 Tage lang, dazu deine Bilder. Zurückholen geht in den Einstellungen unter „Sicherung“. Ist eine Datei beschädigt, sagt ContentOS dir das.
-- `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage. Ändern du und Claude gleichzeitig dasselbe Feld, gilt deine Fassung und der Stand davor landet auch dort.
+- `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage. Ansehen und zurückholen geht in den Einstellungen unter „Sicherung“. Ändern du und Claude gleichzeitig dasselbe Feld, gilt deine Fassung und der Stand davor landet auch dort.
 - `aufnahmen` enthält pro Post, was du in ContentOS aufgenommen hast, und das zuletzt gespeicherte fertige Video. Schon während der Aufnahme wird mitgeschrieben: Bricht etwas ab, fehlt höchstens etwa die letzte Sekunde. Verworfenes liegt 30 Tage im Papierkorb. Wie viel Platz das belegt, steht in den Einstellungen unter „Sicherung“.
 - Der tägliche Stand in `verlauf` enthält keine Videos. Kopierst du den ganzen Ordner auf eine andere Festplatte, ist alles gesichert.
 - Videos, die du auswählst, werden nicht kopiert. Chrome merkt sich nur, wo sie liegen. Verschiebst du sie, wählst du sie neu aus, der Schnitt bleibt gespeichert.
@@ -174,6 +178,10 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/motion.js`, `app/szenen.js`, `app/sfx.js` | Grafiken, weitere Vorlagen und Geräusche |
 | `app/film.js`, `app/filmui.js` | Video nur aus Grafiken: Regeln (gemeinsam mit dem Server) und Oberfläche |
+| `app/suche.js` | Reihenfolge der Treffer in der Suche |
+| `app/erinnern.js` | Erinnerung zur geplanten Zeit |
+| `app/papierkorb.js`, `src/papierkorb.js` | Gelöschtes ansehen und zurückholen |
+| `src/neues.js` | Fragt bei GitHub, ob es eine neue Version gibt |
 | `app/medien.js`, `src/medien.js` | Aufnahmen und fertige Videos als Dateien ablegen und wiederfinden |
 | `app/ears.js` | Spracherkennung |
 | `app/skriptcheck.js` | Skript-Check und eigenes Sprechtempo |

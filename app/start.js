@@ -113,7 +113,7 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;if(!t.closest
   if(d.wz==="idea"||d.wz==="desc")w[d.wz]=t.value;
   else if(d.wz==="main"||d.wz==="accent"){p.colors="own";p.main=hex(p.main,NEUTRAL.main);p.accent=hex(p.accent,NEUTRAL.accent);p[d.wz]=t.value;$$('[data-a="wzcol"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===p.main+"|"+p.accent))}
   else if(d.wz==="time")p.time=t.value||"18:00";
-  else if(d.wz)p[d.wz]=t.value;
+  else if(d.wz){p[d.wz]=t.value;if(d.wz==="name"&&t.value.trim())$("#toast .bad")?.remove()}
   else if(d.wp){const[i,k]=d.wp.split(".");p.pillars[i][k]=t.value}
   else if(d.wc)p.channels=t.checked?[...p.channels,d.wc]:p.channels.filter(c=>c!==d.wc);
   else if(d.wd){const k=+d.wd;p.days=t.checked?[...p.days,k]:p.days.filter(x=>x!==k);$(`.wzw [data-k="${k}"]`).classList.toggle("on",t.checked)}

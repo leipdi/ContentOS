@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
 const { _electron } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright-core');
 const exe = path.resolve(process.argv[2]), D = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(D, 'daten'), here = path.dirname(fileURLToPath(import.meta.url)), PORT = '4902';
-const env = { ...process.env, CONTENTOS_DATA: data, CONTENTOS_PORT: PORT, CONTENTOS_CLAUDE: path.join(here, 'falsches-claude.js'), CONTENTOS_DESKTOP: D, FAKE_LOG: path.join(D, 'log') }, args = [`--user-data-dir=${path.join(D, 'profil')}`, '--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])];
+const env = { ...process.env, CONTENTOS_DATA: data, CONTENTOS_PORT: PORT, CONTENTOS_CLAUDE: path.join(here, 'falsches-claude.js'), CONTENTOS_DESKTOP: D, CONTENTOS_NEU: 'aus', FAKE_LOG: path.join(D, 'log') }, args = [`--user-data-dir=${path.join(D, 'profil')}`, '--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])];
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FEHL', n, x) };
 const start = async () => { const a = await _electron.launch({ executablePath: exe, args, env, timeout: 20000 }), p = await a.firstWindow(); p.on('pageerror', e => ok('Fehler in der Seite', false, e.message)); await p.waitForFunction(() => typeof S !== 'undefined' && S.ready); return { a, p } };
 let a, p;
@@ -22,6 +22,7 @@ try {
 
   await a.evaluate(({ shell }) => { globalThis.links = []; shell.openExternal = async u => { links.push(u) } }); await p.evaluate(() => { window.open('https://example.com/a', '_blank', 'noopener'); window.open('file:///etc/passwd'); location.href = 'https://example.com/b' }); await p.waitForTimeout(700);
   const l = await a.evaluate(() => links); ok('Fremde Seiten gehen in den normalen Browser', l.join() === 'https://example.com/a,https://example.com/b' && p.url().includes('localhost') && a.windows().length === 1, l.join(' '));
+  ok('Mitteilungen sind erlaubt', await p.evaluate(() => Notification.permission) === 'granted'); const one = f => a.evaluate(({ BrowserWindow }, f) => { const w = BrowserWindow.getAllWindows()[0]; if (f) w.hide(); return w.isVisible() }, f); await one(true); await p.evaluate(() => toFront()); await p.waitForTimeout(500); ok('Klick auf eine Erinnerung holt das Fenster nach vorn', await one(false) && a.windows().length === 1);
   const dl = path.join(D, 'dl'); fs.mkdirSync(dl); await a.evaluate(({ app }, d) => app.setPath('downloads', d), dl); for (let i = 0; i < 2; i++) { await p.evaluate(() => saveFile('probe.mp4', new Blob(['video']))); await p.waitForTimeout(900) } ok('Speichern ohne Nachfrage, nichts wird überschrieben', fs.readdirSync(dl).sort().join() === 'probe (1).mp4,probe.mp4', fs.readdirSync(dl).join());
 
   const st = await p.evaluate(() => fetch('/api/status', { headers: { 'X-ContentOS': '1' } }).then(r => r.json())), e = st.config.mcpServers.contentos; ok('MCP-Eintrag startet die App als Node', e.env.ELECTRON_RUN_AS_NODE === '1' && fs.existsSync(e.args[0]), e.command);
