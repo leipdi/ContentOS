@@ -285,7 +285,7 @@ test('Karussell als Video speichern', async () => {
 });
 
 test('Muster: klarer Unterschied lässt sich als Erkenntnis merken', async () => {
-  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`);
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.waitForSelector('#numf');
   const made = await page.evaluate(() => { const ids = []; for (let i = 0; i < 14; i++) { const p = newPost({ title: 'Muster ' + i, hook: i % 2 ? 'Warum hält das nicht?' : 'So mache ich das in meiner Werkstatt immer', status: 'live', date: iso(add(new Date(), -5 - i)), metrics: { instagram: { views: (i % 2 ? 4000 : 900) + i * 10 } } }); save('posts', p); ids.push(p.id) } render(); return ids });
   await page.click('[data-a="patlearn"][data-id="frage"]'); await until('Erkenntnis nicht gemerkt', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => L.some(l => /Frage als erster Satz bringt bei mir mehr/.test(l.t)));
   await page.click('#toast button:has-text("Rückgängig")'); await until('Erkenntnis nicht zurückgenommen', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => !L.length);
