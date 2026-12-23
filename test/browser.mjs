@@ -207,7 +207,7 @@ test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speiche
   await until('Änderung von Claude nicht zu sehen', () => page.locator('#fstrip [data-id]').count(), n => n === 2); await page.waitForSelector('#toast:has-text("Claude hat das Video geändert")');
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#frb')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
   const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer)).getChannelData(0).some(x => Math.abs(x) > .02)] }, raw.toString('base64'));
-  assert.ok(Math.abs(got[0] - 3) < .15, `${got[0]} s statt 3 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
+  assert.ok(Math.abs(got[0] - 3.2) < .15, `${got[0]} s statt 3,2 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
 });
 
 test('Karussell als Video speichern', async () => {

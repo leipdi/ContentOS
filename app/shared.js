@@ -27,6 +27,8 @@ const TPL_PROJ=[
 // Felder: [Kennung, Beschriftung, Eingabe, Beispiel]. mode: "voll" ersetzt das Bild, "ueber" liegt über dem Video. scrim: wie stark das Video dahinter abgedunkelt wird
 // Vorlagen mit eigenem Bild kann nur die Person füllen, nicht Claude
 const needsPic=t=>t.fields.some(f=>f[2]==="image");
+// So viele Sekunden braucht man mindestens, um eine Grafik zu lesen. mark wiederholt nur ein Wort aus dem Text
+const readMin=(t,v)=>{const n=t.fields.filter(([k,,ty])=>k!=="mark"&&(ty==="input"||ty==="textarea")).reduce((a,[k])=>a+String(v[k]||"").split(/\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x)).length,0);return Math.min(9,Math.round((n/3.2+.8)*10)/10)};
 const GFX={
 hook:{name:"Hook-Titel",g:"Text",dur:3,mode:"ueber",scrim:.45,snd:"wusch",use:"Kernsatz groß im Bild, ein Wort markiert",fields:[["text","Text","textarea","Das macht jeder falsch"],["mark","Markiertes Wort","input","falsch"]]},
 wort:{name:"Wort für Wort",g:"Text",dur:3.5,mode:"voll",snd:"tick",use:"Kurzer Satz, Stück für Stück bildfüllend. Stücke mit Zeilenumbruch trennen",fields:[["text","Eine Zeile pro Bild","textarea","Nicht\nmehr\nposten.\nBesser\nposten."]]},

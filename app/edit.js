@@ -53,7 +53,7 @@ const FIELD=2000;
 function graphic(o,words,GFX,id){const t=GFX[o.tpl];if(!t)throw Error(`Grafik "${o.tpl}" gibt es nicht. Möglich: ${Object.keys(GFX).join(", ")}`);
  const w=o.at!=null?words[o.at]:null;if(o.at!=null&&!w)throw Error(`Wort ${o.at} gibt es nicht, es sind ${words.length}`);
  const v={};for(const[k,,ty,df]of t.fields)v[k]=String(o.v?.[k]??(ty.startsWith("select")?df:"")).slice(0,FIELD);
- return{id:o.id||id(),tpl:o.tpl,s:w?w.s:o.s||0,t:r3(Math.max(0,w?w.a-.1:o.t||0)),d:Math.min(15,Math.max(1,Number(o.d)||(o.tpl==="countdown"?Number(v.num)||3:t.dur))),mode:["voll","ueber"].includes(o.mode)?o.mode:t.mode,v}}
+ return{id:o.id||id(),tpl:o.tpl,s:w?w.s:o.s||0,t:r3(Math.max(0,w?w.a-.1:o.t||0)),d:Math.min(15,Math.max(1,o.tpl==="countdown"?0:readMin(t,v),Number(o.d)||(o.tpl==="countdown"?Number(v.num)||3:t.dur))),mode:["voll","ueber"].includes(o.mode)?o.mode:t.mode,v}}
 /* Anweisungen von Claude (Knopf oder MCP) auf einen Schnitt anwenden. Fehlerhafte Teile werden übersprungen und gemeldet */
 function direct(ed,d,{GFX,STYLES,id}){
  const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
@@ -64,9 +64,12 @@ function direct(ed,d,{GFX,STYLES,id}){
  if(d.strong){e.words.forEach(w=>delete w.k);for(const x of d.strong)span(x,(i,j)=>{for(let k=i;k<=j;k++)e.words[k].k=1})}
  for(const x of d.fix||[])if(Number.isInteger(x.i)&&e.words[x.i]&&String(x.w||"").trim())e.words[x.i].w=String(x.w).trim().slice(0,60);
  if(d.clearGraphics)e.ov=[];
+ const fresh=new Set; // in diesem Durchgang gesetzt, nur die dürfen für ihre Nachbarn kürzer werden
  for(const g of d.graphics||[])try{const o=graphic(g,e.words,GFX,id);if(needsPic(GFX[o.tpl])&&!o.v.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}
   const w=g.at!=null?e.words[g.at]:null;if(w&&!kept(e.segs,w)){log.push(`Grafik bei Wort ${g.at} übersprungen: die Stelle ist rausgeschnitten`);continue}
-  const hit=e.ov.find(x=>x.s===o.s&&x.t<o.t+o.d&&o.t<x.t+x.d);if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o)}catch(x){log.push(x.message)}
+  const near=()=>e.ov.find(x=>x.s===o.s&&x.t<o.t+o.d&&o.t<x.t+x.d);let hit;
+  while((hit=near())&&fresh.has(hit)&&Math.abs(hit.t-o.t)>=1.6){const a=hit.t<o.t?hit:o,b=a===o?hit:o;a.d=r3(b.t-a.t-.1)}
+  if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o);fresh.add(o)}catch(x){log.push(x.message)}
  e.ov.sort((a,b)=>a.s-b.s||a.t-b.t);
  if(d.turn)TURNS[d.turn]?e.E.turn=d.turn:log.push(`Übergang "${d.turn}" gibt es nicht. Möglich: ${Object.keys(TURNS).join(", ")}`);
  if(Number(d.speed))e.E.speed=Math.min(1.5,Math.max(.8,Number(d.speed)));
