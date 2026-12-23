@@ -46,6 +46,13 @@ function save(col,o){
   e.v=o;
   e.t=setTimeout(()=>flush(k),500);
   dirty.set(k,e);
+  saved(col,o.id);
+}
+// Kleine Rückmeldung im offenen Post: wird gespeichert, ist gespeichert
+function saved(col,id){
+  const el=$("#sav");if(!el||col!=="posts"||id!==S.id)return;
+  const t=dirty.has("posts/"+id)?"Speichert …":"Gespeichert";
+  if(el.textContent!==t)el.textContent=t;
 }
 async function flush(k,leaving){
   const e=dirty.get(k);
@@ -53,7 +60,7 @@ async function flush(k,leaving){
   clearTimeout(e.t);
   if(!db){dirty.delete(k);return}
   const[col,id]=keyParts(k),sent=plain(e.v),known=base.get(k),c=Merge.diff(known,sent);
-  if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);return}
+  if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);saved(col,id);return}
   e.busy=true;
   try{
     const r=await db.doc(k).merge({...c,create:!known},leaving);
@@ -62,7 +69,7 @@ async function flush(k,leaving){
     const got=Merge.adopt(e.v,[sent,base.get(k)||sent],r.doc);
     base.set(k,r.doc);
     if(r.conflicts.length)clash(col,id,r.conflicts);
-    if(Merge.empty(Merge.diff(r.doc,e.v))){dirty.delete(k);unstash(k);if(col==="posts"&&id===X.id)edSync()}else flush(k);
+    if(Merge.empty(Merge.diff(r.doc,e.v))){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync()}else flush(k);
     if(got.length)refresh(col,id);
   }catch(x){
     e.busy=false;

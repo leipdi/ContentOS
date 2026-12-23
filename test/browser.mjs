@@ -174,6 +174,17 @@ test('Menü zu einem Post: Termin und Arbeitsstand ändern, alles lässt sich zu
   await page.click(`.dc [data-post="${id}"]`, { button: 'right' }); await page.click('#pmenu [data-m="del"]'); await until('Post nicht gelöscht', posts, all => !all.some(p => p.id === id));
 });
 
+test('Skript: Teile umsortieren und entfernen, die Aufnahme wandert mit', async () => {
+  const id = await page.evaluate(() => { const p = newPost({ title: 'Teile ordnen', format: 'drei', beats: mkBeats(fmtOf('drei')) }); p.beats.forEach((b, i) => b.x = 'Text ' + i); save('posts', p); return p.id });
+  const text = async () => (await read('posts', id)).beats?.map(b => b.x.at(-1)).join(''); await until('Post nicht gespeichert', text, t => t === '01234');
+  await page.evaluate(id => idb.set(id, { 1: { blob: new Blob(['a']), len: 1 } }), id); const takes = () => page.evaluate(async id => Object.keys(await idb.get(id)).join(), id);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('skript'); await page.hover('.beat:has(#b-1)'); await page.click('[data-a="beatdown"][data-id="1"]');
+  await until('Reihenfolge nicht geändert', text, t => t === '02134'); await until('Aufnahme nicht mitgewandert', takes, k => k === '2');
+  await page.hover('.beat:has(#b-2)'); await page.click('[data-a="beatdel"][data-id="2"]'); await until('Teil nicht entfernt', text, t => t === '0234'); await until('Aufnahme bleibt übrig', takes, k => k === '');
+  await page.click('#toast button'); await until('Rückgängig wirkt nicht', text, t => t === '02134'); await until('Aufnahme kommt nicht zurück', takes, k => k === '2');
+  assert.equal(await page.textContent('#sav'), 'Gespeichert');
+});
+
 test('Darstellung: dunkel bleibt nach dem Neuladen', async () => {
   await page.goto(`http://localhost:${port}/#mehr`); await page.check('[data-mode="dark"]'); await page.reload(); await page.waitForSelector('.sets');
   assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'); await page.check('[data-mode=""]'); assert.equal(await page.getAttribute('html', 'data-theme'), null);
