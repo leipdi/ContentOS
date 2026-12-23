@@ -65,6 +65,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Rauschen, Lüfter und Brummen aus der Stimme entfernen (mit künstlicher Stimme geprüft, mit echten Handyvideos noch nicht)
 - [x] Einen Teil neu drehen, ohne dass der Schnitt der übrigen Teile verloren geht. „Rückgängig“ auch nach „Überall gepostet“ und nach dem Wechsel des Aufbaus. Leere Folien kommen nicht mehr mit ins fertige Karussell
 - [x] Freie Clips bei Pexels und Pixabay suchen und direkt über die Stimme legen (mit echtem Schlüssel noch nicht geprüft)
 - [x] Claude schlägt Geräusche und Stellen für Clips vor, Farben gleichen sich automatisch an, vier neue Übergänge

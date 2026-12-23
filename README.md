@@ -101,6 +101,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zehn Geräusche sind eingebaut und im Browser berechnet, also frei von Rechten. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
 
+**Rauschen entfernen.** Lüfter, Rauschen und Brummen werden auf Wunsch leiser, leicht oder stark. Rauscht deine Aufnahme hörbar, schlägt ContentOS es von selbst vor. Gerechnet wird auf deinem Computer, die Aufnahme bleibt unverändert. Hall und laute Stimmen im Hintergrund bekommt es nicht weg.
+
 **Farben von selbst.** Ein Haken gleicht Helligkeit, Kontrast und Farbstich aus, damit Clips aus verschiedenen Räumen zusammenpassen.
 
 **Schnittvorlage aus einem Beispiel.** Dir gefällt, wie ein Video geschnitten ist? Zieh es unter „Look“ hinein, eine Bildschirmaufnahme reicht. ContentOS misst Tempo, Zoomsprünge, Übergänge, Untertitel, Pausen und Farben und macht daraus eine Vorlage für dein Projekt. Claude verfeinert sie auf Wunsch und hält sich beim Schneiden daran. Bild und Ton des Beispiels werden nicht übernommen.
@@ -185,6 +187,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
 | `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
+| `app/stimme.js` | Entfernt Rauschen aus der Stimme |
 | `app/vorbild.js` | Misst ein Beispielvideo und macht daraus eine Schnittvorlage |
 | `app/gesicht.js` | Findet das Gesicht in der Aufnahme |
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |

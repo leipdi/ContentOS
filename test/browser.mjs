@@ -306,6 +306,19 @@ test('Fassungen: Stand merken, weiterschneiden, nach dem Neuladen zurückholen',
   await page.click('#toast button'); assert.equal(await words(), now); await open(); await page.click('[data-a="fsback"]'); assert.equal(await words(), was); await open(); await page.click('[data-a="fsdel"]'); await until('Nicht entfernt', () => read('posts', id), p => !p.cutv); await page.keyboard.press('Escape');
 });
 
+test('Rauschen entfernen: wirkt beim Abspielen und im fertigen Ton, Rückgängig, Claude stellt es ein', async () => {
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); const id = await page.evaluate(() => X.id);
+  // Der nachgestellte Ton hat völlig stille Pausen, deshalb kommt hier Rauschen dazu
+  await page.evaluate(() => { const s = X.srcs[0], a = s.audio, b = new AudioBuffer({ length: a.length, sampleRate: a.sampleRate, numberOfChannels: 2 }); for (const c of [0, 1]) { const x = a.getChannelData(Math.min(c, a.numberOfChannels - 1)), y = b.getChannelData(c); for (let i = 0; i < y.length; i++) y[i] = x[i] + (Math.random() - .5) * .02 } window.WAS = a; s.audio = b });
+  const pauses = () => page.evaluate(() => { const L = Cut.mix(X.srcs, [{ s: 0, a: 0, b: X.srcs[0].dur, at: 0, len: X.srcs[0].dur }], { ...env(), level: false, sfx: false, gfx: [], snd: [], bro: [], speed: 1 }, X.srcs[0].dur)[0], E = []; for (let i = 0; i + 2400 < L.length; i += 2400) { let q = 0; for (let k = i; k < i + 2400; k++) q += L[k] ** 2; E.push(10 * Math.log10(q / 2400 + 1e-12)) } return E.sort((a, b) => a - b)[E.length * .15 | 0] });
+  const was = await pauses(); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="clean2"][data-id="2"]'); await page.waitForSelector('#ep:has-text("Dezibel leiser")', { timeout: 30000 }); assert.ok(await pauses() < was - 6, 'Pausen sind nicht leiser');
+  // Beim Abspielen läuft das Video stumm und daneben der saubere Ton
+  await page.evaluate(() => { X.t = 0; return playIt() }); await until('Sauberer Ton läuft nicht', () => page.evaluate(() => X.play && X.av?.muted && X.srcs[0].clean.els?.some(a => !a.paused && a.currentTime > .1)), Boolean); await page.evaluate(() => pause()); assert.ok(await page.evaluate(() => X.srcs[0].clean.els.every(a => a.paused)));
+  await page.click('[data-a="undo"]'); assert.ok(Math.abs(await pauses() - was) < .5); await until('Rückgängig nicht gespeichert', () => read('posts', id), p => !p.edit.E.clean);
+  if (await page.evaluate(() => X.words.length)) { await claude('edit_video', { id, denoise: 'leicht' }); await until('Claude hat es nicht eingestellt', () => page.evaluate(() => X.E.clean === 1 && X.srcs[0].clean?.k === 1), Boolean, 20000) }
+  await page.evaluate(() => { X.srcs[0].audio = WAS; change(() => X.E.clean = 0); Stimme.free(X.srcs[0]); EA.et('text') }); await until('Noch eingeschaltet', () => read('posts', id), p => !p.edit.E.clean);
+});
+
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');

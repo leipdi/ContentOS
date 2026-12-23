@@ -76,6 +76,7 @@ function direct(ed,d,{GFX,STYLES,id}){
  moveCovers(e,d.clips,log);
  if(d.clearSounds)e.snd=[];addSounds(e,d.sounds,log,SOUNDS,id);if(d.ideas)e.idea=[];addIdeas(e,d.ideas,log,id);for(const k of["snd","idea"])if(!e[k].length)delete e[k];
  if(d.turn)TURNS[d.turn]?e.E.turn=d.turn:log.push(`Übergang "${d.turn}" gibt es nicht. Möglich: ${Object.keys(TURNS).join(", ")}`);
+ if(d.denoise){const k={aus:0,leicht:1,stark:2}[d.denoise];k==null?log.push(`Rauschen "${d.denoise}" gibt es nicht. Möglich: aus, leicht, stark`):e.E.clean=k}
  if(Number(d.speed))e.E.speed=Math.min(1.5,Math.max(.8,Number(d.speed)));
  if(typeof d.hook==="string"){e.E.hookText=d.hook.slice(0,200);e.E.hook=!!d.hook.trim()}
  if(!e.segs.some(g=>g.on)){log.push("Es wäre nichts übrig geblieben, die Kürzungen wurden nicht übernommen");e.segs=ed.segs;e.cuts=ed.cuts}

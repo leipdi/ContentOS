@@ -17,6 +17,7 @@ const Check = vm.runInNewContext((await fs.readFile(path.join(here, '../app/skri
 const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kooperationen.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Deals');
 const Patterns = vm.runInNewContext((await fs.readFile(path.join(here, '../app/muster.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Patterns');
 const Kit = vm.runInNewContext((await fs.readFile(path.join(here, '../app/mediakit.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Kit', { TextEncoder, Uint8Array });
+const Klar = new Function(await fs.readFile(path.join(here, '../app/stimme.js'), 'utf8').then(t => t.split('/* ---------- Im Schnitt')[0]) + ';return Klar')();
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -367,4 +368,16 @@ test('Teil neu gedreht: der übrige Schnitt bleibt, auch wenn Aufnahmen dazukomm
   // Skriptteile getauscht
   r = J(Edit.rebase({ ...ed, ord: undefined }, [100, 300, 200])); assert.deepEqual(r.fresh, []); assert.deepEqual(r.ed.words.map(x => x.w), ['eins', 'drei', 'zwei']); assert.deepEqual(r.ed.col, [{ b: 1 }, { b: 3 }, { b: 2 }]);
   assert.equal(Edit.rebase(ed, [1, 2]), null, 'ganz andere Videos'); assert.equal(ed.words.length, 3, 'Original bleibt unberührt');
+});
+
+test('Rauschen entfernen: Pausen werden leiser, die Stimme bleibt, sauberer Ton bleibt unberührt', async () => {
+  const rate = 48000, n = rate * 6; let s = 1; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647 - .5, talk = t => t % 2 > .4 && t % 2 < 1.6;
+  const voice = new Float32Array(n), noisy = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / rate; let v = 0; if (talk(t)) for (let h = 1; h < 12; h++) v += Math.sin(2 * Math.PI * 140 * h * t) / h; voice[i] = v * .1 * (.6 + .4 * Math.sin(2 * Math.PI * 4 * t)); noisy[i] = voice[i] + rnd() * .02 + .004 * Math.sin(2 * Math.PI * 50 * t) }
+  const db = (a, f) => { let q = 0, c = 0; for (let i = 0; i < n; i++) if (f(i / rate)) { q += a[i] * a[i]; c++ } return 10 * Math.log10(q / c + 1e-15) }, rest = t => t % 2 > 1.75 || t % 2 < .25;
+  const [a, b] = [1, 2].map(k => Klar.clean(noisy, rate, k)), was = db(noisy, rest);
+  assert.ok(was - db(a.out, rest) > 8, 'leicht wirkt'); assert.ok(db(a.out, rest) - db(b.out, rest) > 2, 'stark wirkt mehr'); assert.ok(b.db >= 8);
+  for (const r of [a, b]) { assert.equal(r.out.length, n); assert.ok(Math.abs(db(r.out, talk) - db(voice, talk)) < 1, 'Stimme ist gleich laut'); const rest_ = r.out.map((v, i) => v - voice[i]); assert.ok(db(rest_, talk) < db(voice, talk) - 15, 'Stimme klingt gleich') }
+  assert.deepEqual(Klar.clean(voice, rate, 2).out, voice, 'ohne Rauschen passiert nichts'); assert.equal(Klar.clean(new Float32Array(100), rate, 2).out.length, 100); assert.equal(Klar.clean(new Float32Array(rate * 2), rate, 2).db, 0);
+  // Claude stellt es ein, die Schnittregeln prüfen den Wert
+  const { GFX, STYLES } = await import('../src/shared.js'), ed = { words: [], segs: [{ s: 0, a: 0, b: 4, on: true }], cuts: [], ov: [], E: {} }, set = v => Edit.direct(ed, { denoise: v }, { GFX, STYLES, id: () => 'n' }); assert.equal(set('stark').edit.E.clean, 2); assert.equal(set('aus').edit.E.clean, 0); assert.equal(set('viel').edit.E.clean, undefined); assert.equal(set('viel').log.length, 1);
 });

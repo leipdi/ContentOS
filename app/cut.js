@@ -192,6 +192,8 @@ function limit(L,R,top=.84){const H=48,m=Math.ceil(L.length/H)+1,need=new Float3
 
 /* ---------- Ton mischen ---------- */
 function mix(srcs,pl,E,len,music){
+ // Ohne Rauschen, wenn es so eingestellt und fertig gerechnet ist (stimme.js)
+ srcs=srcs.map(s=>E.clean&&s.clean?.k===E.clean?{...s,audio:s.clean}:s);
  const sp=E.speed||1;let n=Math.ceil(len*RATE),vol=E.level!==false?levels(srcs,pl):null,k=vol?1.4:1,L=new Float32Array(n),R=new Float32Array(n),fade=Math.round(.006*RATE);
  for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const v=vol?.[p.s]??1,c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);for(let i=0;i<m;i++){const g=v*Math.min(1,i/fade,(m-i)/fade);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
  // Ton der eingeblendeten Clips, wenn er gewünscht ist
