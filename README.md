@@ -89,6 +89,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Karussells, die sich bewegen.** Aus deinen Folien wird auf Wunsch ein Video, das von selbst weiterwischt, mit Balken oben wie bei einer Story.
 
+**Eigene Clips über der Stimme.** Markier im Text ein paar Wörter und leg ein Video oder Bild darüber. Es füllt das ganze Bild, steht vollständig mit unscharfem Rand da oder liegt oben, während du darunter weitersprichst. Stimme und Untertitel laufen weiter, der Ton des Clips lässt sich dazumischen. Claude verschiebt und kürzt sie auf Zuruf.
+
 **Sieben Looks**, zwölf Arten Untertitel, Farbstimmungen, Zooms, sechs Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere. Jeder Clip mit Sprache kommt gleich laut heraus, so laut wie bei den Plattformen üblich.
 
 **Merkt sich deine Namen.** Hat die Spracherkennung einen Namen oder ein Fachwort falsch verstanden, berichtigst du es einmal per Doppelklick und tippst auf „Immer so schreiben“. Ab dann stimmt es in jedem Video des Projekts.

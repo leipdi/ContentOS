@@ -38,6 +38,14 @@ test('Post löschen nimmt die Aufnahmen mit, kurze Videos behalten sie', async t
   await store.set('posts', 'lang', { title: 'Lang' }); fs.rmSync(store.file('posts', 'lang')); fs.rmSync(store.file('posts', 'kurz')); await store.daily(); assert.ok(has('lang', f));
 });
 
+test('Eigene Clips im Schnitt: einzeln dazu und weg, bleiben für kurze Videos liegen', async t => {
+  const { store, call, up, has, bin } = await setup(t), take = await up('p', 'take'), a = await up('p', 'hof', '', 'video/quicktime'), b = await up('p', 'baum'); assert.match(a, /\.mov$/);
+  await call('PUT', '/p', { takes: { 0: { file: take } } }); await call('PUT', '/p', { zusatz: { [a]: { name: 'Hof.mov', len: 3 } } }); let l = (await call('PUT', '/p', { zusatz: { [b]: { name: 'Baum.mp4' } } })).d;
+  assert.deepEqual(Object.keys(l.zusatz), [a, b]); assert.equal(l.zusatz[a].name, 'Hof.mov'); assert.ok(l.takes[0]); await call('PUT', '/p', { zusatz: { [b]: null } }); assert.ok(has('p', a) && !has('p', b)); assert.equal(bin().length, 1);
+  await call('PUT', '/p', { zusatz: { [b]: { name: 'Baum.mp4' } } }); assert.ok(has('p', b), 'Rückgängig holt die Datei zurück'); assert.equal((await call('PUT', '/p', { zusatz: { '../x.mp4': {} } })).code, 400);
+  await store.set('posts', 'p', { title: 'Lang' }); await store.set('posts', 'k', { title: 'Kurz', edit: { br: [{ id: '1', f: a, p: 'p' }] } }); await store.del('posts', 'p'); assert.ok(has('p', a)); await store.del('posts', 'k'); assert.ok(!has('p', a));
+});
+
 test('Papierkorb: Platz zählen, leeren, nach 30 Tagen von selbst', async t => {
   const { dir, store, call, up, bin } = await setup(t), f = await up('a', '12345'); await call('PUT', '/a', { takes: { 0: { file: f } } }); await store.set('posts', 'a', { title: 'A' }); await store.del('posts', 'a');
   let s = (await call('GET')).d; assert.deepEqual([s.posts, s.belegt], [0, 0]); assert.ok(s.papierkorb >= 5); assert.equal((await call('DELETE')).code, 204); assert.equal(bin().length, 0); assert.equal(fs.readdirSync(path.join(dir, 'papierkorb')).length, 1, 'Der gelöschte Post selbst bleibt');

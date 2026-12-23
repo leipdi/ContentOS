@@ -29,6 +29,11 @@ const Medien=(()=>{
     // Das fertige Video eines Posts, damit es beim Posten da ist, auch Wochen später
     setOut:(id,blob,name)=>job(()=>turn(id,()=>store(id,oneOf(id,"fertig",blob,name)))),
     getOut:async id=>{const L=await list(id);return L.fertig?{id,blob:await load(id,L.fertig),name:L.fertig.name||"Video.mp4"}:null},
+    // Eigene Clips, die im Schnitt über der Stimme liegen. Sie werden in den Ordner des Posts kopiert, damit sie nach dem Neuladen da sind
+    async addClip(id,blob,name,len){if(!on()){const k="c-"+uid();await box.set(k,{blob});return k}return job(()=>turn(id,async()=>{const f=(await send(id,blob)).file;await put(id,{zusatz:{[f]:{len,name}}});return f}))},
+    async getClip(id,f){if(f.startsWith("c-")){const x=await box.get(f);if(!x)throw{code:"fehlt"};return x.blob}return load(id,{file:f})},
+    // Aufräumen: was kein Schnitt mehr benutzt, kommt in den Papierkorb
+    async tidyClips(id,used){if(!on())return;const L=await list(id),weg=Object.keys(L.zusatz||{}).filter(f=>!used.has(f));if(weg.length)await turn(id,()=>put(id,{zusatz:Object.fromEntries(weg.map(f=>[f,null]))}))},
     // Schreibt schon beim Aufnehmen mit. Bricht etwas ab, ist alles bis dahin auf der Festplatte
     live(id,teil,mime){
       let at=0,f="",broken=false,line=turn(id,()=>send(id,new Blob([],{type:mime}),"?teil="+teil)).then(r=>f=r.file);line=line.catch(()=>{broken=true});

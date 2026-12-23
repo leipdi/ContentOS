@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { Merge } from './shared.js';
-import { Medien } from './medien.js';
+import { Medien, usesOf } from './medien.js';
 
 export const COLS = ['projects', 'posts', 'stats', 'formats', 'inspo', 'config'];
 export const dataDir = () => path.resolve(process.env.CONTENTOS_DATA || path.join(os.homedir(), 'ContentOS-Daten'));
@@ -57,7 +57,7 @@ export class Store {
     const next = { ...doc, id, v: Math.max(Number(cur?.v) || 0, Number(doc.v) || 0) + 1 }, text = JSON.stringify(next, null, 1);
     if (text.length > 1024 * 1024) throw new DataError('invalid_argument', 'Der Eintrag ist zu groß');
     if (this.log) await this.note(col, id, cur, next);
-    await write(this.file(col, id), text); if (!cur) { await this.undrop(col, id); if (col === 'posts') await this.medien.restored(id, next.edit?.from) } return next;
+    await write(this.file(col, id), text); if (!cur) { await this.undrop(col, id); if (col === 'posts') await this.medien.restored(id, usesOf(next.edit)) } return next;
   }
   // Sperre pro Eintrag, gilt auch zwischen Oberfläche und MCP-Server. Eine liegengebliebene Sperre verfällt nach 10 Sekunden
   async lock(col, id, fn) {
@@ -77,7 +77,7 @@ export class Store {
     await this.lock(col, id, () => this.drop(col, id));
   }
   // Nur innerhalb von lock aufrufen
-  async drop(col, id) { const was = col === 'posts' && await this.get(col, id).catch(() => null); try { await retry(() => fs.rename(this.file(col, id), path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e; return } if (col === 'posts') await this.medien.dropped(id, was?.edit?.from) }
+  async drop(col, id) { const was = col === 'posts' && await this.get(col, id).catch(() => null); try { await retry(() => fs.rename(this.file(col, id), path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e; return } if (col === 'posts') await this.medien.dropped(id, usesOf(was?.edit)) }
   // Hat jemand den Eintrag gelöscht, oder fehlt nur die Datei? Der Abgleich gibt nur echtes Löschen an andere Geräte weiter
   async dropped(col, id) { return !!await this.trash(col, id) }
   // Der Eintrag ist wieder da: das frühere Löschen gilt nicht mehr. Die Kopien bleiben als alte Fassungen liegen
