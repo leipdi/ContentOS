@@ -83,7 +83,7 @@ const Gesicht = (() => {
     : `<label class="row nowrap ck"><input type="checkbox" data-face${X.E.follow && X.face ? ' checked' : ''}> Gesicht im Bild halten</label>${X.E.follow && X.face ? '' : `<p class="small sub">Der Ausschnitt folgt dir, wenn du dich bewegst. Praktisch, wenn aus einem Quervideo ein Hochvideo wird.</p>`}`;
   document.addEventListener('change', e => { if (e.target.dataset?.face === undefined) return; if (!e.target.checked) { change(() => X.E.follow = false); edDraw() } else if (X.face && X.srcs.every((s, i) => X.face[i])) { change(() => X.E.follow = true); edDraw() } else run() });
   // Bei einem Quervideo im Hochformat steht das Angebot gleich im ersten Reiter, bis es angenommen oder weggeklickt ist
-  const offer = () => job ? panel() : X.E.fit === 'fill' && !X.E.follow && !X.E.nofollow && !X.face && wide() ? `<div class="panel"><h3>Dein Video ist quer</h3><p class="small">Der Ausschnitt kann deinem Gesicht folgen, damit du immer im Bild bist.</p><div class="row"><button class="pri" data-a="facefind">Gesicht im Bild halten</button><button data-a="faceno">Nicht nötig</button></div></div>` : '';
+  const offer = () => job ? panel() : X.E.fit === 'fill' && !X.E.follow && !X.E.nofollow && !X.face && wide() ? `<div class="cuthint"><p><b>Dein Video ist quer.</b></p><button data-a="facefind">Gesicht im Bild halten</button><button class="icon quiet" data-a="faceno" title="Nicht nötig" aria-label="Nicht nötig">${icon('M6 6l12 12M18 6L6 18', 18)}</button></div>` : '';
   return { panel, offer, run, stop: () => { if (job) job.stop = true }, look: async m => look(await load(), m) };
 })();
 Object.assign(EA, { facestop: () => Gesicht.stop(), facefind: () => Gesicht.run(), faceno: () => { change(() => X.E.nofollow = true); edPanel() } });
