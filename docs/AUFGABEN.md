@@ -30,6 +30,7 @@ Das konnte bisher niemand prüfen:
 - [ ] Schnittpaket in DaVinci öffnen
 - [ ] „Datei einlesen“ mit echten Exporten von Instagram, TikTok und YouTube, vor allem mit deutschen Spaltennamen
 - [ ] Video nur aus Grafiken: Stimme aufnehmen, Klang der Geräusche, Umbau mit echtem Claude
+- [ ] Zweite Kopie: echte externe Festplatte unter Windows und auf dem Mac, abziehen und wieder anschließen, OneDrive und iCloud
 
 ### 3. Desktop-App abrunden
 
@@ -52,7 +53,8 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Danach
 
-- [ ] Handyseite veröffentlichen (Daniel entscheidet): auf GitHub unter Settings, Pages als Quelle „GitHub Actions“ wählen, dann den Ablauf „Handyseite“ starten. Danach auf einem echten iPhone und Android-Handy ausprobieren
+- [ ] Handyseite veröffentlichen: auf GitHub unter Settings, Pages als Quelle „GitHub Actions“ wählen, dann den Ablauf „Handyseite“ starten
+- [ ] Handyseite auf einem echten iPhone und Android-Handy ausprobieren
 
 ## Ideen
 
@@ -60,6 +62,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 - [x] Schnitt geprüft und berichtigt: keine einzelnen Bilder mehr nach gelöschten Wörtern, alle Clips gleich laut, Untertitel neben den Knöpfen der Apps, kein doppelter Hook im Video aus Grafiken
 - [x] Kleines Paket: Erinnerung zur geplanten Zeit, Papierkorb zum Ansehen und Zurückholen, Suche mit passenden Titeln zuerst, Hinweis auf neue Versionen, vier Schönheitsfehler
+- [x] Zweite Kopie mit allen Aufnahmen auf einer externen Festplatte oder in einem Cloud-Ordner, Zurückholen auf einem neuen Computer
 - [x] Aufnahmen und fertige Videos liegen als Dateien im eigenen Ordner, unterbrochene Aufnahmen werden gerettet, jeder Post behält sein fertiges Video
 - [x] Neues Design: dunkle Leiste, nächster Post groß in der Projektfarbe, eigene Schrift. Rot steht nur für Fehler, Warnungen, Löschen und überfällige Posts. Einstellungen in acht Bereichen, alles gilt sofort. Schriften liegen bei und brauchen kein Internet mehr
 - [x] Logos der Plattformen neben jedem Kanal und das Claude-Zeichen dort, wo Claude mitarbeitet
