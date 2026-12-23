@@ -382,6 +382,15 @@ test('Letzter Blick: das fertige Video wird geprüft, eine spätere Änderung f�
   await stage('posten'); await page.waitForSelector('#vchk li:has-text("neuer als dieses Video")', { timeout: 30000 });
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(w => EA.grade(w), was);
 });
+test('Anlässe: eigener Termin steht im Plan, wird zum Post, Feiertage lassen sich abschalten', async () => {
+  const d = await page.evaluate(() => { S.month = 0; S.all = false; S.planMode = 'monat'; go('plan', true); return iso(new Date) }), pid = await page.evaluate(() => S.pid);
+  await page.click('[data-a="anlass"]'); assert.ok(await page.locator('#dlg .item, dialog[open] .item').count() >= 8, 'Feiertage fehlen'); await page.fill('#anl-n', 'Sommerfest'); await page.fill('[data-s="anlass"] [name="d"]', d); await page.check('[data-s="anlass"] [name="y"]'); await page.click('[data-s="anlass"] .pri');
+  await until('Anlass fehlt', () => read('projects', pid), p => p.events?.[0]?.n === 'Sommerfest' && p.events[0].y === true); assert.equal(await page.locator(`.dc[data-date="${d}"] .anl.eigen`).textContent(), 'Sommerfest');
+  assert.ok(await page.locator(`.dc[data-date="${d}"] .anl.eigen`).evaluate(e => e.offsetHeight < 40), 'Name bricht um');
+  await page.uncheck('#anl-on'); await until('Schalter ohne Wirkung', () => read('projects', pid), p => p.noDays === true); assert.equal(await page.locator('dialog[open] .item').count(), 1);
+  await page.click(`[data-a="anlnew"][data-id="${d}|Sommerfest"]`); const q = await until('Post fehlt', () => post('Sommerfest'), Boolean); assert.equal(q.date, d);
+  await page.evaluate(id => { del('posts', id); const p = P(); delete p.noDays; go('plan', true); MORE.click.anlass() }, q.id); await page.click('[data-a="anldel"]'); await until('Anlass noch da', () => read('projects', pid), p => !p.events?.length && !p.noDays); await page.keyboard.press('Escape');
+});
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');
