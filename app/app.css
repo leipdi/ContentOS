@@ -128,6 +128,7 @@ button.t{background:none;border:0;padding:0;text-align:left;min-height:0;font-we
 
 /* Zahlen, Einstellungen */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink)}.kpis div{padding:12px 16px 4px 0;line-height:1.35}.kpis b{display:block;font-size:clamp(28px,3.4vw,44px);line-height:1.1;font-weight:800;letter-spacing:-.02em}.kpis span{display:block}
+.kpis.two2{grid-template-columns:1fr 1fr}.adn{border:1.5px solid var(--line)}
 .bars{display:grid;gap:9px;margin-top:10px}.mixb{max-width:620px}.bar{display:grid;grid-template-columns:minmax(90px,42%) minmax(0,1fr);gap:12px;align-items:center;font-size:15px}.lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr{display:flex;align-items:center;gap:8px;padding-right:96px}.tr i{height:15px;background:var(--s1);border-radius:0 4px 4px 0;min-width:2px;flex:none;max-width:100%}.tr .num{white-space:nowrap;margin-right:-96px}
 .imlist{display:grid;border-top:1px solid var(--line)}.imrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:6px 16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.imrow b{overflow-wrap:anywhere}.imrow select{width:100%}
 .imrow.ask{box-shadow:inset 3px 0 var(--s4);padding-left:12px}.imgo{position:sticky;bottom:-44px;background:var(--bg);display:flex;flex-wrap:wrap;gap:10px;padding:12px 0}@media(max-width:560px){.imrow{grid-template-columns:minmax(0,1fr)}}

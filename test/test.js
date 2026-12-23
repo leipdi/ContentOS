@@ -14,6 +14,7 @@ const Import = vm.runInNewContext(await fs.readFile(path.join(here, '../app/impo
 const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kommentare.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Asks');
 const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
 const Check = vm.runInNewContext((await fs.readFile(path.join(here, '../app/skriptcheck.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Check');
+const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kooperationen.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Deals');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -161,6 +162,14 @@ test('MCP: Schnitt lesen und ändern', async () => {
   const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
   const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
   assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
+});
+test('Kooperationen: Kennzeichnung in Text und Video, Fristen, Geld', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), pr = { deals: [{ id: 'a', role: 'haupt', state: 'zugesagt', due: '2026-06-05', fee: 300 }, { id: 'b', role: 'neben', state: 'geliefert', fee: 150 }, { id: 'c', state: 'zugesagt', due: '2026-07-30' }] };
+  assert.equal(Deals.label({}, pr), null); assert.deepEqual(['a', 'b', 'weg'].map(deal => J(Deals.label({ deal }, pr)).sec), [null, 5, null]);
+  assert.deepEqual(['Werbung | Neu', '✨ Anzeige: Neu', 'WERBUNG', 'Neu, Werbung', '#werbung Neu', 'Werbungen', 'ad Neu', ''].map(Deals.marked), [true, true, true, false, false, false, false, false]);
+  const p = { deal: 'a', caption: 'Neu', caps: { tiktok: { text: 'Kurz' }, youtube: { title: 'Nur Titel' }, x: { text: 'Anzeige Kurz' } } }; assert.deepEqual(J(Deals.missing(p)), ['', 'tiktok']);
+  Deals.mark(p); assert.deepEqual([p.caption, p.caps.tiktok.text, p.caps.x.text, J(p.caps.youtube)], ['Werbung | Neu', 'Werbung | Kurz', 'Anzeige Kurz', { title: 'Nur Titel' }]); assert.deepEqual(J(Deals.missing(p)), []); assert.deepEqual(J(Deals.missing({ caption: 'Neu' })), []);
+  assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);

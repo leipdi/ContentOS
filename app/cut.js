@@ -74,7 +74,7 @@ function soft_(c,m,W,H,kx,ky){const w=Math.round(W/12),h=Math.round(H/12),[a,b]=
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder ausgelesenes Bild der aktuellen Quelle auf der richtigen Zeit
  const P=E.P,T=total(pl);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";
- if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);return}
+ if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);badge(c,W,H,E,t);return}
  const G=E.gfx||[],g=G.find(g=>t>=g.at&&t<g.at+g.dur),gt=g?t-g.at:0,cover=g?.voll?smooth(gt/.28)*(1-smooth((gt-g.dur+.24)/.24)):0,u=Math.min(W,H)/1080;
  if(cover<1){c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
   if(vw&&p){let z=(E.zoom&&i%2?1.12:1)*(E.scale||1);if(E.push)z*=1+.07*(t-p.at)/Math.max(2.5,p.len);if(E.hit&&E.hits)for(const h of E.hits)if(t>h.a-.05&&t<h.b+.7){z*=1+.09*smooth((t-h.a+.05)/.14)*(1-smooth((t-h.b-.3)/.4));break}
@@ -90,7 +90,10 @@ function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder a
   const lh=S*1.42,y0=(tall?H*.16:H*.08);c.save();c.globalAlpha=e*o;c.translate(0,(1-e)*-60*u);c.textAlign="center";c.textBaseline="alphabetic";L.forEach((s,k)=>{const w=c.measureText(s).width+S*.8;c.fillStyle=P.accent;c.beginPath();c.roundRect((W-w)/2,y0+k*lh,w,lh+1,S*.2);c.fill()});c.fillStyle=Motion.con(P.accent,P.main)>=4.5?P.main:Motion.on(P.accent);L.forEach((s,k)=>c.fillText(s,W/2,y0+k*lh+S*1.05));c.restore()}
  if(E.cap&&E.groups&&cover<.5){const g=E.groups.find(g=>t>=g.a-.02&&t<g.b);if(g)caption(c,W,H,E,t,g,u,f,wt)}
  if(E.bar&&T){c.fillStyle="rgba(255,255,255,.35)";c.fillRect(0,H-10*u,W,10*u);c.fillStyle=capColor(E);c.fillRect(0,H-10*u,W*clamp(t/T,0,1),10*u)}
+ badge(c,W,H,E,t);
 }
+// Werbekennzeichnung oben links, unter der Leiste der Apps. ad: {text, sec}, ohne sec bleibt sie das ganze Video stehen (siehe kooperationen.js)
+function badge(c,W,H,E,t){if(!E.ad||E.ad.sec&&t>=E.ad.sec)return;const u=Math.min(W,H)/1080,S=38*u,x=W*.055,y=H*(H>W*1.3?.1:.045);c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";c.font=`700 ${S}px "Schibsted Grotesk",sans-serif`;c.textAlign="left";c.textBaseline="middle";const w=c.measureText(E.ad.text).width;c.fillStyle="rgba(0,0,0,.78)";c.beginPath();c.roundRect(x,y,w+S*1.1,S*1.7,S*.35);c.fill();c.fillStyle="#fff";c.fillText(E.ad.text,x+S*.55,y+S*.9);c.restore()}
 // Ohne Projektfarbe wäre Weiß auf Weiß keine Hervorhebung, dann leuchtet sie gelb
 const capColor=E=>/^#[0-9a-f]{6}$/i.test(E.capCol||"")?E.capCol:E.P.own?E.P.accent:"#ffe04a";
 function caption(c,W,H,E,t,g,u,f,wt0){
