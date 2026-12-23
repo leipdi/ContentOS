@@ -59,6 +59,7 @@ Das konnte bisher niemand prüfen:
 - [x] Aus Kommentaren werden Ideen: einfügen, Fragen finden, Format „Antwort auf einen Kommentar“, Erinnerung ans Antworten
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
 - [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern
+- [x] Lücken finden: Themen mal Formate mit Ergebnissen, Frage zu jeder Lücke, gute alte Posts wieder aufgreifen
 - [x] Speichern abgesichert: gleichzeitige Änderungen bleiben erhalten, nichts geht beim schnellen Schließen verloren, Sicherung mit Bildern und Warnung, Claude-Reste werden aufgeräumt
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export

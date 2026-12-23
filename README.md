@@ -55,6 +55,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Claude arbeitet mit.** Der Knopf „Claude fragen“ (⌘ J oder Strg J) öffnet eine Leiste: „Plan mir die nächsten zwei Wochen“, „Kürze das Skript auf 25 Sekunden“, „Schneide es knackiger“. Claude erledigt es in der App, du siehst jeden Schritt und nimmst es mit einem Klick zurück. Er kommt dabei nur an ContentOS, nicht an andere Dateien.
 
+**Lücken finden.** „Ideen“, „Lücken“ kreuzt deine Themen mit den Formaten: was du oft machst, was gut läuft und was du noch nie probiert hast. Zu jeder Lücke gibt es eine Frage, aus deren Antwort die Idee wird. Darunter stehen alte Posts, die gut liefen und sich noch einmal lohnen.
+
 **Serien.** Feste Wochentage für wiederkehrende Formate. Im Plan steht der Platz schon bereit, ein Klick legt die nächste Folge an.
 
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
@@ -114,6 +116,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
 | `app/merge.js` | Führt gleichzeitige Änderungen zusammen, gemeinsam für Oberfläche und Server |
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
+| `app/luecken.js` | Themen und Formate gekreuzt, alte Posts wieder aufgreifen |
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/ears.js` | Spracherkennung |
