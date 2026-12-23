@@ -49,10 +49,12 @@ export class Medien {
     const one = async x => { if (!x || typeof x !== 'object') bad('Ungültige Angabe'); await this.back(id, x.file); const st = await fs.stat(this.at(id, x.file)).catch(() => null); if (!st) throw new DataError('fehlt', x.file); return { file: x.file, size: st.size, ...(x.len > 0 ? { len: Number(x.len) } : {}), ...(x.name ? { name: String(x.name).slice(0, 200) } : {}) } };
     return this.turn(id, async () => {
       const L = await this.read(id), next = { ...L };
-      if ('takes' in q) { next.takes = {}; for (const [k, x] of Object.entries(q.takes || {})) { if (!/^\d{1,3}$/.test(k)) bad('Ungültiger Teil'); next.takes[k] = await one(x) } delete next.offen }
+      if ('takes' in q) { next.takes = {}; for (const [k, x] of Object.entries(q.takes || {})) { if (!/^\d{1,3}$/.test(k)) bad('Ungültiger Teil'); next.takes[k] = await one(x);
+        // Lief der Bildschirm mit, liegt er bei den Clips. Fehlt er, gilt die Aufnahme trotzdem
+        if (x.schirm && FILE.test(x.schirm.file)) try { const f = await one({ ...x.schirm, name: 'Bildschirm' }); next.zusatz = { ...next.zusatz, [f.file]: f }; next.takes[k].schirm = { file: f.file, len: f.len } } catch (e) { if (e.code !== 'fehlt') throw e } } delete next.offen }
       for (const k of ['stimme', 'fertig']) if (k in q) { if (q[k]) next[k] = await one(q[k]); else delete next[k] }
       // Zusätzliche Clips kommen einzeln dazu oder gehen einzeln weg
-      if ('zusatz' in q) { next.zusatz = { ...L.zusatz }; for (const [k, x] of Object.entries(q.zusatz || {})) { if (!FILE.test(k)) bad('Ungültiger Dateiname'); if (x) next.zusatz[k] = await one({ ...x, file: k }); else delete next.zusatz[k] } }
+      if ('zusatz' in q) { next.zusatz = { ...next.zusatz }; for (const [k, x] of Object.entries(q.zusatz || {})) { if (!FILE.test(k)) bad('Ungültiger Dateiname'); if (x) next.zusatz[k] = await one({ ...x, file: k }); else delete next.zusatz[k] } }
       const keep = new Set(files(next)); if (!keep.size && !files(L).length) return next;
       await this.save(id, next);
       // Ein ersetztes fertiges Video liegt noch in den Downloads und lässt sich neu speichern. Alles andere kommt in den Papierkorb

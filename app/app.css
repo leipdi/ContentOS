@@ -454,6 +454,11 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 .tx i.sel,.tx i.sel:hover{background:var(--act);color:var(--onact)}.focus h2.long{font-size:clamp(23px,2.3vw,31px)}
 /* Was nicht mehr in die Zeile passt, rutscht ganz weg statt halb abgeschnitten dazustehen */
 .dc .card em:has(.lg){flex-wrap:wrap;height:18px;overflow:hidden}
+.anfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.anfs .panel{padding:14px;grid-template-rows:auto auto auto auto 1fr}.anfs .panel>button{align-self:end}.anfs canvas{width:100%;max-width:200px;justify-self:center;border-radius:10px;background:#000}.anfn{display:grid;grid-template-columns:120px 150px;gap:12px}@media(max-width:760px){.anfn{grid-template-columns:1fr 1fr}}.sheet.wide{width:min(1120px,96vw);max-width:none}
+/* Bildschirm läuft bei der Aufnahme mit */
+.cam video.scr{inset:auto 12px 12px auto;width:42%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:10px;border:2px solid #fff;z-index:1}.cam.wide video.scr{width:28%}.cam button.quiet{color:#fff}.cam button.quiet:hover{background:#ffffff1f}
+.chk .lnk{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-weight:600}.chk .lnk:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:3px}
+#vchk .no::before{border-color:var(--bad);background:var(--bad)}
 .mxt{display:grid;grid-auto-flow:column;grid-template:repeat(var(--z),auto)/minmax(90px,max-content) repeat(var(--n),minmax(0,1fr));gap:8px 12px;align-items:center;margin-top:18px}.mxt>span{font-size:14px}.mxt h3{margin:0;min-width:0;font-size:15px}.mxt input{width:100%;min-width:0}
 @container view (max-width:700px){.mxt{gap:8px;grid-template-columns:88px repeat(var(--n),minmax(0,1fr))}.mxt h3{font-size:12px;gap:4px;flex-direction:column}.mxt>span{font-size:13px}.mxt input{padding-inline:8px}}
 /* Monat: Name und Pfeile bleiben beim Scrollen stehen, Wochen ohne Post sind niedriger */

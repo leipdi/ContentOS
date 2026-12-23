@@ -110,7 +110,7 @@ async function fSave(list){
  try{const T=Film.total(f.scenes),sound=fMix(),P_=mp();
   for(const fm of list){const[W,H]=Motion.FORMATS[fm],g={...f,format:fm},r=await Motion.encode({W,H,dur:T,P:P_,draw:(c,t)=>filmFrame(c,W,H,t,g,P_),audio:sound,onp:v=>{const x=$("#frp");if(x){x.hidden=false;x.value=v}},stop:()=>job.stop});
    if(!r)break;const fn=fileN(P().name,p.title,fm.replace(":","x"))+"."+r.ext;if(!await saveFile(fn,r.blob))break;if(fm===list[0])setOut(p.id,r.blob,fn);
-   if(fm===list.at(-1)){const q=S.posts[p.id]||p;atLeast(q,"schnitt");q.saved=(q.saved||0)+1;save("posts",q);toast(`Video gespeichert, ${nf(r.blob.size/1e6,1)} MB.`,...toPost(p))}}}
+   if(fm===list.at(-1)){const q=S.posts[p.id]||p;delete q.outh;atLeast(q,"schnitt");q.saved=(q.saved||0)+1;save("posts",q);toast(`Video gespeichert, ${nf(r.blob.size/1e6,1)} MB.`,...toPost(p))}}}
  catch(e){console.warn(e);oops("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
  finally{F.busy=null;const x=$("#frp");if(x)x.hidden=true;const y=$("#frb");if(y)y.textContent="Video speichern";fPaint()}}
 
@@ -126,7 +126,7 @@ async function karVideo(){
  if(F.busy){F.busy.stop=true;return}const p=cur();if(!slidesOf(p).length)return toast("Schreib zuerst etwas auf die Folien.");const job=F.busy={stop:false},say=t=>{const b=$("#kv");if(b)b.textContent=t};say("0 % · Abbrechen");
  try{const S=slidesOf(p),L=Film.slides(S.map(s=>s.x)),T=Film.total(L.map(x=>x.s)),P_=mp(),sound=Cut.mix([],[],{gfx:L.slice(1).map(x=>({at:x.at,dur:.45,snd:"wusch",spec:{}})),sfxVol:.35},T);
   const r=await Motion.encode({W:1080,H:1350,dur:T,P:P_,draw:(c,t)=>karFrame(c,1080,1350,t,L,S,P_),audio:sound,onp:v=>say(`${Math.round(v*100)} % · Abbrechen`),stop:()=>job.stop}),fn=r&&fileN(P().name,p.title,"Karussell")+"."+r.ext;
-  if(r&&await saveFile(fn,r.blob)){const q=S.posts[p.id]||p;setOut(p.id,r.blob,fn);atLeast(q,"schnitt");save("posts",q);toast(`Video gespeichert, ${Math.round(T)} Sekunden.`)}}
+  if(r&&await saveFile(fn,r.blob)){const q=S.posts[p.id]||p;setOut(p.id,r.blob,fn);delete q.outh;atLeast(q,"schnitt");save("posts",q);toast(`Video gespeichert, ${Math.round(T)} Sekunden.`)}}
  catch(e){console.warn(e);oops("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
  finally{F.busy=null;say("Als Video speichern")}}
 

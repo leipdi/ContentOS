@@ -128,6 +128,9 @@ test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemel
   await page.fill('#p-caption', 'Meine Fassung'); await claude('update_post', { id, caption: 'Andere Fassung' });
   await page.click('#toast button:has-text("Andere nehmen")');
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
+  // Claude schreibt dasselbe Feld, während die Antwort auf das eigene Speichern noch unterwegs ist: Das Neuere gilt, auch auf dem Bildschirm
+  let einmal = true; const weg = `**/api/db/posts/${id}`; await page.route(weg, async r => { if (r.request().method() !== 'PATCH' || !einmal) return r.continue(); einmal = false; const a = await r.fetch(); await claude('update_post', { id, caption: 'Danach von Claude' }); await new Promise(k => setTimeout(k, 900)); await r.fulfill({ response: a }) });
+  await page.fill('#p-caption', 'Kurz davor von mir'); await until('Neueres geht verloren', () => page.evaluate(id => S.posts[id].caption, id), v => v === 'Danach von Claude'); assert.equal((await read('posts', id)).caption, 'Danach von Claude'); await page.unroute(weg);
 });
 
 test('Zurückgenommen, während noch gespeichert wird: Das Zurücknehmen gilt', async () => {
@@ -310,6 +313,75 @@ test('Fassungen: Stand merken, weiterschneiden, nach dem Neuladen zurückholen',
   await page.click('#toast button'); assert.equal(await words(), now); await open(); await page.click('[data-a="fsback"]'); assert.equal(await words(), was); await open(); await page.click('[data-a="fsdel"]'); await until('Nicht entfernt', () => read('posts', id), p => !p.cutv); await page.keyboard.press('Escape');
 });
 
+test('Rauschen entfernen: wirkt beim Abspielen und im fertigen Ton, Rückgängig, Claude stellt es ein', async () => {
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); const id = await page.evaluate(() => X.id);
+  // Der nachgestellte Ton hat völlig stille Pausen, deshalb kommt hier Rauschen dazu
+  await page.evaluate(() => { const s = X.srcs[0], a = s.audio, b = new AudioBuffer({ length: a.length, sampleRate: a.sampleRate, numberOfChannels: 2 }); for (const c of [0, 1]) { const x = a.getChannelData(Math.min(c, a.numberOfChannels - 1)), y = b.getChannelData(c); for (let i = 0; i < y.length; i++) y[i] = x[i] + (Math.random() - .5) * .02 } window.WAS = a; s.audio = b });
+  const pauses = () => page.evaluate(() => { const L = Cut.mix(X.srcs, [{ s: 0, a: 0, b: X.srcs[0].dur, at: 0, len: X.srcs[0].dur }], { ...env(), level: false, sfx: false, gfx: [], snd: [], bro: [], speed: 1 }, X.srcs[0].dur)[0], E = []; for (let i = 0; i + 2400 < L.length; i += 2400) { let q = 0; for (let k = i; k < i + 2400; k++) q += L[k] ** 2; E.push(10 * Math.log10(q / 2400 + 1e-12)) } return E.sort((a, b) => a - b)[E.length * .15 | 0] });
+  const was = await pauses(); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="clean2"][data-id="2"]'); await page.waitForSelector('#ep:has-text("Dezibel leiser")', { timeout: 30000 }); assert.ok(await pauses() < was - 6, 'Pausen sind nicht leiser');
+  // Beim Abspielen läuft das Video stumm und daneben der saubere Ton
+  await page.evaluate(() => { X.t = 0; return playIt() }); await until('Sauberer Ton läuft nicht', () => page.evaluate(() => X.play && X.av?.muted && X.srcs[0].clean.els?.some(a => !a.paused && a.currentTime > .1)), Boolean); await page.evaluate(() => pause()); assert.ok(await page.evaluate(() => X.srcs[0].clean.els.every(a => a.paused)));
+  await page.click('[data-a="undo"]'); assert.ok(Math.abs(await pauses() - was) < .5); await until('Rückgängig nicht gespeichert', () => read('posts', id), p => !p.edit.E.clean);
+  if (await page.evaluate(() => X.words.length)) { await claude('edit_video', { id, denoise: 'leicht' }); await until('Claude hat es nicht eingestellt', () => page.evaluate(() => X.E.clean === 1 && X.srcs[0].clean?.k === 1), Boolean, 20000) }
+  await page.evaluate(() => { X.srcs[0].audio = WAS; change(() => X.E.clean = 0); Stimme.free(X.srcs[0]); EA.et('text') }); await until('Noch eingeschaltet', () => read('posts', id), p => !p.edit.E.clean);
+});
+
+test('Anfänge testen: Text und Satz wählen, Claude schlägt vor, jede Fassung wird eine Datei, Zahlen zeigen den besseren', async () => {
+  const id = await page.evaluate(() => X.id), keep = await page.evaluate(() => { const old = plain({ words: X.words, segs: X.segs, cuts: X.cuts }), d = Math.min(2, X.srcs[0].dur), t = 'Hallo ihr alle zusammen. Heute geht es endlich los.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); edDraw(); return old });
+  const cut = () => page.evaluate(() => JSON.stringify([X.ord, X.E, X.segs])), was = await cut(), anf = async () => (await read('posts', id)).anf || [];
+  await page.evaluate(() => MORE.click.anfopen()); assert.equal(await page.locator('.anfs canvas').count(), 2);
+  await page.fill('[data-anf="t"] >> nth=0', 'Erster Text'); await page.selectOption('[data-anf="at"] >> nth=1', { index: 2 }); await until('Anfang nicht gespeichert', anf, a => a[0]?.t === 'Erster Text' && a[1]?.at?.a > .5);
+  // Die zweite Fassung beginnt mit dem zweiten Satz, der offene Schnitt bleibt
+  assert.deepEqual(await page.evaluate(() => { const A = S.posts[X.id].anf; return A.map(v => { const E = Anf.envOf(v); return [E.hook && E.hookText, Edit.plan(X.segs, E.ord)[0].a > .5] }) }), [['Erster Text', false], [await page.evaluate(() => { const t = S.posts[X.id].anf[1].t; return !!t && t }), true]]); assert.equal(await cut(), was);
+  // Claude: leere Vorschläge fallen weg, ein unbekannter Satz lässt den Anfang, wie er ist
+  await page.click('[data-a="anfask"]'); await until('Vorschläge fehlen', anf, a => a.length === 3 && a[1].t === 'Kennst du das?' && a[1].at && !a[2].at); await page.click('[data-a="anfdel"] >> nth=2'); await until('Nicht entfernt', anf, a => a.length === 2);
+  const files = [], got = d => files.push(d.suggestedFilename()); page.on('download', got); await page.click('[data-a="anfsave"]'); await page.waitForSelector('#toast:has-text("2 Fassungen gespeichert")', { timeout: 60000 }); page.off('download', got); assert.equal(files.length, 2); assert.match(files[0], /Anfang-A/); assert.match(files[1], /Anfang-B/); assert.equal(await cut(), was);
+  await stage('ergebnis'); for (const [i, n, s] of [[0, 300, 3], [1, 280, 5]]) { await page.fill(`[data-anf="n"] >> nth=${i}`, String(n)); await page.fill(`[data-anf="sec"] >> nth=${i}`, String(s)) }
+  await page.waitForSelector('#anfv:has-text("B liegt vorn")'); await page.click('[data-a="anflearn"]'); await until('Erkenntnis fehlt', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => L.some(l => /„Kennst du das\?“ besser als „Erster Text“/.test(l.t))); await page.click('#toast button');
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(() => MORE.click.anfopen()); await page.click('[data-a="anfuse"] >> nth=1'); assert.ok(await page.evaluate(() => pl()[0].a > .5 && X.E.hookText === 'Kennst du das?')); await page.click('#toast button');
+  await page.evaluate(o => { Object.assign(X, o); X.ord = null; keepEdit(); const p = S.posts[X.id]; delete p.anf; delete p.anfs; save('posts', p); edDraw() }, keep); await until('Nicht aufgeräumt', anf, a => !a.length);
+});
+
+test('Untertitel: als Datei speichern, Claude übersetzt, prüfen, im Bild zeigen, nach dem Kürzen fehlt nur das Neue', async () => {
+  const id = await page.evaluate(() => X.id), keep = await page.evaluate(() => { const old = plain({ words: X.words, segs: X.segs, cuts: X.cuts }), d = Math.min(2, X.srcs[0].dur), t = 'Hallo ihr alle zusammen. Heute geht es endlich los.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); edDraw(); return old });
+  const file = async sel => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); return [d.suggestedFilename(), fs.readFileSync(await d.path(), 'utf8')] };
+  await page.click('[data-a="et"][data-id="unter"]'); if (!await page.isVisible('[data-a="subsave"][data-id=""]')) await page.click('[data-fold="sprachen"] summary'); let [n, t] = await file('[data-a="subsave"][data-id=""]'); assert.match(n, /Untertitel\.srt$/); assert.match(t, /^1\n00:00:00,000 --> .*\nHallo ihr alle zusammen\.\n\n2\n/);
+  await page.selectOption('#sublang', 'es'); await page.click('[data-a="subtr"][data-id=""]'); await until('Übersetzung fehlt', () => read('posts', id), p => p.subs?.es?.['Heute geht es endlich los.'] === 'EN Heute geht es endlich los.');
+  await page.click('[data-a="subedit"][data-id="es"]'); await page.fill('[data-sub="es"] >> nth=0', 'Hola a todos.'); await page.click('[data-a="closedlg"]'); [n, t] = await file('[data-a="subsave"][data-id="es"]'); assert.match(n, /_es\.srt$/); assert.match(t, /Hola a todos\.\n\n2\n.*\nEN Heute/);
+  // Im Bild: Der dunkle Kasten der Übersetzung verändert das Bild
+  const shot = () => page.evaluate(async () => { await seekTo(.4); const c = document.querySelector('#ev'); return c.toDataURL() }), was = await shot(); await page.selectOption('#subshow', 'es'); assert.equal(await page.evaluate(() => env().subs[0].t), 'Hola a todos.'); assert.notEqual(await shot(), was);
+  await page.evaluate(() => { change(() => Edit.setWords(X, 4, 4, false)); edDraw() }); await page.waitForSelector('#ep:has-text("Eine Zeile fehlt")'); assert.equal(await page.evaluate(() => env().subs.length), 1); await page.click('[data-a="subtr"][data-id="es"]'); await until('Nicht nachgeholt', () => page.evaluate(() => env().subs.length), v => v === 2); assert.equal(await page.evaluate(() => env().subs[0].t), 'Hola a todos.', 'Geprüftes bleibt');
+  await page.evaluate(o => { Object.assign(X, o); X.E.lang = ''; keepEdit(); const p = S.posts[X.id]; delete p.subs; save('posts', p); EA.et('text') }, keep); await until('Nicht aufgeräumt', () => read('posts', id), p => !p.subs && !p.edit.E.lang);
+});
+
+test('Bildschirm aufnehmen: läuft mit der Kamera mit, macht jeden Schnitt mit, lässt sich teilen, geht auch ohne Kamera', async () => {
+  const vorher = await page.evaluate(() => X.id), neu = async t => { await page.click('#quickbtn'); await page.fill('#qd', t); await page.click('#dlg form button.pri'); const { id } = await until('Idee nicht gespeichert', () => post(t), Boolean); await page.goto(`http://localhost:${port}/#p-${id}`); await stage('aufnahme'); return id };
+  const dreh = async () => { await page.click('#recb'); await page.waitForSelector('.cam.on'); await page.waitForTimeout(3500); await page.click('#recb'); await page.waitForSelector('.tk .has') };
+  const id = await neu('Am Bildschirm zeigen'), liste = () => JSON.parse(fs.readFileSync(path.join(data, 'aufnahmen', id, 'liste.json'), 'utf8'));
+  await page.click('[data-a="cam"]'); await page.click('#scrb:has-text("Bildschirm dazu")'); await page.waitForSelector('#scrv:not([hidden])'); await dreh();
+  const L = await until('Bildschirm nicht abgelegt', async () => fs.existsSync(path.join(data, 'aufnahmen', id, 'liste.json')) ? liste() : {}, l => l.takes?.[0]?.schirm); assert.ok(L.zusatz[L.takes[0].schirm.file].size > 1000);
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); let e = (await until('Bildschirm liegt nicht im Schnitt', () => read('posts', id), p => p.edit?.br?.length === 1)).edit; assert.deepEqual([e.br[0].mit, e.br[0].how, e.br[0].t], [true, 'halb', 0]);
+  // Beide Aufnahmen dauern gleich lang, sonst läuft das Bild der Stimme davon
+  await page.waitForFunction(() => Covers.placed(pl()).length); const [film, scr] = await page.evaluate(() => [X.srcs[0].dur, X.bm.get(X.br[0].f).dur]); assert.ok(Math.abs(film - scr) < .35, `${film} ${scr}`);
+  // Mitten heraus geschnitten: Der Bildschirm springt an derselben Stelle weiter
+  const c = await page.evaluate(() => { const d = X.srcs[0].dur; X.cuts = []; X.segs = [{ s: 0, a: 0, b: 1, on: true }, { s: 0, a: 1, b: 2, on: false }, { s: 0, a: 2, b: d, on: true }]; X.env = null; keepEdit(); edDraw(); return Covers.placed(pl()).map(o => [o.at, o.a]) }); assert.deepEqual(c, [[0, 0], [1, 2]]);
+  await page.click('[data-a="et"][data-id="clips"]'); await page.click('[data-a="brsel"]'); await page.evaluate(() => seekTo(.6)); await page.click('[data-a="brsplit"]'); await page.click('[data-a="brdel"]');
+  e = (await until('Teilen nicht gespeichert', () => read('posts', id), p => p.edit.br?.length === 1 && p.edit.br[0].d < 1)).edit; assert.ok(Math.abs(e.br[0].d - .6) < .05); await page.click('#toast button'); await until('Nicht zurückgeholt', () => read('posts', id), p => p.edit.br?.length === 2);
+  const r = await page.evaluate(async () => { await Covers.ready(); const r = await Cut.render(X.srcs, X.segs, env(), { W: 270, H: 480 }); return [r.dur, Cut.total(pl())] }); assert.ok(Math.abs(r[0] - r[1]) < 1.2, String(r));
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.br.length === 2 && Covers.placed(pl()).length);
+  // Ohne Kamera: der Bildschirm ist selbst das Video und bleibt ganz zu sehen
+  const b = await neu('Nur der Bildschirm'); await page.click('[data-a="scronly"]'); await page.waitForSelector('#camctl:not([hidden])'); assert.equal(await page.isVisible('#scrb'), false); await dreh(); await until('Nicht gemerkt', () => read('posts', b), p => p.schirm === true);
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); const q = (await until('Schnitt fehlt', () => read('posts', b), p => p.edit)).edit; assert.deepEqual([q.E.fit, q.br], ['fit', undefined]);
+  await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && X.srcs.length, vorher, { timeout: 30000 });
+});
+test('Letzter Blick: das fertige Video wird geprüft, eine spätere Änderung fällt auf', async () => {
+  const id = await page.evaluate(() => X.id), n = (await read('posts', id)).saved || 0, [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#rb')]); await d.path();
+  await until('Nicht gespeichert', () => read('posts', id), p => p.saved === n + 1 && p.outh); await page.evaluate(() => document.querySelector('dialog[open]')?.close()); await stage('posten'); await page.waitForSelector('#vchk li:not(.sub)', { timeout: 30000 }); const t = await page.textContent('#vchk'); assert.ok(!/neuer|schwarz|keinen Ton/.test(t), t);
+  await page.reload(); await stage('posten'); await page.waitForSelector('#vchk li:not(.sub)', { timeout: 30000 }); assert.ok(!/neuer/.test(await page.textContent('#vchk')));
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(id => X.id === id && X.srcs.length, id); const was = await page.evaluate(() => { const w = X.E.grade; EA.grade(w === 'kino' ? 'klar' : 'kino'); return w });
+  await stage('posten'); await page.waitForSelector('#vchk li:has-text("neuer als dieses Video")', { timeout: 30000 });
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(w => EA.grade(w), was);
+});
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');
@@ -344,7 +416,8 @@ test('Eigene Clips: Bild und Video über die Stimme legen, sehen, speichern, nac
   let e = (await until('Bild nicht gespeichert', () => read('posts', id), p => p.edit.br?.[0]?.d === 1)).edit; assert.deepEqual([e.br[0].kind, e.br[0].how, e.br[0].name], ['bild', 'voll', 'Rot.png']);
   // Rot im Bild, solange es läuft, danach wieder die Aufnahme
   const red = t => page.evaluate(async t => { await seekTo(t); const c = document.querySelector('#ev'), [r, g] = c.getContext('2d').getImageData(c.width / 2, c.height * .3, 1, 1).data; return r > 180 && g < 60 }, t); assert.ok(await red(.5), 'Bild ist nicht zu sehen'); assert.ok(!await red(1.4), 'Bild bleibt stehen');
-  await page.click('[data-a="brsel"][data-id=""]'); await page.evaluate(() => seekTo(1.2)); await pick(film); await page.waitForSelector('[data-a="brhow"][data-id="halb"]'); await page.click('[data-a="brhow"][data-id="halb"]');
+  // Lücken unter 0,2 Sekunden schließt ContentOS absichtlich. 1,3 liegt sicher darüber, 1,2 hing an der Rundung
+  await page.click('[data-a="brsel"][data-id=""]'); await page.evaluate(() => seekTo(1.3)); await pick(film); await page.waitForSelector('[data-a="brhow"][data-id="halb"]'); await page.click('[data-a="brhow"][data-id="halb"]');
   e = (await until('Video nicht gespeichert', () => read('posts', id), p => p.edit.br?.length === 2 && p.edit.br[1].how === 'halb')).edit; assert.ok(fs.existsSync(path.join(dir, e.br[1].f)));
   // Claude darf Vorhandenes anpassen, sofort sichtbar
   if (e.words.length) { await claude('edit_video', { id, clips: [{ id: e.br[1].id, start: .5 }] }); await until('Claude hat den Clip nicht geändert', () => page.evaluate(() => X.br[1]?.a), a => a === .5) }

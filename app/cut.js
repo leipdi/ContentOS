@@ -112,7 +112,7 @@ function frame(c,W,H,E,t,pl,vid,top){ // E: Einstellungen, vid: Video-Element od
  if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);badge(c,W,H,E,t);return}
  const G=E.gfx||[],g=G.find(g=>t>=g.at&&t<g.at+g.dur),gt=g?t-g.at:0,cover=g?.voll?smooth(gt/.28)*(1-smooth((gt-g.dur+.24)/.24)):0,u=Math.min(W,H)/1080;
  const o=over(E,t),om=o&&asPic(top),on=om?.w?o:null,tall_=H>=W;
- if(cover<1&&on){const b=on.b,q=(t-on.at)/Math.max(.1,on.dur),gr=GRADES[E.grade]?.[1]||"",half=b.how==="halb",fit=b.how==="ganz"||half&&b.kind==="bild",z=b.move?(fit?.92+.08*q:1+.09*q):1,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
+ if(cover<1&&on){const b=on.b,q=(t-on.at)/Math.max(.1,on.dur),gr=GRADES[E.grade]?.[1]||"",half=b.how==="halb",fit=b.how==="ganz"||half&&(b.kind==="bild"||b.mit),z=b.move&&!b.mit?(fit?.92+.08*q:1+.09*q):1,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
   const w=half&&!tall_?W/2:W,h=half&&tall_?H/2:H;lay(c,om,0,0,w,h,{fit,fx:b.fx,fy:b.fy,z,gr});
   if(half&&m?.w){const p=pl[at(pl,t)],[fx,fy]=aimed(E,p,t,m,w,h,E.scale||1);lay(c,m,W-w,H-h,w,h,{fx,fy,z:E.scale||1,gr:tuned(E,p)});tint(c,E,p,W-w,H-h,w,h)}
   if(E.grade==="kino"){const k=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,k);c.fillRect(0,H-k,W,k)}}
@@ -135,12 +135,16 @@ function frame(c,W,H,E,t,pl,vid,top){ // E: Einstellungen, vid: Video-Element od
  else if(g){const e=smooth(gt/.25)*(1-smooth((gt-g.dur+.3)/.3));if(g.scrim){c.fillStyle=`rgba(8,7,12,${(g.scrim*e).toFixed(3)})`;c.fillRect(0,0,W,H)}Motion.draw(c,W,H,gt,g.spec,P)}
  if(E.hook&&E.hookText&&t<E.hookDur&&!g){const q=clamp(t/.25,0,1),o=clamp((E.hookDur-t)/.2,0,1),e=1-(1-q)**3;let S=74*u;c.font=`${wt} ${S}px ${f}`;const L=[];let l="";for(const w of E.hookText.split(/\s+/)){const n=l?l+" "+w:w;if(c.measureText(n).width>W*.74&&l){L.push(l);l=w}else l=n}if(l)L.push(l);
   const lh=S*1.42,y0=(tall?H*.16:H*.08);c.save();c.globalAlpha=e*o;c.translate(0,(1-e)*-60*u);c.textAlign="center";c.textBaseline="alphabetic";L.forEach((s,k)=>{const w=c.measureText(s).width+S*.8;c.fillStyle=P.accent;c.beginPath();c.roundRect((W-w)/2,y0+k*lh,w,lh+1,S*.2);c.fill()});c.fillStyle=Motion.con(P.accent,P.main)>=4.5?P.main:Motion.on(P.accent);L.forEach((s,k)=>c.fillText(s,W/2,y0+k*lh+S*1.05));c.restore()}
+ const o2=E.subs&&cover<.5?E.subs.find(x=>t>=x.a-.02&&t<x.b):null;if(o2)second(c,W,H,E,o2.t,u,on?.b.how==="halb"&&tall_?.5:E.capY??.68);
  if(E.cap&&E.groups&&cover<.5){const g=E.groups.find(g=>t>=g.a-.02&&t<g.b);if(g)caption(c,W,H,on?.b.how==="halb"&&tall_?{...E,capY:.5}:E,t,g,u,f,wt)}
  if(E.bar&&T){c.fillStyle="rgba(255,255,255,.35)";c.fillRect(0,H-10*u,W,10*u);c.fillStyle=capColor(E);c.fillRect(0,H-10*u,W*clamp(t/T,0,1),10*u)}
  badge(c,W,H,E,t);
 }
 // Werbekennzeichnung oben links, unter der Leiste der Apps. ad: {text, sec}, ohne sec bleibt sie das ganze Video stehen (siehe kooperationen.js)
 function badge(c,W,H,E,t){if(!E.ad||E.ad.sec&&t>=E.ad.sec)return;const u=Math.min(W,H)/1080,S=38*u,x=W*.055,y=H*(H>W*1.3?.1:.045);c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";c.font=`700 ${S}px "Schibsted Grotesk",sans-serif`;c.textAlign="left";c.textBaseline="middle";const w=c.measureText(E.ad.text).width;c.fillStyle="rgba(0,0,0,.78)";c.beginPath();c.roundRect(x,y,w+S*1.1,S*1.7,S*.35);c.fill();c.fillStyle="#fff";c.fillText(E.ad.text,x+S*.55,y+S*.9);c.restore()}
+// Übersetzung als ganzer Satz in höchstens drei Zeilen. Zeigt das Video beides, steht sie unter den Untertiteln, sonst an ihrer Stelle
+function second(c,W,H,E,text,u,y0){const both=E.cap&&E.groups,f='"Schibsted Grotesk",sans-serif',mx=W*(H>W*1.5?.74:.8);let S=(both?44:58)*u,L;const fit=()=>{c.font=`650 ${S}px ${f}`;L=[];let l="";for(const w of text.split(" ")){const n=l?l+" "+w:w;if(l&&c.measureText(n).width>mx){L.push(l);l=w}else l=n}L.push(l)};fit();while(L.length>3&&S>24*u){S*=.9;fit()}
+ const lh=S*1.34,cap=(E.capSize||78)*u,h=L.length*lh+S*.5,y=Math.min(H*.97-h,both?H*y0+cap*1.5:H*y0-h/2),w=Math.max(...L.map(s=>c.measureText(s).width));c.save();c.textAlign="center";c.textBaseline="alphabetic";c.fillStyle="rgba(12,12,16,.74)";c.beginPath();c.roundRect(W/2-w/2-S*.55,y,w+S*1.1,h,S*.34);c.fill();c.fillStyle="#fff";L.forEach((s,i)=>c.fillText(s,W/2,y+S*.25+lh*i+S*1.0));c.restore()}
 // Ohne Projektfarbe wäre Weiß auf Weiß keine Hervorhebung, dann leuchtet sie gelb
 const capColor=E=>/^#[0-9a-f]{6}$/i.test(E.capCol||"")?E.capCol:E.P.own?E.P.accent:"#ffe04a";
 function caption(c,W,H,E,t,g,u,f,wt0){
@@ -192,10 +196,12 @@ function limit(L,R,top=.84){const H=48,m=Math.ceil(L.length/H)+1,need=new Float3
 
 /* ---------- Ton mischen ---------- */
 function mix(srcs,pl,E,len,music){
+ // Ohne Rauschen, wenn es so eingestellt und fertig gerechnet ist (stimme.js)
+ srcs=srcs.map(s=>E.clean&&s.clean?.k===E.clean?{...s,audio:s.clean}:s);
  const sp=E.speed||1;let n=Math.ceil(len*RATE),vol=E.level!==false?levels(srcs,pl):null,k=vol?1.4:1,L=new Float32Array(n),R=new Float32Array(n),fade=Math.round(.006*RATE);
  for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const v=vol?.[p.s]??1,c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);for(let i=0;i<m;i++){const g=v*Math.min(1,i/fade,(m-i)/fade);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
  // Ton der eingeblendeten Clips, wenn er gewünscht ist
- for(const o of E.bro||[]){const a=o.m?.audio;if(!a||!o.b.vol)continue;const A=[0,1].map(j=>a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(Math.round((o.b.a||0)*a.sampleRate),Math.round(((o.b.a||0)+o.dur)*a.sampleRate))),l=vol?lufs(A):-Infinity,v=o.b.vol*(isFinite(l)?clamp(10**((LOUD-l)/20),.2,4):1),o0=Math.round(o.at*RATE),m=Math.min(A[0].length,n-o0),fd=RATE*.03;for(let i=0;i<m;i++){const g=v*Math.min(1,i/fd,(m-i)/fd);L[o0+i]+=A[0][i]*g;R[o0+i]+=A[1][i]*g}}
+ for(const o of E.bro||[]){const a=o.m?.audio;if(!a||!o.b.vol)continue;const A=[0,1].map(j=>a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(Math.round((o.a??o.b.a??0)*a.sampleRate),Math.round(((o.a??o.b.a??0)+o.dur)*a.sampleRate))),l=vol?lufs(A):-Infinity,v=o.b.vol*(isFinite(l)?clamp(10**((LOUD-l)/20),.2,4):1),o0=Math.round(o.at*RATE),m=Math.min(A[0].length,n-o0),fd=RATE*.03;for(let i=0;i<m;i++){const g=v*Math.min(1,i/fd,(m-i)/fd);L[o0+i]+=A[0][i]*g;R[o0+i]+=A[1][i]*g}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
  if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=(E.musicVol??.12)*k;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
  if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...(E.snd||[]),...turns(E,pl)],(E.sfxVol??.4)*k,sp);
@@ -244,7 +250,7 @@ async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast,to
  const V={samples:[],desc:null};let err=null;const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description){V.desc=bytes(m.decoderConfig.description)}const b=new Uint8Array(ch.byteLength);ch.copyTo(b);V.samples.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
  let n=0;const N=Math.round(len*fps);
  // from: Beginn des Stücks. Das erste Bild danach liegt durchs Runden manchmal knapp davor und bekäme sonst noch Untertitel und Zoom des alten Stücks
- const topAt=async t=>{const o=t<T?over(E,t):null;if(!o)return null;if(o.m.img)return o.m.img;let r=tops.get(o.m);if(!r)tops.set(o.m,r=await reader(o.m));return r.at(Math.min(o.m.dur-.02,(o.b.a||0)+Math.max(0,t-o.at)))};
+ const topAt=async t=>{const o=t<T?over(E,t):null;if(!o)return null;if(o.m.img)return o.m.img;let r=tops.get(o.m);if(!r)tops.set(o.m,r=await reader(o.m));return r.at(Math.min(o.m.dur-.02,(o.a??o.b.a??0)+Math.max(0,t-o.at)))};
  const put=async(v,from=0)=>{const t=Math.max(from,n/fps),top=E.bro?.length?await topAt(t):null;frame(c,W,H,E,t,pl,v,top);const f=new VideoFrame(cv,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:n%60===0});f.close();n++;if(n%6===0)onp(n/N*.96)};
  const drain=async m=>{while(enc.encodeQueueSize>m)await new Promise(r=>setTimeout(r,5))};
  if(fast)for(const p of pl){const e=Math.round((p.at+p.len)*fps);while(n<e){await put(await fast[p.s].at(Math.min(p.b-.004,p.a+n/fps-p.at)),p.at);if(enc.encodeQueueSize>6)await drain(3);if(n%12===0)await new Promise(r=>setTimeout(r));if(stop()){enc.close();return null}if(err)throw err}}

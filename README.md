@@ -77,6 +77,10 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen. Unter „Mehr“ merkst du dir Fassungen und holst sie auch Tage später zurück, vor einem Schnitt durch Claude passiert das von selbst. Drehst du einen Teil neu, bleibt der Schnitt der anderen Teile erhalten. Die Reiter folgen der Arbeit: Text, Look, Untertitel, Bild, Grafik, Clips, Ton. Musik legst du unter „Ton“ darunter, beim nächsten Video steht sie zum Antippen bereit. Findest du etwas nicht, tipp es in die Suche (Strg K), auch aus einem anderen Schritt, zum Beispiel „Endkarte“, und ContentOS springt hin.
 
+**Untertitel in anderen Sprachen.** Claude übersetzt deine Untertitel in acht Sprachen, du liest einmal drüber. Als Datei (SRT) lädst du sie bei YouTube, LinkedIn und Facebook mit hoch, für Instagram und TikTok blendet ContentOS sie unter deinen Untertiteln oder allein im Video ein. Kürzt du danach noch etwas, muss nur das Geänderte neu übersetzt werden. Auch die gesprochene Fassung gibt es als Datei.
+
+**Mehrere Anfänge testen.** Ob jemand bleibt, entscheidet sich in den ersten Sekunden. Unter „Mehr“ im Schnitt legst du bis zu vier Anfänge für dasselbe Video an: anderer Text im Bild, auf Wunsch ein anderer Satz zuerst. Claude schlägt welche vor. ContentOS speichert jede Fassung als eigene Datei, zum Beispiel für Test-Reels bei Instagram, und sagt dir unter „Ergebnis“, welcher Anfang vorn liegt und ob das schon verlässlich ist.
+
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 
 **Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
@@ -100,6 +104,12 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Freie Clips suchen.** Zu jeder Idee und an jeder Stelle suchst du direkt im Schnitt bei [Pexels](https://www.pexels.com) und [Pixabay](https://pixabay.com). Dafür brauchst du einmal einen eigenen, kostenlosen Schlüssel des Anbieters, er bleibt auf deinem Computer. An den Anbieter gehen nur deine Suchwörter. Der gewählte Clip wird in deinen Ordner kopiert, die Herkunft steht dabei.
 
 **Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zehn Geräusche sind eingebaut und im Browser berechnet, also frei von Rechten. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
+
+**Letzter Blick vor dem Posten.** ContentOS sieht und hört sich das fertige Video einmal an und sagt Bescheid, bevor es andere merken: kein oder leiser Ton, Stille am Anfang, schwarzes Bild, zu lang für Shorts, oder du hast den Schnitt danach noch geändert.
+
+**Bildschirm aufnehmen.** Zeig am Computer, wovon du sprichst: Tipp bei der Aufnahme auf „Bildschirm dazu“, dann laufen Kamera und Bildschirm gemeinsam. Im Schnitt liegt der Bildschirm oben und du darunter. Schneidest du etwas heraus, fehlt es in beiden. Ohne Kamera nimmst du „Nur Bildschirm und Stimme“.
+
+**Rauschen entfernen.** Lüfter, Rauschen und Brummen werden auf Wunsch leiser, leicht oder stark. Rauscht deine Aufnahme hörbar, schlägt ContentOS es von selbst vor. Gerechnet wird auf deinem Computer, die Aufnahme bleibt unverändert. Hall und laute Stimmen im Hintergrund bekommt es nicht weg.
 
 **Farben von selbst.** Ein Haken gleicht Helligkeit, Kontrast und Farbstich aus, damit Clips aus verschiedenen Räumen zusammenpassen.
 
@@ -187,6 +197,10 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
 | `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
+| `app/sprachen.js` | Untertitel als Datei und in anderen Sprachen |
+| `app/blick.js` | Prüft das fertige Video vor dem Posten |
+| `app/bildschirm.js` | Bildschirm aufnehmen |
+| `app/stimme.js` | Entfernt Rauschen aus der Stimme |
 | `app/vorbild.js` | Misst ein Beispielvideo und macht daraus eine Schnittvorlage |
 | `app/gesicht.js` | Findet das Gesicht in der Aufnahme |
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
@@ -210,6 +224,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `src/neues.js` | Fragt bei GitHub, ob es eine neue Version gibt |
 | `app/medien.js`, `src/medien.js` | Aufnahmen und fertige Videos als Dateien ablegen und wiederfinden |
 | `app/ears.js` | Spracherkennung |
+| `app/anfaenge.js` | Mehrere Anfänge für dasselbe Video testen |
 | `app/fassungen.js` | Fassungen im Schnitt merken und zurückholen |
 | `app/skriptcheck.js` | Skript-Check und eigenes Sprechtempo |
 | `app/bot.js` | Claude-Leiste in der App |

@@ -27,7 +27,7 @@ const Covers = (() => {
   async function ready() {
     await loading;
     for (const b of X.br) { const m = media(b); if (b.vol && m?.video && m.audio === null) m.audio = await Cut.sound(m.file) || undefined }
-    return all().filter(o => { const m = media(o.b); return !m || m.fehlt }).length;
+    return new Set(all().map(o => o.b).filter(b => { const m = media(b); return !m || m.fehlt })).size;
   }
 
   /* ---------- Hinzufügen ---------- */
@@ -58,10 +58,10 @@ const Covers = (() => {
   }
   const source = t => { const L = pl(), p = L[Cut.at(L, t)]; return p ? { s: p.s, t: +(p.a + clampN(t - p.at, 0, p.len - .01)).toFixed(3) } : { s: 0, t: 0 } };
   const tab = () => { X.tab = 'clips'; $$('[data-a="et"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === 'clips')) };
-  const show = b => { const o = all().find(o => o.b === b); if (o) seekTo(o.at + Math.min(.4, o.dur / 2)) };
+  const show = b => { const L = all().filter(o => o.b === b), o = L[0]; if (o && !L.some(o => X.t >= o.at && X.t < o.at + o.dur && b.mit)) seekTo(o.at + Math.min(.4, o.dur / 2)) };
 
   /* ---------- Vorschau ---------- */
-  const time = (o, t) => Math.min(o.m.dur - .02, (o.b.a || 0) + Math.max(0, t - o.at));
+  const time = (o, t) => Math.min(o.m.dur - .02, (o.a ?? o.b.a ?? 0) + Math.max(0, t - o.at));
   const pic = (E, t) => { const o = Cut.over(E, t); return !o ? null : o.m.img || (o.m.video.readyState > 1 ? o.m.video : null) };
   const seek = async (E, t) => { const o = Cut.over(E, t); if (o?.m.video) await Cut.seek(o.m.video, time(o, t)) };
   // Beim Abspielen läuft der Clip selbst mit. Der nächste wartet schon an seiner ersten Stelle
@@ -70,15 +70,15 @@ const Covers = (() => {
     const o = Cut.over(E, t); if (o !== now) { if (now?.m.video && now.m !== o?.m) now.m.video.pause(); now = o;
       if (o?.m.video) { const v = o.m.video; v.muted = !o.b.vol; v.volume = clampN(o.b.vol || 0, 0, 1); v.playbackRate = spd(); if (Math.abs(v.currentTime - time(o, t)) > .08) v.currentTime = time(o, t); v.play().catch(() => {}) } }
     else if (o?.m.video && !o.m.video.seeking && Math.abs(o.m.video.currentTime - time(o, t)) > .3) o.m.video.currentTime = time(o, t);
-    const n = E.bro.find(q => q.at > t); if (n !== next) { next = n; if (n?.m.video && n.m !== o?.m) n.m.video.currentTime = n.b.a || 0 }
+    const n = E.bro.find(q => q.at > t); if (n !== next) { next = n; if (n?.m.video && n.m !== o?.m) n.m.video.currentTime = n.a ?? n.b.a ?? 0 }
   }
   function stop() { now = next = null; for (const m of X.bm.values()) if (m.video) { m.video.pause(); m.video.muted = true } }
 
   /* ---------- Spur in der Zeitleiste ---------- */
   // Ein Clip reicht vom ersten bis zum letzten Moment, den er bedeckt, auch über rausgeschnittene Stellen hinweg
-  const spans = () => { const T = Cut.total(pl()); return all().map(o => ({ ...o, g0: toSrc(o.at + .002), g1: toSrc(Math.min(T, o.at + o.dur) - .002) })).map(o => o.g1 < o.g0 ? { ...o, g1: o.g0 + o.dur } : o) };
+  const spans = () => { const T = Cut.total(pl()); return all().map(o => ({ ...o, g0: toSrc(o.at + .002), g1: toSrc(Math.min(T, o.at + o.dur) - .002) })).map(o => o.g1 < o.g0 ? { ...o, g1: o.g0 + o.dur } : o).reduce((L, o) => { const q = o.b.mit && L.find(q => q.b === o.b); if (q) { q.g0 = Math.min(q.g0, o.g0); q.g1 = Math.max(q.g1, o.g1) } else L.push(o); return L }, []) };
   function lane(c, { k, x0, x1, main, dim, ink }) {
-    for (const { b, g0, g1 } of X.br.length ? spans() : []) {
+    for (const { b, g0, g1 } of X.br.length ? spans().sort((a, b) => !!b.b.mit - !!a.b.mit) : []) {
       const x = g0 * k, w = Math.max(8, (g1 - g0) * k), on = b.id === X.selB; if (x > x1 || x + w < x0) continue;
       c.fillStyle = on ? main : dim; c.beginPath(); c.roundRect(x, GL + 1, w, GL - 4, 6); c.fill(); if (!on) { c.strokeStyle = ink; c.globalAlpha = .5; c.lineWidth = 1; c.stroke(); c.globalAlpha = 1 }
       c.save(); c.beginPath(); c.rect(x + 4, GL, w - 8, GL); c.clip(); c.fillStyle = Motion.on(hex(on ? main : toHex(dim), '#333333')); c.fillText(b.name, Math.max(x + 7, x0 + 4), GL * 1.5); c.restore();
@@ -87,8 +87,9 @@ const Covers = (() => {
   const toOut = g => { const L = pl(), B = tape(); for (const p of L) { const a = toTape(p.s, p.a, p.a + .002, B); if (g < a) return p.at; if (g <= a + p.len) return p.at + g - a } return Cut.total(L) };
   let drag = null;
   function grab(e, cv, r, g, tol) {
-    const q = spans().reverse().find(q => g >= q.g0 - tol && g <= q.g1 + tol); X.selB = q?.b.id || null; X.selO = null;
-    if (q) { tab(); drag = { b: q.b, at: q.at, from: toOut(g), end: Math.abs(g - q.g1) < tol * 1.4, r, T: srcTotal(), x: e.clientX, d: q.b.d, s: snap() }; cv.setPointerCapture(e.pointerId); show(q.b) }
+    const q = spans().sort((a, b) => !!b.b.mit - !!a.b.mit).reverse().find(q => g >= q.g0 - tol && g <= q.g1 + tol); X.selB = q?.b.id || null; X.selO = null;
+    if (q?.b.mit) { tab(); seekTo(toOut(g)) }
+    else if (q) { tab(); drag = { b: q.b, at: q.at, from: toOut(g), end: Math.abs(g - q.g1) < tol * 1.4, r, T: srcTotal(), x: e.clientX, d: q.b.d, s: snap() }; cv.setPointerCapture(e.pointerId); show(q.b) }
     edPanel(); drawWave();
   }
   const room = b => Math.min(Edit.BMAX, b.kind === 'video' && b.len ? b.len - (b.a || 0) : Edit.BMAX);
@@ -108,17 +109,17 @@ const Covers = (() => {
     return `<div class="head"><h3>${esc(b.name)}</h3><button data-a="brsel" data-id="">Fertig</button></div>${m?.fehlt ? `<p class="note">Diese Datei liegt nicht auf diesem Gerät. Nimm den Clip heraus und füg ihn neu hinzu.</p>` : ''}
     ${b.q?.page ? `<p class="small sub">Von <a href="${esc(b.q.byUrl || b.q.page)}" target="_blank" rel="noopener">${esc(b.q.by || 'unbekannt')}</a> auf <a href="${esc(b.q.page)}" target="_blank" rel="noopener">${esc(b.q.site)}</a></p>` : ''}
     <div class="tpls three">${Object.entries(Edit.HOW).map(([k, n]) => `<button data-a="brhow" data-id="${k}" aria-pressed="${b.how === k}">${n}</button>`).join('')}</div>
-    <label class="f">Sekunden<input type="number" data-br="d" min="0.5" max="${nfix(room(b))}" step="0.1" value="${nfix(b.d)}"></label>
+    ${b.mit ? `<p class="small sub">Läuft genau mit deiner Aufnahme mit. Schneidest du etwas heraus, fehlt es hier auch.</p><div class="row"><button data-a="brsplit">Hier teilen</button><button class="danger" data-a="brdel" data-id="${esc(b.id)}">Entfernen</button></div><p class="small sub">Teil ihn am Zeiger, wenn du zwischendurch nur dich zeigen willst.</p>` : `<label class="f">Sekunden<input type="number" data-br="d" min="0.5" max="${nfix(room(b))}" step="0.1" value="${nfix(b.d)}"></label>
     ${video && b.len > 1 ? slider(b, 'a', 'Clip beginnt bei', 0, nfix(Math.max(0, b.len - .5)), .1, 0) : ''}${b.how === 'ganz' || b.how === 'halb' && !video ? '' : slider(b, 'fx', 'Links oder rechts', 0, 1, .01, .5) + slider(b, 'fy', 'Oben oder unten', 0, 1, .01, .5)}
     <label class="row nowrap ck"><input type="checkbox" data-br="move"${b.move ? ' checked' : ''}> Langsam näher kommen</label>${video ? slider(b, 'vol', 'Ton des Clips', 0, 1, .05, 0) : ''}
-    <div class="row"><button data-a="brhere">An den Zeiger setzen</button><button class="danger" data-a="brdel" data-id="${esc(b.id)}">Entfernen</button></div>`;
+    <div class="row"><button data-a="brhere">An den Zeiger setzen</button><button class="danger" data-a="brdel" data-id="${esc(b.id)}">Entfernen</button></div>`}`;
   };
   const nfix = v => +Number(v).toFixed(1);
   const panel = () => {
     const b = sel(); if (b) return form(b); const P = all();
     return `<p>Zeig, wovon du sprichst: Leg Videos oder Bilder über dein Video. Deine Stimme und die Untertitel laufen weiter.</p>
     <div class="row"><button class="pri" data-a="bradd">Clip oder Bild wählen</button>${window.LOCAL ? '<button data-a="fcopen">Freie Clips suchen</button>' : ''}<span class="sub small">Beginnt bei <span id="gat" class="num">${mm(X.t)}</span></span></div><p id="brmsg" class="small" role="status"></p>
-    ${X.br.length ? `<div class="ovl">${X.br.map(b => { const o = P.find(o => o.b === b), m = media(b); return `<div><button data-a="brsel" data-id="${esc(b.id)}"><b>${esc(b.name)}</b><small>${m?.fehlt ? 'Fehlt auf diesem Gerät' : `${secs(o ? o.dur / spd() : b.d)}, ${esc(Edit.HOW[b.how] || '')}`}</small></button><span class="num sub small">${o ? mm(o.at) : 'raus'}</span><button class="icon" data-a="brdel" data-id="${esc(b.id)}" aria-label="Entfernen">${icon('M6 6l12 12M18 6L6 18', 18)}</button></div>` }).join('')}</div>` : `<p class="small sub">Noch genauer geht es im Text: Markier dort Wörter und tipp auf „Clip hier“. Dann liegt der Clip genau über diesen Wörtern.</p>`}
+    ${X.br.length ? `<div class="ovl">${X.br.map(b => { const o = P.find(o => o.b === b), m = media(b); return `<div><button data-a="brsel" data-id="${esc(b.id)}"><b>${esc(b.name)}</b><small>${m?.fehlt ? 'Fehlt auf diesem Gerät' : `${secs(o ? P.filter(o => o.b === b).reduce((a, o) => a + o.dur, 0) / spd() : b.d)}, ${esc(Edit.HOW[b.how] || '')}`}</small></button><span class="num sub small">${o ? mm(o.at) : 'raus'}</span><button class="icon" data-a="brdel" data-id="${esc(b.id)}" aria-label="Entfernen">${icon('M6 6l12 12M18 6L6 18', 18)}</button></div>` }).join('')}</div>` : `<p class="small sub">Noch genauer geht es im Text: Markier dort Wörter und tipp auf „Clip hier“. Dann liegt der Clip genau über diesen Wörtern.</p>`}
     ${Hilfe.ideas()}
     <p class="small sub">Die Dateien werden in deinen ContentOS-Ordner kopiert und nirgends hochgeladen.</p>`;
   };
@@ -129,7 +130,7 @@ const Covers = (() => {
     const o = t.closest('.rg')?.querySelector('output'); if (o) o.textContent = num(k, b[k]);
     X.env = null; if (k === 'a') show(b); else paint(); return true;
   }
-  return { placed, load, ready, pick, take: (to, file, src) => { target = to; return add([file], src) }, pic, seek, run, stop, lane, grab, panel, input, sel, show };
+  return { placed, load, ready, pick, take: (to, file, src) => { target = to; return add([file], src) }, pic, seek, run, stop, lane, grab, panel, input, sel, show, source };
 })();
 EP.clips = () => Covers.panel();
 Object.assign(EA, {
@@ -138,6 +139,7 @@ Object.assign(EA, {
   brword: () => { if (!X.selW) return; const [i, j] = X.selW, W = X.words.slice(i, j + 1).filter(w => Edit.kept(X.segs, w)); if (!W.length) return toast('Diese Stelle ist rausgeschnitten.'); const L = pl(), a = { s: W[0].s, t: +Math.max(0, W[0].a - .05).toFixed(3) }, x = Edit.spot(a, L), z = Edit.spot({ s: W.at(-1).s, t: W.at(-1).b - .02 }, L); Covers.pick({ ...a, d: x != null && z != null ? Math.max(.8, z - x + .1) : undefined }) },
   brsel: id => { X.selB = id || null; X.selO = null; pause(); edPanel(); drawWave(); const b = Covers.sel(); if (b) Covers.show(b) },
   brhow: id => { change(() => Covers.sel().how = id); edDraw() },
+  brsplit: () => { const b = Covers.sel(), c = Covers.source(X.t); if (!b || c.s !== b.s || c.t < b.t + .3 || c.t > b.t + b.d - .3) return toast('Stell den Zeiger auf eine Stelle mitten im Clip.'); change(() => { const n = { ...Edit.part(b, c.t, b.t + b.d), id: uid() }; Object.assign(b, Edit.part(b, b.t, c.t)); X.br.splice(X.br.indexOf(b) + 1, 0, n); X.selB = n.id }); edDraw(); toast('Geteilt. Der hintere Teil ist gewählt.', 'Rückgängig', cutBack()) },
   brhere: () => { change(() => { Object.assign(Covers.sel(), here()); X.br.sort((a, b) => a.s - b.s || a.t - b.t) }); edDraw() },
   brdel: id => { change(() => { X.br = X.br.filter(b => b.id !== id); X.selB = null }); edDraw(); toast('Clip entfernt', 'Rückgängig', cutBack()) }
 });

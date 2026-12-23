@@ -16,6 +16,8 @@ let s = ''; process.stdin.on('data', d => s += d).on('end', () => {
   if (t.includes('allerersten Post')) return out(JSON.stringify([1, 2, 3].map(i => ({ titel: `Erste Idee ${i}`, hook: 'Schau dir das an', thema: 'Fragen', format: 'drei', warum: 'Kurz' }))));
   if (t.includes('5 Ideen')) return out('Hier:\n```json\n' + JSON.stringify([1, 2].map(i => ({ titel: `Idee ${i} vom Test`, hook: 'Das glaubt dir keiner', thema: 'Alltag', format: 'drei', warum: 'Kurz' }))) + '\n```');
   if (t.includes('Du schneidest')) return out(JSON.stringify({ remove: [[5, 6]], strong: [4], graphics: [{ at: 8, tpl: 'hook', mode: 'ueber', d: 3, v: { text: 'Heute fange ich an', mark: 'Heute' } }, { at: 999, tpl: 'zahl', v: {} }], hook: '', warum: 'Doppelten Satz gekürzt' }));
+  if (t.includes('Anfänge gegeneinander')) return out(JSON.stringify({ anfaenge: [{ text: 'Kennst du das?', satz: 1 }, { text: '', satz: 0 }, { text: 'Das Ergebnis zuerst', satz: 99 }] }));
+  if (t.includes('Übersetze die Untertitel')) return out(JSON.stringify({ zeilen: JSON.parse(t.match(/Zeilen:\n(\[.*\])/)[1]).map(x => 'EN ' + x) }));
   if (t.includes('Grafikvorlage')) return out(JSON.stringify({ tpl: 'vergleich', v: { left: 'Vorher', right: 'Jetzt', items: '2 Stunden | 10 Minuten' } }));
   out('Antwort mit Umlauten: äöüß');
 });
