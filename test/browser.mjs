@@ -12,6 +12,7 @@ import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { fakeSupabase } from './falsches-supabase.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(work, 'daten'), tone = path.join(work, 'stimme.wav');
@@ -30,9 +31,12 @@ async function until(what, get, right, ms = 8000) {
   assert.fail(`${what}. Zuletzt: ${JSON.stringify(v)?.slice(0, 400)}`);
 }
 const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
-const start = async () => {
-  server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js') }, stdio: ['ignore', 'pipe', 'inherit'] });
+const free = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
+const start = async () => { server = await launch(data, port) };
+const launch = async (data, port) => {
+  const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js') }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
+  return server;
 };
 const visit = async (context, hash = '') => {
   const p = await context.newPage(); p.setDefaultTimeout(15000);
@@ -62,7 +66,7 @@ function zipOf(files) {
 
 before(async () => {
   voice(tone);
-  port = await new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
+  port = await free();
   await start();
   browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
   page = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', acceptDownloads: true }));
@@ -110,6 +114,9 @@ test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemel
   await page.fill('#p-title', 'Neuer Titel'); await claude('update_post', { id, caption: 'Text von Claude' });
   const p = await until('Titel nicht gespeichert', () => read('posts', id), p => p.title === 'Neuer Titel'); assert.equal(p.caption, 'Text von Claude');
   await until('Text von Claude nicht im Feld', () => page.inputValue('#p-caption'), v => v === 'Text von Claude');
+  // Zwei Abschnitte desselben Skripts
+  await stage('skript'); const beats = (await read('posts', id)).beats.map(b => ({ name: b.k, text: b.x })); beats[2].text = 'Abschnitt von Claude'; await page.fill('#b-1', 'Abschnitt von mir'); await claude('update_post', { id, beats });
+  await until('Skript nicht zusammengeführt', () => read('posts', id), p => p.beats[1].x === 'Abschnitt von mir' && p.beats[2].x === 'Abschnitt von Claude'); await until('Abschnitt von Claude nicht im Feld', () => page.inputValue('#b-2'), v => v === 'Abschnitt von Claude'); await stage('posten');
   await page.fill('#p-caption', 'Meine Fassung'); await claude('update_post', { id, caption: 'Andere Fassung' });
   await page.click('#toast button:has-text("Andere nehmen")');
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
@@ -330,4 +337,27 @@ test('Claude ist da, aber nicht angemeldet: Anleitung statt Fehlermeldung, nach 
   await reset('0'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('.sets [data-a="lsetup"]');
   assert.match(await page.textContent('#dlg .lead'), /fehlt nur noch die Anmeldung/); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg .note');
   await reset('1'); await page.click('[data-a="lcheck"]'); await page.waitForSelector('#dlg h1:has-text("Claude ist bereit")');
+});
+
+test('Konto: auf zwei Geräten anmelden, Inhalte erscheinen, dasselbe Feld geändert führt zu einer Frage', async t => {
+  const S = await fakeSupabase(), port2 = await free(), other = await launch(path.join(work, 'geraet2'), port2), ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'de-DE' });
+  t.after(async () => { await ctx.close(); const end = new Promise(r => other.once('exit', r)); other.kill(); await end; S.close() }); S.user('ich@test.de', 'geheim');
+  const { gespeichert } = await claude('save_project', { name: 'Unterwegs' }), [{ id }] = (await claude('create_posts', { project: gespeichert, posts: [{ title: 'Auf zwei Geräten' }] })).angelegt;
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('#kontop [data-a="klogin"]');
+  await page.fill('#ko-url', S.url); await page.fill('#ko-key', 'sb_secret_nein'); await page.fill('#ko-mail', 'ich@test.de'); await page.fill('#ko-pw', 'geheim'); await page.click('#dlg button.pri.big'); await page.waitForSelector('#ko-msg:has-text("geheime Schlüssel")');
+  await page.fill('#ko-key', S.key); await page.click('#dlg button.pri.big'); await page.waitForSelector('#dlg h1:has-text("Abgleich starten")'); assert.equal(S.data.size, 0, 'Vor dem Start darf nichts hochgeladen sein'); await page.click('[data-a="kstart"]');
+  await page.waitForSelector('#kontobtn.ok'); const mine = await posts(); assert.equal([...S.data.values()].filter(r => r.col === 'posts').length, mine.length);
+  await page.click('#kontop [data-a="kcode"]'); const code = await page.textContent('#dlg .cmdbox code'); await page.click('#dlg [data-a="closedlg"]');
+  // Zweites Gerät: frisch installiert, Code einfügen, Passwort eingeben
+  const two = await ctx.newPage(); two.setDefaultTimeout(15000); two.on('pageerror', e => errors.push(e.message)); await two.goto(`http://localhost:${port2}/`); await two.click('.setin [data-a="konto"]');
+  await two.fill('#ko-url', code); assert.equal(await two.inputValue('#ko-mail'), 'ich@test.de'); await two.fill('#ko-pw', 'geheim'); await two.click('#dlg button.pri.big'); await two.click('[data-a="kstart"]'); await two.waitForSelector('.today-v');
+  const read2 = async id => (await fetch(`http://localhost:${port2}/api/db/posts/${id}`, { headers: { 'X-ContentOS': '1' } })).json(); assert.equal((await read2(id)).title, 'Auf zwei Geräten');
+  // Beide ändern den Titel, bevor sie sich abgleichen. meet: nicht auf den nächsten Takt warten
+  const meet = async () => { for (const p of [port, port2, port]) await fetch(`http://localhost:${p}/api/konto/jetzt`, { method: 'POST', headers: { 'X-ContentOS': '1' }, body: '{}' }) };
+  await until('Zweites Gerät nicht fertig', () => two.getAttribute('#kontobtn', 'class'), c => c === 'ok'); await until('Alles hochgeladen', () => page.getAttribute('#kontobtn', 'class'), c => c === 'ok');
+  await two.goto(`http://localhost:${port2}/#p-${id}`); await two.click('[data-a="stage"][data-id="posten"]:visible >> nth=0'); await two.fill('#p-title', 'Vom zweiten Gerät'); await until('Titel nicht gespeichert', () => read2(id), p => p.title === 'Vom zweiten Gerät');
+  await claude('update_post', { id, title: 'Vom ersten Gerät', caption: 'Nebenbei' }); await meet(); await until('Frage erscheint nicht', async () => [await page.getAttribute('#kontobtn', 'class'), await two.getAttribute('#kontobtn', 'class')], l => l.includes('warn'), 40000);
+  const asks = (await page.getAttribute('#kontobtn', 'class')) === 'warn' ? page : two; await asks.click('#kontobtn'); await asks.waitForSelector('.kstreit'); assert.match(await asks.textContent('.kstreit'), /Vom ersten Gerät/); await asks.click('.kstreit .kduo > div:has-text("Vom zweiten Gerät") button'); await until('Frage noch offen', () => asks.locator('#kontobtn.warn').count(), c => !c); await meet();
+  for (const f of [() => read('posts', id), () => read2(id)]) { const p = await until('Wahl nicht übernommen', f, p => p.title === 'Vom zweiten Gerät' && p.caption === 'Nebenbei', 40000); assert.ok(p) }
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#mehr`); await page.click('[data-a="kaus"]'); await page.click('[data-a="kaus"]'); await page.waitForSelector('#kontop [data-a="ksetup"]'); assert.equal((await posts()).length, mine.length);
 });

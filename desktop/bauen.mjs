@@ -4,7 +4,7 @@ export default {
   appId: 'de.contentos.app',
   productName: 'ContentOS',
   directories: { app: '..', output: 'fertig', buildResources: 'build' },
-  files: ['package.json', 'app/**/*', 'src/**/*', 'desktop/main.js'],
+  files: ['package.json', 'app/**/*', 'src/**/*', 'supabase/schema.sql', 'desktop/main.js'],
   extraMetadata: { main: 'desktop/main.js' },
   // Die Dateien bleiben einzeln lesbar, damit Claude src/mcp.js direkt starten kann
   asar: false,

@@ -93,7 +93,7 @@ async function del(col,id){
 const FIELD={title:"den Titel",hook:"den ersten Satz",beats:"das Skript",caption:"den Text",caps:"die Texte pro Kanal",tags:"die Hashtags",date:"das Datum",status:"den Status",edit:"den Schnitt",shots:"die Aufnahmeliste",metrics:"die Zahlen",learn:"die Erkenntnisse"};
 function clash(col,id,list){
   const what=[...new Set(list.map(x=>FIELD[x.field]||"einen Eintrag"))].join(" und ");
-  toast(`Claude oder ein anderes Fenster hat gleichzeitig ${what} geändert. Deine Fassung gilt.`,"Andere nehmen",()=>{
+  toast(`An anderer Stelle wurde gleichzeitig ${what} geändert. Deine Fassung gilt.`,"Andere nehmen",()=>{
     const o=S[col][id];if(!o)return;
     for(const x of list)if(x.other===null)delete o[x.field];else o[x.field]=plain(x.other);
     save(col,o);refresh(col,id);

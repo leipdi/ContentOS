@@ -82,6 +82,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
+**Auf mehreren Geräten.** Mit einem eigenen, kostenlosen Supabase-Projekt siehst du dieselben Projekte, Posts und Schnitte auf all deinen Computern. Ohne Internet arbeitest du weiter, später wird nachgeholt. Haben zwei Geräte dasselbe geändert, fragt ContentOS dich.
+
 ### Spracherkennung
 
 Beim ersten Mal lädt der Browser einmalig das Modell Whisper von Hugging Face, etwa 0,6 GB. Danach läuft alles auf deinem Computer und auch ohne Internet. Dein Ton wird nirgends hingeschickt. Schnell ist es mit Chrome oder Edge und einer normalen Grafikkarte, zum Beispiel auf jedem Mac mit Apple-Chip. Ohne sie nimmt ContentOS ein kleineres Modell, das langsamer ist und etwas mehr Fehler macht.
@@ -107,6 +109,12 @@ claude mcp add contentos --scope user -- node /Pfad/zu/ContentOS/src/mcp.js
 ```
 
 Andere Programme mit MCP erreichen ContentOS unter `http://localhost:4870/mcp`, solange es läuft.
+
+## Mehrere Geräte verbinden
+
+Freiwillig. In ContentOS: **Einstellungen**, **Konto und Geräte**, **Einrichten**. Die Anleitung führt dich einmal durch die Einrichtung bei [Supabase](https://supabase.com). Auf jedem weiteren Computer fügst du nur den Verbindungscode ein und gibst dein Passwort ein.
+
+Jeder verwaltet sein eigenes Supabase-Projekt, es gibt keinen gemeinsamen Dienst. Das kostenlose Projekt schläft nach einer Woche ohne Nutzung ein, ContentOS sagt dir dann, was zu tun ist. Wie der Abgleich arbeitet und wer was sehen kann, steht in [docs/ABGLEICH.md](docs/ABGLEICH.md).
 
 ## Wo liegen meine Inhalte?
 
@@ -141,6 +149,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
 | `src/store.js` | Dateien lesen und schreiben, Verlauf, Papierkorb |
 | `src/claude.js` | Startet Claude Code für die Knöpfe, ohne Zugriff auf deine Dateien |
+| `src/sync.js`, `src/cloud.js`, `app/konto.js`, `supabase` | Konto und Abgleich zwischen Geräten |
 | `src/mcp.js` | MCP-Server mit den Werkzeugen für Claude |
 | `test` | `npm test` für Server und Regeln, `browser.mjs` für die wichtigsten Wege in einem echten Chrome, dazu `sprache.mjs` für den ganzen Weg auf einem echten Mac |
 | `test/desktop.mjs` | Prüft die installierte Windows-App |
