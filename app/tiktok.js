@@ -7,7 +7,7 @@ window.TIKTOK = (() => {
   const WHY = {
     no_app: 'Es fehlen noch die Schlüssel deiner TikTok-App.', bad_app: 'TikTok erkennt Client key und Client secret nicht an. Kopier beide noch einmal aus der Sandbox, nicht aus „Production“.',
     masked: 'Kopiert wurden nur Platzhalter, nicht der Schlüssel selbst. Blende ihn bei TikTok zuerst ein oder nimm den Knopf zum Kopieren daneben.', key_format: 'Der Client key ist unvollständig oder enthält Zeichen, die dort nicht hingehören. Kopier ihn noch einmal. An TikTok wurde noch nichts geschickt.', secret_format: 'Das Client secret ist unvollständig oder enthält Zeichen, die dort nicht hingehören. Kopier es noch einmal. An TikTok wurde noch nichts geschickt.', same_keys: 'In beiden Feldern steht dasselbe. Client key und Client secret sind zwei verschiedene Werte.',
-    signed_out: 'Deine Anmeldung bei TikTok ist abgelaufen. Verbinde TikTok neu.', denied: 'Du hast die Anmeldung bei TikTok abgebrochen.', stale: 'Die Anmeldung hat zu lange gedauert. Versuch es noch einmal.', login: 'TikTok hat die Anmeldung abgelehnt. Prüf, ob dein Konto in der Sandbox unter „Target users“ steht.',
+    signed_out: 'Deine Anmeldung bei TikTok ist abgelaufen. Verbinde TikTok neu.', denied: 'Du hast die Anmeldung bei TikTok abgebrochen.', stale: 'Die Anmeldung hat zu lange gedauert. Versuch es noch einmal.', login: 'TikTok hat die Anmeldung nicht abgeschlossen. Prüf in der Sandbox, ob das Konto unter „Target users“ steht, die Redirect URI genau stimmt und alle Änderungen mit „Apply changes“ übernommen sind.',
     scope: 'Dafür fehlt die Erlaubnis. Verbinde TikTok neu und lass dabei alle Schalter an.', offline: 'Keine Verbindung zu TikTok. Prüf dein Internet und versuch es noch einmal.', unavailable: 'TikTok antwortet gerade nicht richtig. Versuch es später noch einmal.', busy: 'Gerade waren es zu viele Anfragen. Warte eine Minute.',
     full: 'Bei TikTok warten schon fünf Entwürfe aus den letzten 24 Stunden, mehr erlaubt TikTok nicht. Veröffentliche einen davon oder warte bis morgen.', banned: 'TikTok lässt dieses Konto gerade nichts posten.', format: 'TikTok nimmt nur MP4, MOV und WebM.', too_large: 'Das Video ist zu groß. TikTok nimmt höchstens 4 GB.', empty: 'Das Video kam nicht vollständig an. Versuch es noch einmal.', upload: 'TikTok hat das Video nicht angenommen. Versuch es noch einmal.', refused: 'TikTok hat die Anfrage abgelehnt.'
   };
@@ -44,7 +44,7 @@ window.TIKTOK = (() => {
   // Die Adresse zum Anmelden vorher holen: Ein echter Link wird nie als Pop-up blockiert
   async function connect() {
     try { link = (await api('/beginnen', {})).url } catch (e) { return e?.code === 'tiktok_no_app' ? setup() : toast(why(e)) }
-    sheet('Bei TikTok anmelden', `<p class="lead">TikTok öffnet sich im Browser. Melde dich mit dem Konto für „${esc(P().name)}“ an und lass alle Schalter an. Ist dort noch ein anderes Konto angemeldet, melde dich auf tiktok.com zuerst um. Dein Passwort sieht ContentOS nicht.</p><div><a class="btn pri big" id="tt-go" href="${esc(link)}" target="_blank" rel="noopener">TikTok öffnen</a></div><p id="tt-msg" class="sub" role="status">Danach geht es hier von selbst weiter.</p>`); openSheet = true;
+    sheet('Bei TikTok anmelden', `<p class="lead">TikTok öffnet sich im Browser. Melde dich mit dem Konto für „${esc(P().name)}“ an und lass alle Schalter an. Ist dort noch ein anderes Konto angemeldet, melde dich auf tiktok.com zuerst um. Dein Passwort sieht ContentOS nicht.</p><div><a class="btn pri big" id="tt-go" href="${esc(link)}" target="_blank" rel="noopener">TikTok öffnen</a> <button data-a="ttcopy">Link kopieren</button></div><p id="tt-msg" class="sub" role="status">Danach geht es hier von selbst weiter.</p><p class="small sub">Zeigt TikTok eine Fehlerseite wie „Page not available“, kopier den Link und öffne ihn auf diesem Computer in Chrome ohne Werbeblocker. Er gilt einmal und 15 Minuten lang.</p>`); openSheet = true;
   }
   // Der Server meldet, dass der Browser von TikTok zurück ist
   async function back() {
@@ -94,7 +94,8 @@ window.TIKTOK = (() => {
     } catch (e) { if (/signed_out/.test(e?.code)) load(id); toast(why(e)) } finally { over() }
   }
 
-  Object.assign(MORE.click, { ttsetup: setup, ttconnect: connect, ttget: (_, b) => get(b), ttdraft: draft,
+  Object.assign(MORE.click, { ttsetup: setup, ttconnect: connect,
+    ttcopy: async () => { try { await navigator.clipboard.writeText(link); toast('Link kopiert. Füg ihn oben in die Adresszeile des anderen Browsers ein.') } catch { toast('Kopieren ging nicht. Klick mit der rechten Maustaste auf „TikTok öffnen“ und kopier dort die Adresse.') } }, ttget: (_, b) => get(b), ttdraft: draft,
     ttleave: async (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Deine Zahlen bleiben hier'; return } try { T[pid()] = await api('/trennen', {}); paint(); toast('TikTok ist getrennt') } catch (e) { toast(why(e)) } } });
   MORE.submit.ttkeys = async (f, b) => { const m = $('#tt-msg'); b.disabled = true; m.hidden = true; try { T[pid()] = await api('/einrichten', { key: f.key.value, secret: f.secret.value }); paint(); await connect() } catch (e) { m.textContent = why(e); m.hidden = false } finally { b.disabled = false } };
   return { panel, back, load, auto, fetchButton, note, button };
