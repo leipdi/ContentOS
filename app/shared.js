@@ -75,4 +75,6 @@ kino:{name:"Kino",use:"Schwarze Balken, feine Schrift, gedeckte Farben",E:{feel:
 karaoke:{name:"Mitlesen",use:"Die Farbe läuft mit der Stimme durch den Satz",E:{feel:"federnd",pause:.4,sens:.5,zoom:true,push:false,hit:true,capStyle:"karaoke",capSize:78,capMax:4,capY:.68,capUp:false,grade:"natur",bar:false}},
 zettel:{name:"Handgemacht",use:"Jedes Wort klebt als Streifen im Bild, Grafiken wackeln wie von Hand",E:{feel:"hand",pause:.35,sens:.5,zoom:true,push:false,hit:false,capStyle:"etikett",capSize:74,capMax:4,capY:.68,capUp:false,grade:"natur",bar:false}}};
 // Übergänge zwischen zwei Clips im Schnitt
-const TURNS={hart:"Harter Schnitt",zoom:"Zoom",schwenk:"Schwenk",flaeche:"Farbfläche",kreis:"Kreis",blitz:"Blitz",blende:"Abblenden"};
+const TURNS={hart:"Harter Schnitt",zoom:"Zoom",schwenk:"Schwenk",flaeche:"Farbfläche",kreis:"Kreis",blitz:"Blitz",blende:"Abblenden",unscharf:"Unschärfe",dreh:"Drehung",stoerung:"Bildstörung",licht:"Lichtstreif"};
+// Geräusche, die ContentOS selbst berechnet (sfx.js), mit einem Hinweis für Claude, wofür sie taugen
+const SOUNDS={wusch:["Wusch","schneller Wechsel, Bewegung"],plopp:["Plopp","etwas erscheint, ein Punkt einer Aufzählung"],ding:["Ding","Lösung, gute Nachricht"],tick:["Tick","kleine Betonung"],zaehler:["Zähler","eine Zahl wächst"],tippen:["Tippen","Nachricht, Suche, Schreiben"],bumm:["Bumm","schwere Aussage, Wendepunkt"],anlauf:["Anlauf","Spannung direkt vor einer Auflösung"],klick:["Kamera","Foto, Beispiel, Beweis"],falsch:["Falsch","Fehler, Irrtum, schlechtes Beispiel"]};

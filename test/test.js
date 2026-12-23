@@ -311,6 +311,19 @@ test('Schnittvorlage: Tempo, Zoom, Untertitel und Rand werden richtig gemessen, 
   const all = Edit.styles(STYLES, [{ id: 'v-1', name: 'Schnell', rules: 'Kurz.', E: { beat: 2, zoom: true } }]), r = Edit.direct({ words, segs: [{ s: 0, a: 0, b: 12, on: true }], E: { bar: true } }, { style: 'v-1' }, { GFX, STYLES: all, id: () => 'n' }); assert.deepEqual([r.log.length, r.edit.E.beat, r.edit.E.style], [0, 2, 'v-1']); assert.equal(Edit.direct(r.edit, { style: 'ruhig' }, { GFX, STYLES: all, id: () => 'n' }).edit.E.beat, 0);
 });
 
+test('Geräusche, Ideen für Clips und automatische Farben', async () => {
+  const { Edit, GFX, STYLES, SOUNDS } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)); let n = 0; const id = () => 'n' + n++, words = Array.from({ length: 20 }, (_, i) => ({ w: i % 5 === 4 ? 'Ende.' : 'wort', s: 0, a: i, b: i + .8, ...(i % 4 === 1 ? { k: 1 } : {}) }));
+  const ed = { words, segs: [{ s: 0, a: 0, b: 15, on: true }, { s: 0, a: 15, b: 20, on: false }], E: {} }, go = (e, d) => Edit.direct(e, d, { GFX, STYLES, id });
+  let r = go(ed, { sounds: [{ at: 3, k: 'plopp' }, { at: 3, k: 'ding' }, { at: 17, k: 'ding' }, { at: 5, k: 'quak' }, { at: 6, k: 'anlauf' }], ideas: [{ at: 7, to: 9, text: 'Hand schreibt', q: 'writing' }, { at: 8, to: 10, text: 'liegt darauf' }, { at: 18, to: 19, text: 'raus' }, { at: 2, to: 1, text: 'falsch herum' }] });
+  assert.deepEqual(J(r.edit.snd).map(o => [o.k, o.t]), [['plopp', 2.97], ['anlauf', 4.85]]); assert.deepEqual(J(r.edit.idea).map(o => [o.text, o.t, o.d, o.q]), [['Hand schreibt', 6.95, 2.9, 'writing']]); assert.equal(r.log.length, 6);
+  r = go(r.edit, { sounds: [{ at: 10, k: 'bumm' }], clearSounds: true, ideas: [] }); assert.deepEqual([J(r.edit.snd).map(o => o.k), r.edit.idea], [['bumm'], undefined]); assert.equal(go(r.edit, { clearSounds: true }).edit.snd, undefined);
+  const A = J(Edit.autoSounds(ed)); assert.deepEqual(A.map(x => x.at), [1, 5, 9, 13]); assert.equal(A[0].k, 'bumm'); assert.ok(A.every(x => SOUNDS[x.k])); assert.deepEqual(J(Edit.autoSounds({ ...ed, ov: [{ s: 0, t: 5, d: 2, snd: 'ding' }] })).map(x => x.at), [1, 9, 13]);
+  // Ein dunkles, blaues und ein helles Bild kommen sich näher, ein gutes bleibt fast, wie es ist
+  const dark = J(Edit.tune({ lo: .02, hi: .5, mid: .2, sat: .2, rgb: [.15, .2, .3] })), light = J(Edit.tune({ lo: .3, hi: 1, mid: .75, sat: .3, rgb: [.75, .74, .73] })), good = J(Edit.tune({ lo: .05, hi: .92, mid: .46, sat: .34, rgb: [.5, .46, .43] }));
+  assert.ok(dark.b > 1.2 && dark.rgb[2] < dark.rgb[0]); assert.ok(light.b < .92 && !light.rgb); assert.ok(Math.abs(good.b - 1) < .02 && good.c < 1.03 && Math.abs(good.s - 1) < .02 && !good.rgb);
+  const k = Edit.clip({ ...ed, snd: [{ id: 'a', s: 0, t: 1, k: 'ding' }, { id: 'b', s: 0, t: 9, k: 'ding' }] }, 0, 4, { id, from: 'x' }); assert.equal(k.snd.length, 1);
+});
+
 test('Reihenfolge: Sätze nach vorn, Zeilen tauschen, Clips tauschen, Kürzungen und Untertitel wandern mit', async () => {
   const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), txt = 'Hallo zusammen. Heute geht es los. Der Trick ist einfach. Danke dir.'.split(' ');
   const words = txt.map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), ed = () => ({ words, segs: [{ s: 0, a: 0, b: 12.5, on: true }], cuts: [], ov: [], E: {} });

@@ -85,15 +85,23 @@ function soft_(c,m,W,H,kx,ky){const w=Math.round(W/12),h=Math.round(H/12),[a,b]=
 // Beim Export liegt immer nur ein Bild vor. Deshalb besteht jeder Übergang aus zwei Hälften: eine am Ende des alten Clips, eine am Anfang des neuen
 const isTurn=(pl,i)=>i>0&&i<pl.length&&pl[i].s!==pl[i-1].s;
 const half=(pl,i)=>Math.min(.26,pl[i-1].len*.45,pl[i].len*.45);
-const turns=(E,pl)=>TURNS[E.turn]&&E.turn!=="hart"&&E.turn!=="blende"?pl.flatMap((p,i)=>isTurn(pl,i)&&!hides(over(E,p.at))?[{at:Math.max(0,p.at-(E.turn==="blitz"?.05:.22)),dur:.5,snd:E.turn==="blitz"?"tick":"wusch",spec:{}}]:[]):[];
+const turns=(E,pl)=>TURNS[E.turn]&&E.turn!=="hart"&&!["blende","unscharf","licht"].includes(E.turn)?pl.flatMap((p,i)=>isTurn(pl,i)&&!hides(over(E,p.at))?[{at:Math.max(0,p.at-(/blitz|stoerung/.test(E.turn)?.05:.22)),dur:.5,snd:/blitz|stoerung/.test(E.turn)?"tick":"wusch",spec:{}}]:[]):[];
 // q läuft von -1 über 0 (der Schnitt) bis 1, k ist die Stärke
 function turn(E,t,pl,i){if(!TURNS[E.turn]||E.turn==="hart")return null;for(const j of[i,i+1])if(isTurn(pl,j)){const h=half(pl,j),q=(t-pl[j].at)/h;if(h>.05&&q>-1&&q<1)return{q,k:1-Math.abs(q)}}return null}
 function turnOver(c,W,H,E,{q,k}){const P=E.P;
  if(E.turn==="blitz"){c.fillStyle=`rgba(255,255,255,${(q<0?k**5:k**1.6).toFixed(3)})`;c.fillRect(0,0,W,H)}
+ else if(E.turn==="unscharf"){const w=Math.round(W/12),h=Math.round(H/12),[a,b]=SB;for(const s of SB)if(s.width!==w||s.height!==h){s.width=w;s.height=h}const x=a.getContext("2d"),y=b.getContext("2d");x.drawImage(c.canvas,0,0,w,h);const r=w*.09*k;y.filter=`blur(${Math.max(.3,r)}px)`;y.drawImage(a,-r,-r,w+2*r,h+2*r);y.filter="none";c.save();c.globalAlpha=Math.min(1,k*2.2);c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.drawImage(b,0,0,W,H);c.restore()}
+ // Bildstörung: Streifen rutschen zur Seite, dazu Farbsäume. Der Zufall hängt an der Stelle im Übergang, damit Vorschau und fertiges Video gleich aussehen
+ else if(E.turn==="stoerung"){const n0=Math.floor((q+1)*8),r=i=>{const v=Math.sin(i*127.1+n0*311.7)*43758.5453;return v-Math.floor(v)},cv=c.canvas;for(let i=0;i<9;i++){const y=Math.floor(r(i)*H),h=Math.max(2,Math.floor((.02+.1*r(i+20))*H)),d=(r(i+40)-.5)*W*.5*k;if(y+h>H)continue;c.drawImage(cv,0,y,W,h,d,y,W,h);c.save();c.globalCompositeOperation="screen";c.globalAlpha=.5*k;c.fillStyle=i%2?"#f04":"#0cf";c.fillRect(0,y,W,h*.4);c.restore()}}
+ // Lichtstreif: warmes Licht wandert einmal durchs Bild
+ else if(E.turn==="licht"){const x=W*(.5+q*.75),g=c.createLinearGradient(x-W*.7,0,x+W*.7,H*.25);g.addColorStop(0,"rgba(255,90,20,0)");g.addColorStop(.35,"rgba(255,120,30,.75)");g.addColorStop(.5,"rgba(255,236,190,1)");g.addColorStop(.65,"rgba(255,120,30,.75)");g.addColorStop(1,"rgba(255,90,20,0)");c.save();c.globalCompositeOperation="screen";c.globalAlpha=k**.8;c.fillStyle=g;c.fillRect(0,0,W,H);c.restore()}
  else if(E.turn==="blende"){c.fillStyle=`rgba(0,0,0,${(k**1.4).toFixed(3)})`;c.fillRect(0,0,W,H)}
  else if(E.turn==="kreis"){const R=Math.hypot(W,H)/2,r=R*(1-k)**.8;c.fillStyle=P.main;c.beginPath();c.rect(0,0,W,H);if(r>1){c.moveTo(W/2+r,H/2);c.arc(W/2,H/2,r,0,Math.PI*2,true)}c.fill()}
  else if(E.turn==="flaeche"){const s=H*.12,x=v=>-s+(W+s*2)*clamp(v,0,1),band=(col,d)=>{const a=x(smooth(q-d)),b=x(smooth(1+q+d));if(b<=a)return;c.fillStyle=col;c.beginPath();c.moveTo(a+s,0);c.lineTo(b+s,0);c.lineTo(b-s,H);c.lineTo(a-s,H);c.closePath();c.fill()};band(P.main,.22);band(P.accent,0)}}
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+// Automatische Farben für den Clip, der gerade läuft: als Filter, ein Farbstich danach über tint
+const tuned=(E,p)=>{const k=E.tune&&E.col?.[p?.s],g=GRADES[E.grade]?.[1]||"";return k?`brightness(${k.b}) contrast(${k.c}) saturate(${k.s}) ${g}`.trim():g};
+function tint(c,E,p,x,y,w,h){const k=E.tune&&E.col?.[p?.s]?.rgb;if(!k||E.grade==="sw")return;c.save();c.globalCompositeOperation="multiply";c.fillStyle=`rgb(${k.map(v=>Math.round(v*255)).join(",")})`;c.fillRect(x,y,w,h);c.restore()}
 // Lage des Ausschnitts: folgt dem Gesicht oder steht, wo die Regler ihn hinstellen. m: Bild, w und h: Bereich, z: Vergrößerung
 const CAM=new WeakMap;
 function aimed(E,p,t,m,w,h,z){const path=E.follow&&E.face?.[p?.s];if(!path)return[E.fx??.5,E.fy??.5];const s=Math.max(w/m.w,h/m.h)*z,W=m.w*s,H=m.h*s,see=Math.min(1,w/W);let C=CAM.get(path);if(!C)CAM.set(path,C=new Map);const k=`${p.a}|${p.b}|${see.toFixed(2)}`;let K=C.get(k);if(!K){if(C.size>300)C.clear();C.set(k,K=Edit.follow(path,p.a,p.b,see))}
@@ -105,16 +113,18 @@ function frame(c,W,H,E,t,pl,vid,top){ // E: Einstellungen, vid: Video-Element od
  const o=over(E,t),om=o&&asPic(top),on=om?.w?o:null,tall_=H>=W;
  if(cover<1&&on){const b=on.b,q=(t-on.at)/Math.max(.1,on.dur),gr=GRADES[E.grade]?.[1]||"",half=b.how==="halb",fit=b.how==="ganz"||half&&b.kind==="bild",z=b.move?(fit?.92+.08*q:1+.09*q):1,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
   const w=half&&!tall_?W/2:W,h=half&&tall_?H/2:H;lay(c,om,0,0,w,h,{fit,fx:b.fx,fy:b.fy,z,gr});
-  if(half&&m?.w){const[fx,fy]=aimed(E,pl[at(pl,t)],t,m,w,h,E.scale||1);lay(c,m,W-w,H-h,w,h,{fx,fy,z:E.scale||1,gr})}
+  if(half&&m?.w){const p=pl[at(pl,t)],[fx,fy]=aimed(E,p,t,m,w,h,E.scale||1);lay(c,m,W-w,H-h,w,h,{fx,fy,z:E.scale||1,gr:tuned(E,p)});tint(c,E,p,W-w,H-h,w,h)}
   if(E.grade==="kino"){const k=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,k);c.fillRect(0,H-k,W,k)}}
  else if(cover<1){c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
   if(vw&&p){let z=(E.zoom&&(i+(E.beats?.filter(b=>b<=t+.001).length||0))%2?1.12:1)*(E.scale||1);if(E.push)z*=1+.07*(t-p.at)/Math.max(2.5,p.len);if(E.hit&&E.hits)for(const h of E.hits)if(t>h.a-.05&&t<h.b+.7){z*=1+.09*smooth((t-h.a+.05)/.14)*(1-smooth((t-h.b-.3)/.4));break}
-   const gr=GRADES[E.grade]?.[1]||"",U=turn(E,t,pl,i);if(U&&E.turn==="zoom")z*=1+(U.q<0?.7:.4)*U.k**3;
+   const gr=tuned(E,p),U=turn(E,t,pl,i);if(U&&E.turn==="zoom")z*=1+(U.q<0?.7:.4)*U.k**3;
    const shot=()=>{
    if(E.fit==="fit"&&Math.abs(vw/vh-W/H)>.02){const s=Math.max(W/vw,H/vh)*1.15;c.save();c.filter=gr||"none";soft_(c,m,W,H,vw*s/W,vh*s/H);c.restore();c.fillStyle="rgba(0,0,0,.42)";c.fillRect(0,0,W,H);const f=Math.min(W/vw,H/vh)*z;c.filter=gr||"none";pic(c,m,(W-vw*f)/2,(H-vh*f)/2,vw*f,vh*f)}
-   else{const s=Math.max(W/vw,H/vh)*z,w=vw*s,h=vh*s,[fx,fy]=aimed(E,p,t,m,W,H,z);c.filter=gr||"none";pic(c,m,(W-w)*fx,(H-h)*fy,w,h)}c.filter="none"};
+   else{const s=Math.max(W/vw,H/vh)*z,w=vw*s,h=vh*s,[fx,fy]=aimed(E,p,t,m,W,H,z);c.filter=gr||"none";pic(c,m,(W-w)*fx,(H-h)*fy,w,h)}c.filter="none";tint(c,E,p,0,0,W,H)};
    // Schwenk: das Bild rast zur Seite, daneben steht es gespiegelt, mehrere Lagen verwischen die Bewegung
    if(U&&E.turn==="schwenk"){const x=(U.q<0?-1:1)*W*.8*U.k**3,b=W*.16*U.k**2;for(let n=0;n<5;n++){const d=x+(n-2)*b*.4;c.save();c.globalAlpha=1/(n+1);c.translate(d,0);shot();c.translate(d<0?W*2:0,0);c.scale(-1,1);shot();c.restore()}}
+   // Drehung: das Bild wirbelt heraus und wieder herein, vergrößert, damit keine Ecken fehlen
+   else if(U&&E.turn==="dreh"){const a=(U.q<0?-1:1)*1.1*U.k**2.4,z=1+U.k**2*1.1;for(let n=0;n<4;n++){c.save();c.globalAlpha=1/(n+1);c.translate(W/2,H/2);c.rotate(a*(1-n*.07*U.k));c.scale(z,z);c.translate(-W/2,-H/2);shot();c.restore()}}
    else shot();
    if(U)turnOver(c,W,H,E,U);
    if(E.grade==="kino"){const b=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,b);c.fillRect(0,H-b,W,b)}}}
@@ -187,7 +197,7 @@ function mix(srcs,pl,E,len,music){
  for(const o of E.bro||[]){const a=o.m?.audio;if(!a||!o.b.vol)continue;const A=[0,1].map(j=>a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(Math.round((o.b.a||0)*a.sampleRate),Math.round(((o.b.a||0)+o.dur)*a.sampleRate))),l=vol?lufs(A):-Infinity,v=o.b.vol*(isFinite(l)?clamp(10**((LOUD-l)/20),.2,4):1),o0=Math.round(o.at*RATE),m=Math.min(A[0].length,n-o0),fd=RATE*.03;for(let i=0;i<m;i++){const g=v*Math.min(1,i/fd,(m-i)/fd);L[o0+i]+=A[0][i]*g;R[o0+i]+=A[1][i]*g}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
  if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=(E.musicVol??.12)*k;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
- if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...turns(E,pl)],(E.sfxVol??.4)*k,sp);
+ if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...(E.snd||[]),...turns(E,pl)],(E.sfxVol??.4)*k,sp);
  limit(L,R);
  for(let i=0;i<n;i++){L[i]=soft(L[i]);R[i]=soft(R[i])}return[L,R]}
 const soft=x=>Math.abs(x)<.8?x:Math.sign(x)*(.8+.19*Math.tanh((Math.abs(x)-.8)/.19));
