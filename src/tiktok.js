@@ -11,9 +11,9 @@ import { privateFile, readPrivate, writePrivate } from './cloud.js';
 
 // said ist der Fehlertext von TikTok für die Anzeige, immer ohne Schlüssel und Ausweise
 export class TikTokError extends Error { constructor(code, detail = '', said = '') { super(detail || code); this.code = code; this.said = said } }
-const quote = (secrets, ...t) => { let s = [...new Set(t.filter(x => x && typeof x === 'string'))].join(': '); for (const x of secrets) if (x) for (const form of [x, encodeURIComponent(x), new URLSearchParams({ x }).toString().slice(2)]) s = s.split(form).join('…'); return s.replace(/\s+/g, ' ').trim().slice(0, 300) };
+export const quote = (secrets, ...t) => { let s = [...new Set(t.filter(x => x && typeof x === 'string'))].join(': '); for (const x of secrets) if (x) for (const form of [x, encodeURIComponent(x), new URLSearchParams({ x }).toString().slice(2)]) s = s.split(form).join('…'); return s.replace(/\s+/g, ' ').trim().slice(0, 300) };
 // Beim Kopieren kommen leicht Leerzeichen, Umbrüche und unsichtbare Zeichen mit
-const clean = s => String(s || '').replace(/[\s\u200b-\u200f\u2060\ufeff]/g, '');
+export const clean = s => String(s || '').replace(/[\s\u200b-\u200f\u2060\ufeff]/g, '');
 
 const MB = 1024 * 1024, WHOLE = 64 * MB, PART = 32 * MB, MAX = 4e9, PAGES = 10;
 const SCOPES = ['user.info.basic', 'user.info.stats', 'video.list', 'video.upload'];

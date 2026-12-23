@@ -116,11 +116,13 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Aus Kommentaren werden Ideen.** Kopier die Kommentare unter einem Post und füg sie in ContentOS ein. Es sucht die Fragen und Wünsche heraus, zählt gleiche zusammen und macht daraus Ideen mit fertiger Gliederung. Im Schnitt steht der Kommentar schon in der Sprechblase.
 
-**Dashboards.** Unter „Zahlen“ siehst du alle Kanäle nebeneinander oder jeden für sich: Follower, Aufrufe, Reaktionen, beste Posts, für 30 Tage, 90 Tage oder alles. Die Zahlen kommen aus den Dateien der Plattformen, aus Screenshots oder direkt von TikTok.
+**Dashboards.** Unter „Zahlen“ siehst du alle Kanäle nebeneinander oder jeden für sich: Follower, Aufrufe, Reaktionen, beste Posts, für 30 Tage, 90 Tage oder alles. Die Zahlen kommen aus den Dateien der Plattformen, aus Screenshots oder direkt von TikTok und YouTube.
 
 **Auf einen Blick.** Neben jedem Kanal steht sein Logo oder ein schlichtes Zeichen: im Plan, beim Posten, in den Zahlen und auf der Handyseite. Das Claude-Zeichen zeigt, wo Claude mitarbeitet.
 
 **TikTok verbinden.** In den Einstellungen unter „Kanäle“ führt dich ContentOS durch die Einrichtung. Danach holt es Follower, Aufrufe, Likes, Kommentare und Geteilt von selbst und schickt ein fertiges Video als Entwurf an deine TikTok-App. Gepostet wird dort, von dir. Du brauchst dafür eine eigene, kostenlose App bei TikTok im Testmodus. Schlüssel und Anmeldung bleiben auf deinem Computer. Mit einem echten TikTok-Konto ist das noch nicht ausprobiert.
+
+**YouTube verbinden.** Ebenfalls unter „Kanäle“. Danach holt ContentOS Abonnenten, Aufrufe, Likes, Kommentare, Geteilt und die Sehdauer: wie lange ein Video angesehen wird, wie viel Prozent davon und wie viele Stunden zusammen. Beim Posten lädst du das fertige Video direkt hoch. Vorgabe ist privat. Du kannst es auch zum Termin des Posts planen, YouTube veröffentlicht es dann von selbst. Claude kann nichts hochladen. Du brauchst dafür ein eigenes, kostenloses Google-Projekt im persönlichen Modus. Schlüssel und Anmeldung bleiben auf deinem Computer. Mit einem echten YouTube-Kanal ist das noch nicht ausprobiert.
 
 **Erinnert dich ans Posten.** Zur geplanten Zeit meldet sich ContentOS, solange es offen ist. Der Plan als Kalenderdatei enthält Erinnerungen fürs Handy. Beides steht in den Einstellungen.
 
@@ -198,6 +200,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/mediakit.js` | Eine Seite für Firmen als PDF oder Bild |
 | `app/dashboard.js` | Zahlen: alle Kanäle im Vergleich und einzeln |
 | `src/tiktok.js`, `app/tiktok.js` | TikTok: anmelden, Zahlen holen, Entwurf schicken |
+| `src/youtube.js`, `app/youtube.js` | YouTube: anmelden, Zahlen und Sehdauer holen, hochladen und planen |
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/motion.js`, `app/szenen.js`, `app/sfx.js` | Grafiken, weitere Vorlagen und Geräusche |
 | `app/film.js`, `app/filmui.js` | Video nur aus Grafiken: Regeln (gemeinsam mit dem Server) und Oberfläche |

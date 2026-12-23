@@ -431,7 +431,7 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 @media(max-width:1000px) and (min-width:761px){.setl{grid-template-columns:196px minmax(0,1fr);gap:24px}#setn h1{font-size:22px}.seth h1{font-size:21px}}
 @media(max-width:760px){
  h1{font-size:25px}#main{border-radius:0;border:0}#side{color-scheme:dark}
- .next{padding:18px;gap:16px;border-radius:16px}.next .pills{display:none}.dc{min-height:0}.next>canvas{width:96px}.pace{border-radius:16px;padding:18px}
+ .next{padding:18px;gap:16px;border-radius:16px}.next .pills{display:none}.dc{min-height:0}.next>canvas{width:64px;border-radius:9px}.next .focus>.row button:not(.pri){flex:1 1 auto;padding-inline:4px}.pace{border-radius:16px;padding:18px}
  .month{border:0;border-radius:0;gap:6px}.month>:not(:nth-child(7n)){border-right:0}.month>:nth-child(n+8){border-top:0}.dc.today{border-radius:12px}.kpis>div{padding:14px 16px}.kpis>div+div{border-left:0}.kpis>div:nth-child(even){border-left:1px solid var(--line)}.kpis>div:nth-child(n+3){border-top:1px solid var(--line)}
  .setl{grid-template-columns:minmax(0,1fr)}.setl.open #setn,.setl:not(.open) .sets{display:none}#setn{position:static}#setn button{min-height:50px;border-radius:0;border-bottom:1px solid var(--line);font-size:16px}#setn button[aria-current]{background:none;font-weight:450}.sets .setback{display:grid;margin-left:-12px}.panel{padding:18px 16px}.sbox:has(.srow){padding-block:4px}
  .srow:has(.sctl>:is(button,.btn,.duo)){grid-template-columns:minmax(0,1fr) auto}.modes{gap:10px}.modes i{height:74px}.modes span{font-size:14px;align-items:flex-start}
@@ -440,6 +440,11 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 @media(max-width:1000px) and (min-width:761px){.kpis>div:nth-child(3){border-left:0}.kpis>div:nth-child(n+3){border-top:1px solid var(--line)}}
 /* Im Monat ist neben „Überfällig“ kein Platz mehr für Kanäle */
 @media(min-width:761px){.dc .card em:has(.late) abbr{display:none}}.dc .card em .late{flex:none}
+/* YouTube: Sehdauer im Dashboard, Auswahl beim Hochladen, Fortschritt beim Post */
+.kpis.watch{grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-bottom:8px}#yt-form{margin-top:12px}.kpis.watch>div:nth-child(n){border-top:0}.kpis.watch>div+div:nth-child(n){border-left:1px solid var(--line)}
+@media(max-width:760px){.kpis.watch>div:nth-child(n){padding:12px 10px}.kpis.watch b{font-size:21px}}
+.ytf{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.ytf legend{font-weight:600;padding:0 0 8px}.ytpick{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}.ytpick small{display:block;font-size:14px}.ytpick:has(:checked){border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}.ytpick:has(:disabled){opacity:.6;cursor:default}.ytpick input{flex:none;margin-top:2px}
+.ytj{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}.ytj:empty{display:none}.ytj .note{flex:1 0 100%}.ytj label{display:grid;gap:6px}
 /* Schnitt aufgeräumt: Reiter bleiben beim Scrollen stehen, zugeklappte Bereiche zeigen ihren Stand */
 .folds{display:grid}.folds:empty{display:none}@container view (min-width:900px){.folds.pair:has(.fold+.fold){grid-template-columns:1fr 1fr;column-gap:24px}.folds.pair .fold[open]{grid-column:1/-1}.folds.pair summary>span{white-space:nowrap;flex:none}.folds.pair summary small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.folds.pair .fold{min-width:0;border-bottom:1px solid var(--line)}}.cuthint{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 8px 8px 16px;border-radius:12px;background:var(--panel);font-size:15px}.cuthint p{flex:1 1 150px;min-width:0}.cuthint button{flex:none;min-height:36px;background:var(--bg)}.cuthint button.pri{background:var(--act)}.cuthint button.quiet{background:none}.cutsum{color:var(--soft);font-size:15px}.cutrow .cutsum{margin-left:auto}.folds .fold:last-child{border-bottom:1px solid var(--line)}.fold>summary small{margin-left:auto;padding:0 12px;font-size:14px;font-weight:400;color:var(--soft);text-align:right}
 .trans .tl{background:none;display:inline-flex;align-items:center;gap:7px;padding:0 10px}
@@ -451,3 +456,5 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 .dc .card em:has(.lg){flex-wrap:wrap;height:18px;overflow:hidden}
 .mxt{display:grid;grid-auto-flow:column;grid-template:repeat(var(--z),auto)/minmax(90px,max-content) repeat(var(--n),minmax(0,1fr));gap:8px 12px;align-items:center;margin-top:18px}.mxt>span{font-size:14px}.mxt h3{margin:0;min-width:0;font-size:15px}.mxt input{width:100%;min-width:0}
 @container view (max-width:700px){.mxt{gap:8px;grid-template-columns:88px repeat(var(--n),minmax(0,1fr))}.mxt h3{font-size:12px;gap:4px;flex-direction:column}.mxt>span{font-size:13px}.mxt input{padding-inline:8px}}
+/* Monat: Name und Pfeile bleiben beim Scrollen stehen, Wochen ohne Post sind niedriger */
+@media(min-width:761px){.head:has(.mnav){position:sticky;top:0;z-index:7;background:var(--bg);padding:8px 0;margin-block:-8px 4px}.head:has(.mnav)~.tray{top:60px;margin-bottom:0}.month .dc{min-height:84px}}
