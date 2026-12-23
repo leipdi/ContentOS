@@ -180,6 +180,8 @@ test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Vi
   await page.goto(`http://localhost:${port}/#p-${blitz}`); await page.click('.sthead details.menu summary'); await page.selectOption('#p-deal', { label: 'Leimfabrik' }); await page.keyboard.press('Escape'); await stage('posten');
   await page.fill('#p-caption', 'Mein Test'); await page.click('[data-a="admark"]'); await until('Text nicht gekennzeichnet', () => read('posts', blitz), p => p.caption === 'Werbung | Mein Test' && p.deal); await page.waitForSelector('.adn:has-text("Als Werbung gekennzeichnet")');
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length); assert.ok(await pixel() > ohne + 50, 'Kennzeichnung fehlt im Bild');
+});
+
 test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {
   // Acht Sekunden Testaufnahme sind kein langes Video. Deshalb hier mit kleineren Grenzen und eigenem Text
   await page.evaluate(() => { X.heard = true; const d = X.srcs[0].dur, t = 'Warum hält das nicht? Weil es trocken ist. Der Trick ist ganz einfach. Nimm weniger davon.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); MORE.click.clips(); X.clips.list = withTitles([{ i: 0, j: 7 }, { i: 8, j: 12 }]); clipSheet() });
