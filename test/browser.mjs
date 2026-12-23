@@ -300,8 +300,8 @@ test('Gesicht im Bild halten: Quervideo, Angebot annehmen, das Gesicht steht in 
   // Ein gemaltes Gesicht, das von links nach rechts wandert
   const film = Buffer.from(await page.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'), t0 = performance.now(), T = 4000;
-    const draw = () => { const x = 640 * (performance.now() - t0 < T / 2 ? .25 : .75), e = (dx, dy, a, b, f) => { g.fillStyle = f; g.beginPath(); g.ellipse(x + dx, 170 + dy, a, b, 0, 0, 7); g.fill() };
-      g.filter = 'none'; g.fillStyle = '#8a9099'; g.fillRect(0, 0, 640, 360); g.filter = 'blur(3px)'; e(0, -14, 66, 88, '#3a2a22'); e(0, 4, 56, 76, '#d9ae92'); for (const s of [-1, 1]) { e(s * 24, -22, 17, 5, '#4a3428'); e(s * 24, -8, 14, 8, '#5a4034') } e(0, 20, 11, 6, '#a87860'); e(0, 12, 6, 20, '#e8c4aa'); e(0, 42, 24, 7, '#8a4a44') };
+    const draw = () => { const x = 640 * (performance.now() - t0 < T / 2 ? .25 : .75), k = .7, e = (dx, dy, a, b, f) => { g.fillStyle = f; g.beginPath(); g.ellipse(x + dx * k, 170 + dy * k, a * k, b * k, 0, 0, 7); g.fill() };
+      g.filter = 'none'; g.fillStyle = '#8a9099'; g.fillRect(0, 0, 640, 360); g.filter = 'blur(2px)'; e(0, -14, 66, 88, '#3a2a22'); e(0, 4, 56, 76, '#d9ae92'); for (const s of [-1, 1]) { e(s * 24, -22, 17, 5, '#4a3428'); e(s * 24, -8, 14, 8, '#5a4034') } e(0, 20, 11, 6, '#a87860'); e(0, 12, 6, 20, '#e8c4aa'); e(0, 42, 24, 7, '#8a4a44') };
     draw(); const iv = setInterval(draw, 33), a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); const r = new MediaRecorder(new MediaStream([...c.captureStream(30).getTracks(), ...d.stream.getTracks()]), { mimeType: 'video/webm' }), L = []; r.ondataavailable = e => L.push(e.data);
     r.start(); await new Promise(k => setTimeout(k, T)); await new Promise(k => { r.onstop = k; r.stop() }); clearInterval(iv); a.close(); return [...new Uint8Array(await new Blob(L).arrayBuffer())];
   }));
