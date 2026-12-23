@@ -32,7 +32,7 @@ function clipGo() {
   const src = S.posts[X.id], C = X.clips.list.filter(c => c.on); if (!C.length) return;
   const made = C.map((c, k) => {
     const text = clipText(c), title = c.title.trim() || clipTitle(text), p = newPost({ project: src.project, title, pillar: src.pillar, hook: clipTitle(text), channels: [...src.channels], ...(src.deal ? { deal: src.deal } : {}), created: Date.now() + k, beats: [{ k: 'Gesprochen', s: Math.round(Edit.clipInfo(X.words, X.segs, c).sec), h: '', x: text }] });
-    p.edit = Edit.clip({ ...plain(src.edit), segs: X.segs, cuts: X.cuts, words: X.words, ov: X.ov, br: X.br, E: X.E }, c.i, c.j, { id: uid, from: src.id, hook: title }); atLeast(p, 'dreh'); save('posts', p); return p;
+    p.edit = Edit.clip({ ...plain(src.edit), segs: X.segs, cuts: X.cuts, words: X.words, ov: X.ov, br: X.br, ...(X.face ? { face: X.face } : {}), E: X.E }, c.i, c.j, { id: uid, from: src.id, hook: title }); atLeast(p, 'dreh'); save('posts', p); return p;
   });
   sheet(made.length === 1 ? 'Ein kurzes Video angelegt' : `${made.length} kurze Videos angelegt`, `<p class="lead">Sie liegen unter „Ideen“ und „Plan“. Schau jedes kurz an, bevor du es speicherst.</p><div class="list">${made.map(p => `<div class="item"><div><b>${esc(p.title)}</b><p class="meta">${secs(Edit.length(p.edit.segs) / (p.edit.E.speed || 1))}</p></div><button data-a="clipopen" data-id="${esc(p.id)}">Ansehen</button></div>`).join('')}</div><div><button data-a="clipundo" data-id="${made.map(p => esc(p.id)).join(',')}">Alle wieder entfernen</button></div>`);
   DG._r = true;
@@ -52,7 +52,7 @@ sAfter.schnitt = async p => {
   return ownCut(p);
 };
 // Die Zeitleiste zeigt das ganze Original. Für den Anfang gleich auf die eigene Stelle zoomen
-function clipZoom() { const on = X.segs.filter(g => g.on); if (!on.length) return; const o = srcOff(), a = o[on[0].s] + on[0].a, len = o[on.at(-1).s] + on.at(-1).b - a; X.zoom = clampN(srcTotal() / (len * 1.4), 1, 60); drawWave(); const w = $('#wv'); if (w) { w.scrollLeft = (a - len * .2) / srcTotal() * TL.W; drawWave() } }
+function clipZoom() { const on = X.segs.filter(g => g.on); if (!on.length) return; const a = toTape(on[0].s, on[0].a), len = toTape(on.at(-1).s, on.at(-1).b) - a; X.zoom = clampN(srcTotal() / (len * 1.4), 1, 60); drawWave(); const w = $('#wv'); if (w) { w.scrollLeft = (a - len * .2) / srcTotal() * TL.W; drawWave() } }
 // Wird die Aufnahme im Original verworfen oder neu gedreht, behält sie das erste kurze Video, das sie noch braucht
 function passTakes(id) { const L = Object.values(S.posts).filter(p => p.edit?.from === id), t = R.pid === id && Object.keys(R.takes).length ? { ...R.takes } : null; if (!L.length || !t) return; idb.set(L[0].id, t).catch(() => oops(FULL)); for (const p of L) { if (p === L[0]) delete p.edit.from; else p.edit.from = L[0].id; save('posts', p) } }
 

@@ -283,6 +283,39 @@ test('Eigene Clips: Bild und Video über die Stimme legen, sehen, speichern, nac
   await page.evaluate(() => { for (const b of [...X.br]) EA.brdel(b.id); EA.et('text') }); await until('Clips nicht entfernt', () => read('posts', id), p => !p.edit.br);
 });
 
+test('Reihenfolge: Satz an den Anfang, Zeile tauschen, gespeichert, nach dem Neuladen und mit Claude noch da, zurücksetzen', async () => {
+  const id = await page.evaluate(() => X.id), keep = await page.evaluate(() => { const old = plain({ words: X.words, segs: X.segs, cuts: X.cuts }), d = X.srcs[0].dur, t = 'Hallo zusammen. Heute geht es los. Das ist der Trick.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); EA.et('text'); edDraw(); return old });
+  const lines = () => page.$$eval('#tx p', L => L.map(l => l.querySelector('[data-w]').dataset.w)), mark = async (a, b) => { await page.click(`#tx [data-w="${a}"]`); await page.click(`#tx [data-w="${b}"]`, { modifiers: ['Shift'] }) }; assert.deepEqual(await lines(), ['0', '2', '6']);
+  await mark(6, 9); await page.click('[data-a="wfirst"]'); assert.deepEqual(await lines(), ['6', '0', '2']); const len = await page.evaluate(() => Cut.total(pl()));
+  await mark(6, 9); await page.click('[data-a="wmove"][data-id="1"]'); assert.deepEqual(await lines(), ['0', '6', '2']); await page.click('#toast button'); assert.deepEqual(await lines(), ['6', '0', '2']);
+  await until('Reihenfolge nicht gespeichert', () => read('posts', id), p => p.edit.ord?.length > 1);
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length && X.ord?.length); assert.deepEqual(await lines(), ['6', '0', '2']);
+  await until('Seite noch nicht bereit', () => page.evaluate(() => !X.busy && X.rev === S.posts[X.id].edit.rev && !dirty.size), Boolean); await claude('edit_video', { id, move: [{ from: 2, to: 5, before: 6 }] }); await until('Claude hat nichts verschoben', lines, l => l.join() === '2,6,0');
+  assert.ok(Math.abs(await page.evaluate(() => Cut.total(pl())) - len) < .1); await page.click('[data-a="ordreset"]'); assert.deepEqual(await lines(), ['0', '2', '6']);
+  await page.evaluate(o => { Object.assign(X, o); keepEdit(); edDraw() }, keep); await until('Reihenfolge noch da', () => read('posts', id), p => !p.edit.ord);
+});
+
+test('Gesicht im Bild halten: Quervideo, Angebot annehmen, das Gesicht steht in der Mitte, auch gespeichert und nach dem Neuladen', async () => {
+  const back = page.url(); await page.click('#quickbtn'); await page.fill('#qd', 'Quer gefilmt'); await page.click('#dlg form button.pri'); const { id } = await until('Idee nicht gespeichert', () => post('Quer gefilmt'), Boolean);
+  // Ein gemaltes Gesicht, das von links nach rechts wandert
+  const film = Buffer.from(await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'), t0 = performance.now(), T = 4000;
+    const draw = () => { const x = 640 * (performance.now() - t0 < T / 2 ? .25 : .75), k = .7, e = (dx, dy, a, b, f) => { g.fillStyle = f; g.beginPath(); g.ellipse(x + dx * k, 170 + dy * k, a * k, b * k, 0, 0, 7); g.fill() };
+      g.filter = 'none'; g.fillStyle = '#8a9099'; g.fillRect(0, 0, 640, 360); g.filter = 'blur(2px)'; e(0, -14, 66, 88, '#3a2a22'); e(0, 4, 56, 76, '#d9ae92'); for (const s of [-1, 1]) { e(s * 24, -22, 17, 5, '#4a3428'); e(s * 24, -8, 14, 8, '#5a4034') } e(0, 20, 11, 6, '#a87860'); e(0, 12, 6, 20, '#e8c4aa'); e(0, 42, 24, 7, '#8a4a44') };
+    draw(); const iv = setInterval(draw, 33), a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); const r = new MediaRecorder(new MediaStream([...c.captureStream(30).getTracks(), ...d.stream.getTracks()]), { mimeType: 'video/webm' }), L = []; r.ondataavailable = e => L.push(e.data);
+    r.start(); await new Promise(k => setTimeout(k, T)); await new Promise(k => { r.onstop = k; r.stop() }); clearInterval(iv); a.close(); return [...new Uint8Array(await new Blob(L).arrayBuffer())];
+  }));
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('schnitt'); await page.setInputFiles('#vfile', { name: 'quer.webm', mimeType: 'video/webm', buffer: film }); await page.waitForSelector('#ev', { timeout: 30000 });
+  await page.click('[data-a="facefind"]'); await page.waitForFunction(() => X.face && X.E.follow, null, { timeout: 60000 });
+  const spots = () => page.evaluate(async () => { pause(); const o = [], T = Cut.total(pl()); for (const t of [T * .2, T * .85]) { await seekTo(t); const c = document.querySelector('#ev'), k = document.createElement('canvas'); k.width = c.width; k.height = c.height; await Cut.frame(k.getContext('2d'), k.width, k.height, { ...env(), cap: false, bar: false }, t, pl(), X.srcs[0].video); const F = await Gesicht.look({ src: k, w: k.width, h: k.height }); o.push(F.sort((a, b) => b.q - a.q)[0]?.x ?? -1) } return o });
+  for (const x of await spots()) assert.ok(x > .35 && x < .65, `Gesicht steht bei ${x}`);
+  await until('Gesicht nicht gespeichert', () => read('posts', id), p => p.edit?.face?.[0]?.length > 9 && p.edit.E.follow);
+  await page.click('[data-a="et"][data-id="bild"]'); assert.equal(await page.locator('[data-e="fx"]').count(), 0); await page.click('[data-face]'); assert.ok((await spots()).some(x => x < .35 || x > .65)); await page.click('[data-face]'); await page.waitForFunction(() => X.E.follow);
+  await page.goto(back); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(id => X.id !== id, id);
+  // In einer Aufnahme ohne Gesicht bleibt alles, wie es war
+  await page.click('[data-a="et"][data-id="bild"]'); await page.click('[data-face]'); await page.waitForSelector('#toast:has-text("kein Gesicht")', { timeout: 60000 }); await page.waitForSelector('[data-face]'); assert.deepEqual(await page.evaluate(() => [!!X.E.follow, !!X.face]), [false, false]); await page.click('[data-a="et"][data-id="text"]');
+});
+
 test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {
   // Acht Sekunden Testaufnahme sind kein langes Video. Deshalb hier mit kleineren Grenzen und eigenem Text
   await page.evaluate(() => { X.heard = true; const d = X.srcs[0].dur, t = 'Warum hält das nicht? Weil es trocken ist. Der Trick ist ganz einfach. Nimm weniger davon.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); MORE.click.clips(); X.clips.list = withTitles([{ i: 0, j: 7 }, { i: 8, j: 12 }]); clipSheet() });

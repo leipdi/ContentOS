@@ -74,7 +74,7 @@ const Covers = (() => {
 
   /* ---------- Spur in der Zeitleiste ---------- */
   // Ein Clip reicht vom ersten bis zum letzten Moment, den er bedeckt, auch über rausgeschnittene Stellen hinweg
-  const spans = () => { const T = Cut.total(pl()); return all().map(o => ({ ...o, g0: toSrc(o.at + .002), g1: toSrc(Math.min(T, o.at + o.dur) - .002) })) };
+  const spans = () => { const T = Cut.total(pl()); return all().map(o => ({ ...o, g0: toSrc(o.at + .002), g1: toSrc(Math.min(T, o.at + o.dur) - .002) })).map(o => o.g1 < o.g0 ? { ...o, g1: o.g0 + o.dur } : o) };
   function lane(c, { k, x0, x1, main, dim, ink }) {
     for (const { b, g0, g1 } of X.br.length ? spans() : []) {
       const x = g0 * k, w = Math.max(8, (g1 - g0) * k), on = b.id === X.selB; if (x > x1 || x + w < x0) continue;
@@ -82,7 +82,7 @@ const Covers = (() => {
       c.save(); c.beginPath(); c.rect(x + 4, GL, w - 8, GL); c.clip(); c.fillStyle = Motion.on(hex(on ? main : toHex(dim), '#333333')); c.fillText(b.name, Math.max(x + 7, x0 + 4), GL * 1.5); c.restore();
     }
   }
-  const toOut = g => { const L = pl(), o = srcOff(); for (const p of L) { const a = o[p.s] + p.a; if (g < a) return p.at; if (g <= a + p.len) return p.at + g - a } return Cut.total(L) };
+  const toOut = g => { const L = pl(), B = tape(); for (const p of L) { const a = toTape(p.s, p.a, p.a + .002, B); if (g < a) return p.at; if (g <= a + p.len) return p.at + g - a } return Cut.total(L) };
   let drag = null;
   function grab(e, cv, r, g, tol) {
     const q = spans().reverse().find(q => g >= q.g0 - tol && g <= q.g1 + tol); X.selB = q?.b.id || null; X.selO = null;

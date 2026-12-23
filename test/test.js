@@ -287,3 +287,28 @@ test('Eigene Clips: liegen über der Stimme, rücken auf Schnitte, überlappen n
   assert.equal(go([{ id: 'a', remove: true }]).edit.br.length, 0); assert.equal(go([{ id: 'fremd' }, { id: 'a', at: 3 }, { id: 'a', how: 'quer' }]).log.length, 3);
   const k = Edit.clip(e, 0, 2, { id: () => 'n', from: 'lang', hook: '' }); assert.deepEqual([k.br.length, k.br[0].p], [1, 'lang']);
 });
+
+test('Gesicht im Bild halten: ruhig in der Mitte, weiche Fahrt bei Bewegung, Sprung beim Schnitt, einzelne Fehlgriffe zählen nicht', async () => {
+  const { Edit } = await import('../src/shared.js'), path = f => Array.from({ length: 41 }, (_, i) => [i / 4, f(i / 4), .4]).flat(), at = (K, t) => Edit.aim(K, t)[0];
+  assert.equal(Edit.follow(path(t => .5 + Math.sin(t * 9) * .03), 0, 10).length, 1, 'kleines Wackeln bewegt nichts');
+  assert.equal(Edit.follow(path(t => t === 5 ? .95 : .5), 0, 10).length, 1, 'ein Ausreißer bewegt nichts');
+  const K = Edit.follow(path(t => t < 5 ? .3 : .7), 0, 10); assert.equal(at(K, 4), .3); assert.equal(at(K, 6), .7); assert.ok(at(K, 5) > .3 && at(K, 5) < .7);
+  for (let t = 0, l = .3; t < 10; t += 1 / 30) { const x = at(K, t); assert.ok(x >= l - 1e-9 && x - l < .05, 'keine Sprünge im Stück'); l = x }
+  assert.equal(at(Edit.follow(path(t => t < 5 ? .3 : .7), 7, 9), 7), .7, 'ein neues Stück beginnt gleich richtig'); assert.equal(at(Edit.follow([], 0, 1), .5), .5);
+});
+
+test('Reihenfolge: Sätze nach vorn, Zeilen tauschen, Clips tauschen, Kürzungen und Untertitel wandern mit', async () => {
+  const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), txt = 'Hallo zusammen. Heute geht es los. Der Trick ist einfach. Danke dir.'.split(' ');
+  const words = txt.map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), ed = () => ({ words, segs: [{ s: 0, a: 0, b: 12.5, on: true }], cuts: [], ov: [], E: {} });
+  const say = e => Edit.playLines(e).map(l => e.words.slice(l.i, l.j + 1).filter(w => Edit.kept(e.segs, w)).map(w => w.w).join(' ')), at = (e, i) => +Edit.spot({ s: words[i].s, t: words[i].a }, Edit.plan(e.segs, e.ord)).toFixed(1);
+  const e = ed(); assert.ok(Edit.shift(e, 6, 9, 0)); assert.deepEqual(J(say(e)), ['Der Trick ist einfach.', 'Hallo zusammen.', 'Heute geht es los.', 'Danke dir.']); assert.ok(at(e, 6) < .2 && at(e, 0) > 3.9); assert.ok(Math.abs(Edit.plan(e.segs, e.ord).reduce((n, p) => n + p.len, 0) - 12.5) < .01, 'nichts geht verloren');
+  assert.equal(Edit.shift(e, 6, 9, -1), false); assert.ok(Edit.shift(e, 6, 9, 1)); assert.deepEqual(J(say(e)).slice(0, 2), ['Hallo zusammen.', 'Der Trick ist einfach.']); assert.ok(Edit.shift(e, 6, 9, 1)); assert.equal(e.ord, undefined, 'zurück am alten Platz ist es wieder die Aufnahme');
+  // Kürzen nach dem Verschieben trifft weiter die richtigen Wörter
+  Edit.shift(e, 6, 9, 0); Edit.setWords(e, 7, 7, false); assert.equal(say(e)[0], 'Der ist einfach.'); assert.ok(Edit.shift(e, 10, 11, 0)); assert.equal(say(e)[0], 'Danke dir.'); assert.equal(Edit.shift(e, 6, 9, 1) && say(e)[1], 'Hallo zusammen.');
+  // Claude, auch mit unsinnigem Ziel
+  const r = Edit.direct(ed(), { move: [{ from: 6, to: 9, before: 0 }, { from: 2, to: 5, before: 3 }, { from: 0, to: 1, before: 99 }] }, { GFX, STYLES, id: () => 'n' }); assert.equal(say(r.edit)[0], 'Der Trick ist einfach.'); assert.equal(r.log.length, 2); assert.match(Edit.transcript(r.edit), /^6\.0s: Der\[6\]/); assert.equal(Edit.clip(r.edit, 2, 5, { id: () => 'n', from: 'x' }).ord, undefined);
+  // Gespeicherte Zeiten sind gerundet, daraus dürfen keine Splitter entstehen
+  const g = ed(); g.words.forEach((w, i) => { w.a = i * 1.0123; w.b = w.a + .8 }); Edit.shift(g, 6, 9, 0); g.words.forEach(w => { w.a = +w.a.toFixed(2); w.b = +w.b.toFixed(2) }); assert.ok(Edit.move(g, 2, 5, 6)); assert.deepEqual(J(say(g)), ['Heute geht es los.', 'Der Trick ist einfach.', 'Hallo zusammen.', 'Danke dir.']); assert.ok(Edit.plan(g.segs, g.ord).every(p => p.len > .1));
+  // Zwei Clips
+  const z = { words: [], segs: [{ s: 0, a: 0, b: 4, on: true }, { s: 1, a: 0, b: 3, on: true }, { s: 2, a: 0, b: 2, on: true }] }; assert.ok(Edit.shiftSource(z, 2, -1)); assert.deepEqual(J(Edit.sources(z)), [0, 2, 1]); assert.ok(Edit.shiftSource(z, 0, 1)); assert.deepEqual(J(Edit.sources(z)), [2, 0, 1]); assert.equal(Edit.shiftSource(z, 1, 1), false); assert.deepEqual(J(Edit.plan(z.segs, z.ord).map(p => [p.s, p.at])), [[2, 0], [0, 2], [1, 6]]);
+});
