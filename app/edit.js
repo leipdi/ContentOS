@@ -59,7 +59,7 @@ function graphic(o,words,GFX,id){const t=GFX[o.tpl];if(!t)throw Error(`Grafik "$
 function direct(ed,d,{GFX,STYLES,id}){
  const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],br:(ed.br||[]).map(b=>({...b})),cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
  const span=(x,f)=>{const[i,j=i]=Array.isArray(x)?x:[x];if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=n){log.push(`Wörter ${JSON.stringify(x)} übersprungen: es gibt 0 bis ${n-1}`);return}f(i,j)};
- if(d.style){const s=STYLES[d.style];if(s){const{pause,sens,...rest}=s.E;Object.assign(e.E,rest);e.E.style=d.style}else log.push(`Stil "${d.style}" gibt es nicht. Möglich: ${Object.keys(STYLES).join(", ")}`)}
+ if(d.style){const s=STYLES[d.style];if(s){const{pause,sens,...rest}=s.E;Object.assign(e.E,{beat:0},rest);e.E.style=d.style}else log.push(`Stil "${d.style}" gibt es nicht. Möglich: ${Object.keys(STYLES).join(", ")}`)}
  for(const x of d.remove||[])span(x,(i,j)=>setWords(e,i,j,false));
  for(const x of d.restore||[])span(x,(i,j)=>setWords(e,i,j,true));
  for(const x of d.move||[])span([x.from,x.to],(i,j)=>{const k=x.before;if(e.words[i].s!==e.words[j].s||k!==-1&&!e.words[k]||k>=i&&k<=j)log.push(`Verschieben ${i} bis ${j} übersprungen: Ziel ${k} passt nicht`);else move(e,i,j,k)});
@@ -144,6 +144,15 @@ function follow(path,a,b,see=.32){const P=[];for(let i=0;i<path.length;i+=3)P.pu
   const t0=Math.max(a,free,p[0]-.3),t1=t0+.6;K.push([t0,x,y]);[x,y]=n;K.push([t1,x,y]);free=t1}
  return K}
 function aim(K,t){let i=K.length-1;while(i>0&&K[i][0]>t)i--;const p=K[i],n=K[i+1];if(!n||n[0]-p[0]<.001)return[p[1],p[2]];let q=Math.min(1,Math.max(0,(t-p[0])/(n[0]-p[0])));q=q*q*(3-2*q);return[p[1]+(n[1]-p[1])*q,p[2]+(n[2]-p[2])*q]}
+/* ---------- Tempo ----------
+   beat: spätestens nach so vielen Sekunden soll sich im Bild etwas ändern. Lange Stücke bekommen dafür zusätzliche Zoomsprünge, am liebsten am Satzanfang, sonst zwischen zwei Wörtern. Liefert die Zeiten im Video */
+function beats(words,pl,beat){if(!(beat>=.5))return[];const out=[];for(const p of pl){if(p.len<beat*1.5)continue;let last=p.at;const end=p.at+p.len,W=words.filter(w=>w.s===p.s&&w.a>p.a+.05&&w.a<p.b-.3).map(w=>({t:p.at+w.a-p.a,go:/[.!?:,]$/.test(words[words.indexOf(w)-1]?.w||"")}));
+  while(end-last>beat*1.5){const L=W.filter(w=>w.t>last+beat*.6&&w.t<last+beat*1.4&&end-w.t>beat*.4),t=(L.filter(w=>w.go).sort((a,b)=>Math.abs(a.t-last-beat)-Math.abs(b.t-last-beat))[0]||L.sort((a,b)=>Math.abs(a.t-last-beat)-Math.abs(b.t-last-beat))[0])?.t??(W.length?W.find(w=>w.t>last+beat)?.t:last+beat);if(!t)break;out.push(r3(t));last=t}}return out}
+// Einstellungen einer eigenen Vorlage: nur Bekanntes und nur in sinnvollen Grenzen. TURNS und die Namen prüft, wer sie kennt
+const LOOKE={feel:["federnd","knall","weich","hand"],capStyle:["mark","karaoke","color","pop","gross","tippen","box","plain","fein","strich","etikett","steigen"],grade:["natur","klar","warm","kino","sw"],turn:["hart","zoom","schwenk","flaeche","kreis","blitz","blende"],pause:[.2,.9],sens:[.2,.8],beat:[0,12],capSize:[44,130],capMax:[1,7],capY:[.2,.88],zoom:0,push:0,hit:0,cap:0,capUp:0,bar:0};
+function lookE(E={}){const o={};for(const[k,r]of Object.entries(LOOKE)){const v=E?.[k];if(r===0){if(typeof v==="boolean")o[k]=v}else if(typeof r[0]==="string"){if(r.includes(v))o[k]=v}else if(Number.isFinite(+v)&&v!==null&&v!=="")o[k]=+Math.min(r[1],Math.max(r[0],+v)).toFixed(2)}if(o.capMax)o.capMax=Math.round(o.capMax);return o}
+// Mitgelieferte Looks und die eigenen Vorlagen eines Projekts zusammen
+const styles=(STYLES,looks)=>({...STYLES,...Object.fromEntries((Array.isArray(looks)?looks:[]).filter(l=>l?.id&&l.E).map(l=>[l.id,{name:String(l.name||"Vorlage"),use:[l.name,l.use,l.rules].filter(Boolean).join(". "),E:lookE(l.E)}]))});
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
 /* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
 // Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
@@ -213,5 +222,5 @@ function spell(words, rules) {
 }
 // Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
 const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
-return{follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

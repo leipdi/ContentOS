@@ -316,6 +316,25 @@ test('Gesicht im Bild halten: Quervideo, Angebot annehmen, das Gesicht steht in 
   await page.click('[data-a="et"][data-id="bild"]'); await page.click('[data-face]'); await page.waitForSelector('#toast:has-text("kein Gesicht")', { timeout: 60000 }); await page.waitForSelector('[data-face]'); assert.deepEqual(await page.evaluate(() => [!!X.E.follow, !!X.face]), [false, false]); await page.click('[data-a="et"][data-id="text"]');
 });
 
+test('Schnittvorlage: Beispielvideo messen, Claude verfeinert, merken, anwenden, Rückgängig, auch Claude Desktop kennt sie, entfernen', async () => {
+  // Ein gemaltes Beispiel: jede Sekunde springt das Bild näher heran oder zurück, darunter wechseln Untertitel
+  const film = Buffer.from(await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 270; c.height = 480; const g = c.getContext('2d'), t0 = performance.now();
+    const draw = () => { const t = (performance.now() - t0) / 1e3, z = (t | 0) % 2 ? 1.16 : 1; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#5b7488'; g.fillRect(0, 0, 270, 480); g.translate(135, 240); g.scale(z, z); g.translate(-135, -240); for (let i = 0; i < 24; i++) { g.fillStyle = `hsl(${i * 47} 45% ${30 + i * 13 % 40}%)`; g.beginPath(); g.arc(20 + i * 83 % 240, 40 + i * 61 % 400, 16 + i % 5 * 6, 0, 7); g.fill() }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.font = '900 25px sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#000'; g.fillStyle = '#fff'; const s = ['SO SIEHT', 'DAS HIER', 'WIRKLICH', 'GUT AUS'][(t / .5 | 0) % 4]; g.strokeText(s, 135, 330); g.fillText(s, 135, 330) };
+    draw(); const iv = setInterval(draw, 33), r = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm', videoBitsPerSecond: 4e6 }), L = []; r.ondataavailable = e => L.push(e.data); r.start(); await new Promise(k => setTimeout(k, 6000)); await new Promise(k => { r.onstop = k; r.stop() }); clearInterval(iv); return [...new Uint8Array(await new Blob(L).arrayBuffer())];
+  }));
+  const [id, pid, was] = await page.evaluate(() => [X.id, S.posts[X.id].project, plain(X.E)]); await page.click('[data-a="et"][data-id="look"]'); await page.setInputFiles('#vbfile', { name: 'vorbild.webm', mimeType: 'video/webm', buffer: film }); await page.waitForSelector('#vb-name', { timeout: 60000 });
+  assert.match(await page.textContent('#dlg .list'), /Alle (0,9|1|1,0|1,1|1,2)\d* Sekunden wechselt das Bild.*springt das Bild näher heran.*Untertitel stehen unten/s);
+  // Claude sieht nur Messwerte. Unsinniges in der Antwort zählt nicht
+  await page.evaluate(() => { window.alt = sample; sample = { ...sample, json: async q => { window.frage = String(q); return { name: 'Schnell nah', kurz: 'Für kurze Tipps', einstellungen: { capStyle: 'karaoke', beat: 900, quatsch: 1 }, regeln: 'Der erste Satz ist eine Frage.' } } } }); await page.click('[data-a="vbclaude"]'); await until('Claude hat nichts verfeinert', () => page.inputValue('#vb-name'), v => v === 'Schnell nah'); assert.match(await page.evaluate(() => { sample = alt; return frage }), /"zooms":\d/);
+  await page.click('[data-s="vbsave"] .pri'); const [l] = (await until('Vorlage nicht gespeichert', () => read('projects', pid), p => p.looks?.length === 1)).looks; assert.deepEqual([l.name, l.E.capStyle, l.E.beat, l.E.quatsch, l.rules], ['Schnell nah', 'karaoke', 12, undefined, 'Der erste Satz ist eine Frage.']);
+  await until('Vorlage nicht angewendet', () => read('posts', id), p => p.edit.E.style === l.id && p.edit.E.capStyle === 'karaoke'); await page.waitForSelector('[data-a="vbuse"][aria-pressed="true"]');
+  if (await page.evaluate(() => X.words.length)) { const e = await claude('get_edit', { id }); assert.match(e.stile[l.id], /erste Satz ist eine Frage/); await claude('edit_video', { id, style: 'ruhig' }); await until('Claude hat den Look nicht gewechselt', () => page.evaluate(() => X.E.style), s => s === 'ruhig'); await claude('edit_video', { id, style: l.id }); await until('Claude hat die Vorlage nicht genommen', () => page.evaluate(() => X.E.style), s => s === l.id) }
+  await page.click('[data-a="vbdel"]'); await until('Vorlage noch da', () => read('projects', pid), p => !p.looks.length); await page.click('#toast button'); await until('Vorlage nicht zurück', () => read('projects', pid), p => p.looks.length === 1); await page.click('[data-a="vbdel"]');
+  await page.evaluate(E => { change(() => { X.E = E; recut() }); EA.et('text'); edDraw() }, was);
+});
+
 test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {
   // Acht Sekunden Testaufnahme sind kein langes Video. Deshalb hier mit kleineren Grenzen und eigenem Text
   await page.evaluate(() => { X.heard = true; const d = X.srcs[0].dur, t = 'Warum hält das nicht? Weil es trocken ist. Der Trick ist ganz einfach. Nimm weniger davon.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); MORE.click.clips(); X.clips.list = withTitles([{ i: 0, j: 7 }, { i: 8, j: 12 }]); clipSheet() });

@@ -67,7 +67,7 @@ var Merge = (() => {
   // Ein Schnitt passt nur als Ganzes zusammen (Wörter, Stellen, Grafiken), deshalb nie halb mischen
   const WHOLE = ['edit'];
   // Listen, bei denen beide Seiten etwas ergänzen oder entfernen dürfen
-  const GROW = ['learn', 'shots', 'series', 'channels', 'pillars', 'off', 'fmtOff'];
+  const GROW = ['learn', 'shots', 'series', 'looks', 'channels', 'pillars', 'off', 'fmtOff'];
   // Nebensachen, für die niemand gefragt werden will. Hier gilt die Fassung aus dem Konto
   const MINOR = ['order', 'created', 'review', 'ext', 'blitz', 'saved', 'coverT'];
   // Gemessene Zahlen holen zwei Geräte oft kurz nacheinander. Dafür wird niemand gefragt, es gilt die höhere, meist die neuere
