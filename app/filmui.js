@@ -21,9 +21,10 @@ const fSpec=(s,f)=>({...s.v,tpl:s.tpl,dur:s.d,bg:s.bg||"main",back:s.back||f.bac
 function filmFrame(c,W,H,t,f,P){
  const L=Film.plan(f.scenes);if(!L.length){c.setTransform(1,0,0,1,0,0);c.fillStyle="#000";c.fillRect(0,0,W,H);return}
  const i=Film.at(L,t),n=L[i],lt=Math.min(t-n.at,n.len-.001),kind=i?n.s.trans||f.trans||"schieben":"hart",dur=Math.min(Film.TR,n.len*.5,(L[i-1]?.len||1)*.5),q=lt/dur;
- if(kind==="hart"||q>=1)return Motion.draw(c,W,H,lt,fSpec(n.s,f),P);
+ // Das erste Bild ist nie leer, es ist auf vielen Kanälen das Vorschaubild
+ if(kind==="hart"||q>=1)return Motion.draw(c,W,H,i?lt:lt+.3,fSpec(n.s,f),P);
  const[A,B]=BUF;for(const b of BUF){if(b.width!==W)b.width=W;if(b.height!==H)b.height=H}
- Motion.draw(A.getContext("2d"),W,H,L[i-1].len-.001,fSpec(L[i-1].s,f),P);Motion.draw(B.getContext("2d"),W,H,lt,fSpec(n.s,f),P);
+ Motion.draw(A.getContext("2d"),W,H,L[i-1].len+(i>1?0:.3),fSpec(L[i-1].s,f),P);Motion.draw(B.getContext("2d"),W,H,lt,fSpec(n.s,f),P);
  const e=q<.5?8*q**4:1-Math.pow(-2*q+2,4)/2,o=1-(1-q)**3;
  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.save();
  if(kind==="schieben"){c.drawImage(A,0,-H*e);c.drawImage(B,0,H*(1-e))}

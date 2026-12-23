@@ -65,7 +65,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Karussells, die sich bewegen.** Aus deinen Folien wird auf Wunsch ein Video, das von selbst weiterwischt, mit Balken oben wie bei einer Story.
 
-**Sechs Looks**, neun Arten Untertitel, Farbstimmungen, Zooms, sechs Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
+**Sieben Looks**, zwölf Arten Untertitel, Farbstimmungen, Zooms, sechs Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
 
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
 
