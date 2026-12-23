@@ -151,6 +151,14 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
   assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
 });
 
+test('Muster: klarer Unterschied lässt sich als Erkenntnis merken', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`);
+  const made = await page.evaluate(() => { const ids = []; for (let i = 0; i < 14; i++) { const p = newPost({ title: 'Muster ' + i, hook: i % 2 ? 'Warum hält das nicht?' : 'So mache ich das in meiner Werkstatt immer', status: 'live', date: iso(add(new Date(), -5 - i)), metrics: { instagram: { views: (i % 2 ? 4000 : 900) + i * 10 } } }); save('posts', p); ids.push(p.id) } render(); return ids });
+  await page.click('[data-a="patlearn"][data-id="frage"]'); await until('Erkenntnis nicht gemerkt', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => L.some(l => /Frage als erster Satz bringt bei mir mehr/.test(l.t)));
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Erkenntnis nicht zurückgenommen', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => !L.length);
+  await page.evaluate(ids => Promise.all(ids.map(id => del('posts', id))), made); await until('Testposts nicht entfernt', posts, L => !L.some(p => p.title.startsWith('Muster')));
+});
+
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
   const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);

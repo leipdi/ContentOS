@@ -4,11 +4,13 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
 const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Patterns = vm.runInNewContext((await fs.readFile(path.join(here, '../app/muster.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Patterns');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -115,6 +117,18 @@ test('MCP: Schnitt lesen und ändern', async () => {
   const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
   const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
   assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
+});
+test('Muster: echter Unterschied, Zufall und zu wenige Posts werden auseinandergehalten', () => {
+  const mk = (n, base, o) => Array.from({ length: n }, (_, i) => ({ views: base + i * 37, hook: 'Das hier ist ein ganz normaler Satz mit Text', time: '12:00', wd: 2, kar: false, serie: false, sec: 40, ...o })), get = (L, id) => Patterns.find(L).find(r => r.id === id);
+  const L = [...mk(8, 3000, { hook: 'Warum hält das eigentlich nicht so richtig gut?' }), ...mk(8, 1000)], q = get(L, 'frage'); assert.deepEqual([q.level, q.yes, q.no], ['klar', 8, 8]); assert.ok(q.f > 2 && q.p < .01);
+  // Gleich gute Gruppen, eine mit einem Ausreißer: kein Muster
+  const M = [...mk(8, 1000, { time: '18:00' }), ...mk(8, 1010)]; M[0].views = 90000; assert.notEqual(get(M, 'abend').level, 'klar'); assert.equal(get(M, 'abend').level, 'egal');
+  const few = get([...mk(2, 9000, { sec: 15 }), ...mk(9, 1000)], 'kurz'); assert.deepEqual([few.level, few.miss, few.need], ['wenig', 'yes', 3]);
+  assert.equal(get(L, 'kar'), undefined); assert.equal(Patterns.find(mk(3, 100)).length, 0); assert.equal(get(L, 'frage').p, q.p);
+  // Reiner Zufall: über viele Durchläufe darf „klar“ nur selten herauskommen
+  let s = 11, wrong = 0, all = 0; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+  for (let k = 0; k < 60; k++) for (const r of Patterns.find(Array.from({ length: 24 }, () => ({ views: Math.round(Math.exp(6 + rnd() * 3)), hook: ['Warum?', 'Nie 3 Dinge', 'Ein ganz normaler Satz mit sehr viel mehr Text'][Math.floor(rnd() * 3)], time: rnd() < .5 ? '09:00' : '19:00', wd: Math.floor(rnd() * 7), sec: 10 + rnd() * 50, kar: rnd() < .4, serie: rnd() < .4 })))) { all++; if (r.level === 'klar') wrong++ }
+  assert.ok(wrong / all < .04, `${wrong} von ${all} falsch`);
 });
 test('MCP: alte und neue Protokollfassung', async () => {
   const s = new Store(await tmp()), M = 'io.modelcontextprotocol/protocolVersion', r = (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params }, s);
