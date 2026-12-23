@@ -413,7 +413,8 @@ test('Eigene Clips: Bild und Video über die Stimme legen, sehen, speichern, nac
   let e = (await until('Bild nicht gespeichert', () => read('posts', id), p => p.edit.br?.[0]?.d === 1)).edit; assert.deepEqual([e.br[0].kind, e.br[0].how, e.br[0].name], ['bild', 'voll', 'Rot.png']);
   // Rot im Bild, solange es läuft, danach wieder die Aufnahme
   const red = t => page.evaluate(async t => { await seekTo(t); const c = document.querySelector('#ev'), [r, g] = c.getContext('2d').getImageData(c.width / 2, c.height * .3, 1, 1).data; return r > 180 && g < 60 }, t); assert.ok(await red(.5), 'Bild ist nicht zu sehen'); assert.ok(!await red(1.4), 'Bild bleibt stehen');
-  await page.click('[data-a="brsel"][data-id=""]'); await page.evaluate(() => seekTo(1.2)); await pick(film); await page.waitForSelector('[data-a="brhow"][data-id="halb"]'); await page.click('[data-a="brhow"][data-id="halb"]');
+  // Lücken unter 0,2 Sekunden schließt ContentOS absichtlich. 1,3 liegt sicher darüber, 1,2 hing an der Rundung
+  await page.click('[data-a="brsel"][data-id=""]'); await page.evaluate(() => seekTo(1.3)); await pick(film); await page.waitForSelector('[data-a="brhow"][data-id="halb"]'); await page.click('[data-a="brhow"][data-id="halb"]');
   e = (await until('Video nicht gespeichert', () => read('posts', id), p => p.edit.br?.length === 2 && p.edit.br[1].how === 'halb')).edit; assert.ok(fs.existsSync(path.join(dir, e.br[1].f)));
   // Claude darf Vorhandenes anpassen, sofort sichtbar
   if (e.words.length) { await claude('edit_video', { id, clips: [{ id: e.br[1].id, start: .5 }] }); await until('Claude hat den Clip nicht geändert', () => page.evaluate(() => X.br[1]?.a), a => a === .5) }
