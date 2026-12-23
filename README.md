@@ -25,11 +25,11 @@ Mehr brauchst du nicht. ContentOS startet leer: Beim ersten Öffnen führen dich
 **Claude dazunehmen (freiwillig):** Klick in ContentOS auf „Claude einrichten“. Dort steht jeder Schritt, um [Claude Code](https://code.claude.com/docs/de/setup) zu installieren und dich mit deinem eigenen Claude-Abo anzumelden. Dann funktionieren die Claude-Knöpfe in der App. Planen, Schreiben und Schneiden gehen auch ohne Claude.
 
 **Gut zu wissen**
+
 - **Neue Version:** ContentOS sieht ab und zu bei GitHub nach und zeigt dir einen Hinweis mit Link, abschaltbar in den Einstellungen unter „Allgemein“. Neu herunterladen und genauso installieren, auf dem Mac die alte App ersetzen. Die Inhalte bleiben.
-- **Neue Version:** neu herunterladen und genauso installieren, auf dem Mac die alte App ersetzen. Die Inhalte bleiben.
 - **Deinstallieren:** unter Windows in den Einstellungen unter „Apps“, auf dem Mac die App aus „Programme“ in den Papierkorb legen. Deine Inhalte im Ordner `ContentOS-Daten` bleiben liegen.
 - **Speichern:** Fertige Videos liegen im Ordner „Downloads“. Unter Windows zeigt die Alt-Taste das Menü.
-- **Neue Version:** ContentOS fragt alle paar Stunden bei GitHub nach und zeigt dir einen Hinweis mit Link. Installiert wird nichts von selbst. Abschalten geht in den Einstellungen unter „Allgemein“.
+- **Diktieren:** Die Mikrofon-Knöpfe an Textfeldern gibt es nur im Browser. In der App hilft das Diktat von Windows (Windows-Taste und H) oder vom Mac (einschalten unter Systemeinstellungen, „Tastatur“). Die Spracherkennung für Videos ist auch in der App dabei.
 - **Umstieg von der Browser-Version:** Projekte, Posts und Schnitte sind sofort da. Ältere Aufnahmen liegen noch im Browser: Öffne ContentOS dort nach dem Update einmal, dann ziehen sie in den Ordner um und sind auch in der App da. Drück in der App einmal neu auf „Mit Claude verbinden“.
 
 ## Ohne Installation starten
