@@ -307,6 +307,8 @@ dialog[open]{animation:in .16s ease-out}.sheet[open]{animation:side .2s cubic-be
 @container view (min-width:900px){.novid .two:has(>.inl){grid-template-columns:minmax(0,1fr)}.novid .inl{grid-template-columns:1fr 1.4fr auto;align-items:end}.novid .inl h3{grid-column:1/-1}}
 
 /* Schnitt und Formulare */
+.wrap>.head:has([data-a=import])>h1{flex-basis:min(100%,420px)}.firsts ol{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+@container view (max-width:900px){.filt #q{flex:1 1 100%}}
 .mnav{gap:8px}.mnav h2{min-width:168px}.mnav .icon{min-height:36px;width:36px;min-width:36px}@media(min-width:761px){.wrap>.head>h1{flex:1 1 180px;min-width:0;text-wrap:balance}}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;border:0;border-radius:7px;padding:6px 12px;margin-right:12px;background:var(--panel);color:var(--ink);cursor:pointer}
 .bigdrop{border-width:1.5px}@media(min-width:761px){body:has(.wzq) #toast{bottom:112px}.instudio:has(.ed) #toast{bottom:212px}}
