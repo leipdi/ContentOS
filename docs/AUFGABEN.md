@@ -52,7 +52,8 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Danach
 
-- [ ] Handyseite veröffentlichen (Daniel entscheidet): auf GitHub unter Settings, Pages als Quelle „GitHub Actions“ wählen, dann den Ablauf „Handyseite“ starten. Danach auf einem echten iPhone und Android-Handy ausprobieren
+- [ ] Handyseite veröffentlichen: auf GitHub unter Settings, Pages als Quelle „GitHub Actions“ wählen, dann den Ablauf „Handyseite“ starten
+- [ ] Handyseite auf einem echten iPhone und Android-Handy ausprobieren
 
 ## Ideen
 
