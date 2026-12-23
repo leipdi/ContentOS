@@ -70,7 +70,9 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 
 **Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
+
 **Was den Unterschied macht.** Unter „Zahlen“ vergleicht ContentOS deine Posts: Frage am Anfang oder nicht, kurz oder lang, abends oder früher. Es sagt dazu, ob das ein echter Unterschied ist oder Zufall sein kann. Was feststeht, merkst du dir mit einem Klick, und Claude richtet sich danach.
+
 **Mediakit.** Eine Seite für Anfragen bei Firmen, mit Followern, mittleren Aufrufen und deinen besten Posts, in deinen Farben. Speichern als PDF oder Bild.
 
 **33 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Plakat, Zahl, Balken, Kurve, Rangliste, Kassenbon, Vergleich, Umfrage, Zeitstrahl, Chat, Kommentar, Termin, von Hand gezeichnete Pfeile und Kreise, Screenshot im Handyrahmen und mehr. Im Vorschaubild ziehst du sie dorthin, wo sie hingehören, und stellst die Größe ein. Vier Arten Bewegung passen sie an dein Projekt an: federnd, knallig, weich oder wie von Hand.
