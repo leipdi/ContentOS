@@ -101,7 +101,7 @@ async function fVoice(){
  const id=S.id,ch=[],r=F.rec=new MediaRecorder(st);r.ondataavailable=e=>e.data.size&&ch.push(e.data);
  // Wer die Seite verlässt, beendet damit auch die Aufnahme
  const away=setInterval(()=>{if(!fOn()&&r.state==="recording")r.stop()},400);
- r.onstop=async()=>{clearInterval(away);st.getTracks().forEach(t=>t.stop());F.rec=null;fPause();const blob=new Blob(ch,{type:r.mimeType});try{const buf=await readAudio(blob);await idb.set("v-"+id,{blob});if(S.id===id)F.voice={buf}}catch{oops("Die Aufnahme konnte nicht gelesen werden. Versuch es noch einmal.")}F.t=Math.min(1.6,fLen()*.5);if(fOn())fDraw()};
+ r.onstop=async()=>{clearInterval(away);st.getTracks().forEach(t=>t.stop());F.rec=null;fPause();const blob=new Blob(ch,{type:r.mimeType});try{const buf=await readAudio(blob);await idb.set("v-"+id,{blob});if(S.id===id)F.voice={buf}}catch{oops("Die Aufnahme konnte nicht gelesen werden. Versuch es noch einmal.")}if(S.id===id&&fOn()){F.t=Math.min(1.6,fLen()*.5);fDraw()}};
  r.start(300);F.t=0;fPanel();fPlay(true)}
 
 /* ---------- Speichern ---------- */

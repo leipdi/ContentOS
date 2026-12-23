@@ -24,11 +24,11 @@ async function vsearch(q,btn){const p=P();p.vq=q;save("projects",p);await ask(bt
 
 /* ---------- Seitenblatt ---------- */
 const DG=$("#dlg");
-function sheet(t,body,right="",kind=""){DG._dirty=DG._away=false;DG.className="sheet "+kind;DG.setAttribute("aria-label",t);DG.innerHTML=`<div class="bar-top"><h1>${esc(t)}</h1><div class="row nowrap">${right}<button class="icon quiet" data-a="closedlg" aria-label="Schließen">${icon("M6 6l12 12M18 6L6 18",20)}</button></div></div><div class="in">${body}</div>`;if(!DG.open)DG.showModal();DG.scrollTop=0}
+function sheet(t,body,right="",kind=""){DG._dirty=DG._away=false;DG.className="sheet "+kind;DG.setAttribute("aria-label",t);DG.innerHTML=`<div class="bar-top"><h1>${esc(t)}</h1><div class="row nowrap">${right}<button class="icon quiet" data-a="closedlg" aria-label="Schließen">${icon("M6 6l12 12M18 6L6 18",20)}</button></div></div><div class="in">${body}</div>`;if(!DG.open)DG.showModal();if(!TOAST.isConnected)DG.append(TOAST);DG.scrollTop=0}
 // Aus Versehen zu, obwohl schon etwas getippt war: Das Blatt steht noch da und lässt sich wieder öffnen
 DG.addEventListener("input",e=>{if(e.target.closest("form[data-s]"))DG._dirty=true});
 DG.addEventListener("cancel",()=>DG._away=true);
-DG.addEventListener("close",()=>{document.body.append($("#toast"));if(DG._away&&DG._dirty)oops("Nicht gespeichert","Wieder öffnen",()=>{if(!DG.open)DG.showModal()});DG._away=false;if(DG._r){DG._r=false;render()}});
+DG.addEventListener("close",()=>{document.body.append(TOAST);if(DG._away&&DG._dirty)oops("Nicht gespeichert","Wieder öffnen",()=>{if(!DG.open)DG.showModal()});DG._away=false;if(DG._r){DG._r=false;render()}});
 
 /* ---------- Projekt einrichten ---------- */
 const pilTxt=p=>(p.pillars||[]).map(x=>x.n+(x.d?": "+x.d:"")).join("\n"),pilObj=t=>t.split("\n").map(l=>{const i=l.indexOf(":");return i<0?{n:l.trim(),d:""}:{n:l.slice(0,i).trim(),d:l.slice(i+1).trim()}}).filter(x=>x.n);

@@ -145,6 +145,10 @@ test('Löschen und zurückholen', async () => {
   await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', () => post('Kann weg'), Boolean);
 });
 
+test('Meldungen überleben, dass ihr Fenster neu gefüllt wird', async () => {
+  await page.evaluate(() => { sheet('Eins', ''); toast('Erste'); DG.innerHTML = ''; toast('Zweite') }); await page.waitForSelector('#toast:has-text("Zweite")'); await page.evaluate(() => { sheet('Zwei', ''); DG.close(); toast('Dritte') }); await page.waitForSelector('body > #toast:has-text("Dritte")');
+});
+
 test('Papierkorb: Gelöschtes Tage später wiederfinden, über die Einstellungen', async () => {
   const id = await page.evaluate(() => { const p = newPost({ title: 'Verschollen' }); save('posts', p); return p.id }); await until('Post fehlt', () => post('Verschollen'), Boolean); await page.evaluate(id => del('posts', id), id); await until('Post nicht gelöscht', () => post('Verschollen'), p => !p);
   await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.reload(); await page.click('[data-a="bin"]'); await page.click('#binl .item:has-text("Verschollen") button'); await until('Post nicht zurück', () => post('Verschollen'), Boolean); await page.waitForFunction(id => S.posts[id], id);
