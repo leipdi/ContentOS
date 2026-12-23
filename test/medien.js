@@ -1,6 +1,6 @@
 // Aufnahmen und fertige Videos als Dateien: ablegen, verwerfen, zurückholen, aufräumen, und zwar über den echten Server
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { createServer } from '../src/server.js'; import { Store } from '../src/store.js';
+import { createServer } from '../src/server.js'; import { Store } from '../src/store.js'; import { usesOf } from '../src/medien.js';
 
 const setup = async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), store = new Store(dir), srv = await createServer({ store }), base = `http://localhost:${srv.address().port}/api/medien`;
@@ -56,4 +56,8 @@ test('Papierkorb: Platz zählen, leeren, nach 30 Tagen von selbst', async t => {
 test('Aufnahmen: fremde Seiten und krumme Pfade kommen nicht durch', async t => {
   const { base, call } = await setup(t); assert.equal((await fetch(base)).status, 403); assert.equal((await fetch(base, { headers: { 'X-ContentOS': '1', Origin: 'https://example.com' } })).status, 403);
   for (const p of ['/..%2Fposts', '/a/..%2F..%2Fconfig.json', '/a/liste.json', '/a?teil=x']) assert.equal((await call('POST', p, new Blob(['x']))).code, 400, p);
+});
+
+test('Musik und Clips aus Fassungen zählen als benutzt', () => {
+  assert.deepEqual(usesOf({ edit: { from: 'a', br: [{ p: 'b' }], mus: { p: 'c' } }, film: { mus: { p: 'd' } }, cutv: [{ edit: { br: [{ p: 'e' }], mus: { p: 'f' } } }] }).sort(), ['a', 'b', 'c', 'd', 'e', 'f']); assert.deepEqual(usesOf(null), []);
 });

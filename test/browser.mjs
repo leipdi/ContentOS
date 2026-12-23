@@ -283,6 +283,14 @@ test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () =>
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
 });
 
+test('Fassungen: Stand merken, weiterschneiden, nach dem Neuladen zurückholen', async () => {
+  const words = () => page.evaluate(() => X.segs.filter(g => g.on).length + '/' + X.E.style + '/' + X.ov.length), open = async () => { await page.click('.ed .menu.up summary'); await page.click('[data-a="fsopen"]') };
+  await page.waitForSelector('#ev'); const was = await words(); await open(); await page.fill('[data-s="fassung"] input', 'Erste Fassung'); await page.click('[data-s="fassung"] button'); await page.waitForSelector('dialog .item:has-text("Erste Fassung")'); await page.click('[data-s="fassung"] button'); await page.waitForSelector('#toast:has-text("schon gemerkt")'); await page.keyboard.press('Escape');
+  await page.evaluate(() => { change(() => { X.ov = []; X.E.style = 'anders'; X.segs.forEach((g, i) => g.on = i === 1) }); edDraw() }); const id = await page.evaluate(() => X.id); await until('Nicht gespeichert', () => read('posts', id), p => p.edit.E.style === 'anders' && p.cutv?.length === 1);
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); const now = await words(); assert.notEqual(now, was); await open(); await page.click('[data-a="fsback"]'); await page.waitForSelector('#toast:has-text("ist wieder da")'); assert.equal(await words(), was);
+  await page.click('#toast button'); assert.equal(await words(), now); await open(); await page.click('[data-a="fsback"]'); assert.equal(await words(), was); await open(); await page.click('[data-a="fsdel"]'); await until('Nicht entfernt', () => read('posts', id), p => !p.cutv); await page.keyboard.press('Escape');
+});
+
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');

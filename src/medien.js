@@ -16,7 +16,7 @@ export const typeOf = f => TYPE[f.split('.').at(-1)];
 // Alle Dateien einer Liste. zusatz sind eigene Clips, die im Schnitt über der Stimme liegen, und Musik
 const files = l => [...Object.values(l.takes || {}), ...Object.values(l.zusatz || {}), l.stimme, l.fertig, l.offen].filter(Boolean).map(x => x.file);
 // Aus welchen anderen Posts ein Post Dateien benutzt
-export const usesOf = p => [p?.edit?.from, ...(p?.edit?.br || []).map(b => b.p), p?.edit?.mus?.p, p?.film?.mus?.p].filter(Boolean);
+export const usesOf = p => [p?.edit?.from, p?.film?.mus?.p, ...[p?.edit, ...(p?.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.p, ...(e?.br || []).map(b => b.p)])].filter(Boolean);
 
 export class Medien {
   constructor(dir) { this.dir = path.join(dir, 'aufnahmen'); this.bin = path.join(dir, 'papierkorb'); this.posts = path.join(dir, 'posts'); this.turns = new Map(); mkdirSync(this.dir, { recursive: true }) }
