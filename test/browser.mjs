@@ -199,6 +199,14 @@ test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speiche
   assert.ok(Math.abs(got[0] - 3) < .15, `${got[0]} s statt 3 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
 });
 
+test('Karussell als Video speichern', async () => {
+  await claude('create_posts', { posts: [{ title: 'Zum Wischen', format: 'karussell', beats: [{ name: 'Titelfolie', text: 'Drei Dinge' }, { name: 'Punkt 1', text: 'Erstens Licht' }, { name: 'Ende', text: 'Merk es dir' }] }] });
+  const id = (await until('Post fehlt', () => post('Zum Wischen'), Boolean)).id; await page.goto(`http://localhost:${port}/#p-${id}`); await stage('folien');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#kv')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, v.videoHeight] }, raw.toString('base64'));
+  assert.ok(Math.abs(got[0] - 6.6) < .15, `${got[0]} s statt 6,6 s`); assert.deepEqual(got.slice(1), [1080, 1350]); await page.waitForSelector('#kv:has-text("Als Video speichern")');
+});
+
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
   const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);

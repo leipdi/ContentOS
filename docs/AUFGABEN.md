@@ -52,7 +52,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
-- [x] Mehr Motion Design: 12 neue Grafiken, vier Arten Bewegung, neue Hintergründe, Grafiken im Vorschaubild verschieben, ganze Videos nur aus Grafiken, Übergänge zwischen Clips
+- [x] Mehr Motion Design: 12 neue Grafiken, vier Arten Bewegung, neue Hintergründe, Grafiken im Vorschaubild verschieben, ganze Videos nur aus Grafiken, Übergänge zwischen Clips, Karussells als Video
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts

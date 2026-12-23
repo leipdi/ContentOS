@@ -19,6 +19,8 @@ const total=scenes=>(scenes||[]).reduce((a,s)=>a+s.d,0);
 const at=(L,t)=>{for(let i=L.length-1;i>=0;i--)if(t>=L[i].at-1e-6)return i;return 0};
 // Alle Szenen gemeinsam kürzer oder länger, zum Beispiel passend zu einer Sprachaufnahme
 function fit(scenes,len){let k=len/Math.max(.1,total(scenes)),out=scenes;for(let i=0;i<4;i++){out=scenes.map(s=>({...s,d:clamp(s.d*k,1,15)}));const d=total(out);if(Math.abs(d-len)<.05)break;k*=len/d}return out.map(s=>({...s,d:Math.round(s.d*100)/100}))}
+// Karussell als Video: jede Folie steht so lange, wie man zum Lesen braucht
+const slides=texts=>plan(texts.map(t=>({d:reading(t,2.2)})));
 /* Das wichtigste Wort: Zahl oder längstes Hauptwort, nie das erste */
 function mark(text){const W=words(text).map(w=>w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,""));return W.find(w=>/^\d/.test(w))||W.slice(1).filter(w=>/^\p{Lu}/u.test(w)&&w.length>4).sort((a,b)=>b.length-a.length)[0]||""}
 // Lange Sätze an einem Komma teilen, damit jede Szene einen Gedanken zeigt
@@ -56,5 +58,5 @@ function direct(film,d,{GFX,id}){
  if(d.trans)TRANS[d.trans]?f.trans=d.trans:log.push(`Übergang "${d.trans}" gibt es nicht. Möglich: ${Object.keys(TRANS).join(", ")}`);
  if(Array.isArray(d.scenes)){const S=[];for(const x of d.scenes.slice(0,MAX))try{if(x.tpl==="bild"&&!x.v?.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}S.push(scene(x,GFX,id))}catch(e){log.push(e.message)}if(d.scenes.length>MAX)log.push(`Nur die ersten ${MAX} Szenen übernommen`);if(S.length)f.scenes=S;else log.push("Keine gültige Szene, der Film bleibt, wie er war")}
  return{film:f,log}}
-return{FORMATS,BGS,TRANS,FEELS,TR,MAX,scene,plan,total,at,fit,mark,sentences,reading,auto,direct};
+return{FORMATS,BGS,TRANS,FEELS,TR,MAX,scene,plan,total,at,fit,slides,mark,sentences,reading,auto,direct};
 })();

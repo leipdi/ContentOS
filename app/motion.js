@@ -149,12 +149,13 @@ function draw(c,W,H,t,spec,P){
 
 /* ---------- Karussell ---------- */
 // Eine Folie (1080 × 1350). Erste Folie: Titel, letzte: Aufforderung, dazwischen je ein Gedanke
+// Im Video dazu: s.t = Sekunden seit dem Einblenden, s.q = wie viel der Lesezeit vorbei ist (0 bis 1)
 function slide(c,W,H,s,P){const u=W/1080,f=`"${P.font}","Schibsted Grotesk",sans-serif`,wt=weight(P.font),first=s.i===0,last=s.i===s.n-1&&s.n>1,bg=first?P.main:last?P.accent:"#ffffff",ink=first?on(bg):last?(con(bg,P.main)>=4.5?P.main:on(bg)):con(P.main,"#ffffff")>=4.5?P.main:"#16131f",M=96*u;
- c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(first)backdrop(c,W,H,1,bg,P.accent,ink,P.back||"verlauf",u);else{c.fillStyle=bg;c.fillRect(0,0,W,H)}c.textAlign="left";c.textBaseline="alphabetic";
- for(let i=0;i<s.n;i++){const w=(W-2*M-(s.n-1)*10*u)/s.n;c.fillStyle=i<=s.i?(first?P.accent:ink):ink;c.globalAlpha=i<=s.i?1:.2;c.beginPath();c.roundRect(M+i*(w+10*u),M*.72,w,10*u,5*u);c.fill()}c.globalAlpha=1;
- const big=first||last,R=fit(c,s.x||"",W-2*M,H*(big?.62:.56),f,big?wt:700,(big?150:84)*u,big?1.06:1.22);let y=big?(H-R.ls.length*R.lh)/2+R.s*.82:H*.3;
+ c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(first)backdrop(c,W,H,1+(s.t||0),bg,P.accent,ink,P.back||"verlauf",u);else{c.fillStyle=bg;c.fillRect(0,0,W,H)}c.textAlign="left";c.textBaseline="alphabetic";
+ for(let i=0;i<s.n;i++){const w=(W-2*M-(s.n-1)*10*u)/s.n;const col=i<=s.i?(first?P.accent:ink):ink,live=s.q!=null&&i===s.i,bar=(ww,al)=>{c.fillStyle=col;c.globalAlpha=al;c.beginPath();c.roundRect(M+i*(w+10*u),M*.72,ww,10*u,5*u);c.fill()};if(live)bar(w,.2);bar(live?Math.max(10*u,w*cl(s.q)):w,i<=s.i?1:.2)}c.globalAlpha=1;
+ const big=first||last,R=fit(c,s.x||"",W-2*M,H*(big?.62:.56),f,big?wt:700,(big?150:124)*u,big?1.06:1.2);let y=big?(H-R.ls.length*R.lh)/2+R.s*.82:H*.3;
  if(!big&&s.k){c.font=`${wt} ${64*u}px ${f}`;const w=c.measureText(s.k).width;c.fillStyle=P.accent;if(con(P.accent,"#ffffff")<1.3)c.fillStyle=P.main;const b=c.fillStyle;c.beginPath();c.roundRect(M-14*u,H*.155,w+44*u,92*u,16*u);c.fill();c.fillStyle=con(b,P.main)>=4.5?P.main:on(b);c.fillText(s.k,M+8*u,H*.155+67*u);y=H*.155+92*u+70*u+R.s*.8}
- c.fillStyle=ink;c.font=`${big?wt:700} ${R.s}px ${f}`;R.ls.forEach((l,i)=>c.fillText(l,M,y+i*R.lh));
+ c.fillStyle=ink;c.font=`${big?wt:700} ${R.s}px ${f}`;R.ls.forEach((l,i)=>{const p=s.t==null?1:out(prog(s.t,.1+i*.1,.5));if(p<=0)return;const yy=y+i*R.lh;c.save();c.beginPath();c.rect(0,yy-R.s*.98,W,R.s*1.3);c.clip();c.fillText(l,M,yy+(1-p)*R.s*1.25);c.restore()});
  c.font=`700 ${36*u}px ${f}`;c.fillText(s.name||"",M,H-M*.8);if(!last){c.strokeStyle=ink;c.lineWidth=8*u;c.lineCap="round";c.lineJoin="round";c.beginPath();const x=W-M,yy=H-M*.92;c.moveTo(x-70*u,yy);c.lineTo(x,yy);c.moveTo(x-26*u,yy-26*u);c.lineTo(x,yy);c.lineTo(x-26*u,yy+26*u);c.stroke()}}
 function guides(c,W,H){if(H<=W*1.5)return;c.save();c.fillStyle="rgba(255,0,60,.22)";c.fillRect(0,0,W,H*.13);c.fillRect(0,H*.79,W,H*.21);c.fillRect(W*.88,H*.45,W*.12,H*.34);c.restore()}
 

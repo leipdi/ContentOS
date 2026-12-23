@@ -112,6 +112,22 @@ async function fSave(list){
  catch(e){console.warn(e);toast("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
  finally{F.busy=null;const x=$("#frp");if(x)x.hidden=true;const y=$("#frb");if(y)y.textContent="Video speichern";fPaint()}}
 
+/* ---------- Karussell als Video ---------- */
+// Die Folien wischen von selbst weiter, der Balken oben zeigt wie bei einer Story, wie lange noch
+function karFrame(c,W,H,t,L,S,P){
+ const i=Film.at(L,t),n=L[i],lt=t-n.at,q=i?lt/.45:1,one=(cc,j,at)=>Motion.slide(cc,W,H,{...S[j],t:at,q:at/L[j].len},P);
+ if(q>=1)return one(c,i,i?lt-.2:lt+.35);
+ const[A,B]=BUF;for(const b of BUF){if(b.width!==W)b.width=W;if(b.height!==H)b.height=H}
+ one(A.getContext("2d"),i-1,L[i-1].len);one(B.getContext("2d"),i,Math.max(0,lt-.2));const e=1-(1-q)**4;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(A,-W*e,0);c.drawImage(B,W*(1-e),0);
+}
+async function karVideo(){
+ if(F.busy){F.busy.stop=true;return}const p=cur(),job=F.busy={stop:false},say=t=>{const b=$("#kv");if(b)b.textContent=t};say("0 % · Abbrechen");
+ try{const S=p.beats.map((_,i)=>slideOf(p,i)),L=Film.slides(S.map(s=>s.x)),T=Film.total(L.map(x=>x.s)),P_=mp(),sound=Cut.mix([],[],{gfx:L.slice(1).map(x=>({at:x.at,dur:.45,snd:"wusch",spec:{}})),sfxVol:.35},T);
+  const r=await Motion.encode({W:1080,H:1350,dur:T,P:P_,draw:(c,t)=>karFrame(c,1080,1350,t,L,S,P_),audio:sound,onp:v=>say(`${Math.round(v*100)} % · Abbrechen`),stop:()=>job.stop}),fn=r&&fileN(P().name,p.title,"Karussell")+"."+r.ext;
+  if(r&&await saveFile(fn,r.blob)){setOut(p.id,r.blob,fn);atLeast(p,"schnitt");toast(`Video gespeichert, ${Math.round(T)} Sekunden.`)}}
+ catch(e){console.warn(e);toast("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
+ finally{F.busy=null;say("Als Video speichern")}}
+
 /* ---------- Bauen lassen ---------- */
 const fEnd=()=>({text:"Folge für mehr",sub:P().handle||P().name});
 const fBlank=()=>({on:true,format:cur().format==="lang"?"16:9":"9:16",feel:"federnd",back:"",trans:"schieben",scenes:[]});
@@ -121,6 +137,7 @@ async function fClaude(btn){
  if(!x.film.scenes.length)return toast("Claude hat keine brauchbaren Szenen geliefert. Versuch es noch einmal.");fPause();F.sel=null;F.t=0;F.add=false;fChange(()=>cur().film=x.film);toast(String(r.warum||"Fertig gebaut").slice(0,160),"Rückgängig",()=>FA.fundo())}
 
 const FA={
+ karvid:karVideo,
  fopen:()=>{const p=cur();pause();if(p.film?.scenes?.length)p.film.on=true;else{p.film=fBlank();p.film.scenes=Film.auto(p,GFX,uid,fEnd())}atLeast(p,"dreh");up();F.id=null;S.stage="schnitt";render()},
  fclose:()=>{fPause();film().on=false;up();render()},
  fauto:()=>{fPause();F.sel=null;F.t=0;fChange(f=>f.scenes=Film.auto(cur(),GFX,uid,fEnd()));toast("Aus dem Skript gebaut","Rückgängig",()=>FA.fundo())},fai:(_,b)=>fClaude(b),
