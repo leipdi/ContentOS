@@ -64,6 +64,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
 
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
+**Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
 
 **21 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Zahl, Balken, Kurve, Vergleich, Chat, Kommentar, Benachrichtigung, Ort, Screenshot im Handyrahmen und mehr.
 
@@ -122,6 +123,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
 | `app/luecken.js` | Themen und Formate gekreuzt, alte Posts wieder aufgreifen |
 | `app/kooperationen.js` | Absprachen und Werbekennzeichnung |
+| `app/kurzvideos.js` | Aus einem langen Video mehrere kurze |
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/ears.js` | Spracherkennung |
