@@ -65,6 +65,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
 
+**Zahlen ohne Abtippen.** Instagram, Facebook, TikTok und YouTube geben dir deine Zahlen als Datei. Zieh sie unter „Zahlen“ in „Datei einlesen“: ContentOS erkennt die Spalten, findet die passenden Posts und zeigt dir die Zuordnung, bevor es etwas einträgt. Die Datei bleibt auf deinem Computer.
+
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
 ### Spracherkennung
@@ -112,6 +114,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/merge.js` | Führt gleichzeitige Änderungen zusammen, gemeinsam für Oberfläche und Server |
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
+| `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/ears.js` | Spracherkennung |
 | `app/bot.js` | Claude-Leiste in der App |
 | `app/start.js` | Geführter Start und „Erste Schritte“ |

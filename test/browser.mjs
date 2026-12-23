@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -44,6 +45,19 @@ function voice(file) {
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) { const t = i / rate; if (t % 2 < 1) b.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 220 * t) * 12000 * (.7 + .3 * Math.sin(2 * Math.PI * 5 * t))), 44 + i * 2) }
   fs.writeFileSync(file, b);
+}
+
+// ZIP-Datei wie von YouTube Studio, mit gepackten Einträgen
+function zipOf(files) {
+  const out = [], dir = []; let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const n = Buffer.from(name), raw = Buffer.from(text), z = zlib.deflateRawSync(raw), l = Buffer.alloc(30), c = Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt32LE(z.length, 18); l.writeUInt32LE(raw.length, 22); l.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    out.push(l, n, z); dir.push(c, n); at += 30 + n.length + z.length;
+  }
+  const d = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(files).length, 10); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...out, d, e]);
 }
 
 before(async () => {
@@ -105,6 +119,17 @@ test('Löschen und zurückholen', async () => {
   await page.goto(`http://localhost:${port}/#p-${id}`); await page.click('.sthead details.menu summary'); await page.click('[data-a="delpost"]');
   await until('Post nicht gelöscht', () => post('Kann weg'), p => !p);
   await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', () => post('Kann weg'), Boolean);
+});
+
+test('Zahlen aus einer Datei: ZIP von YouTube zuordnen, übernehmen, zurücknehmen', async () => {
+  const { id } = await post('Kann weg'); await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#zahlen`); await page.click('[data-a="import"] >> nth=0');
+  const csv = 'Content,Video title,Video publish time,Views,Average view duration\nTotal,,,1500,0:00:20\nabc,Kann weg,"Sep 3, 2026","1,200",0:00:21\nxyz,Altes Video,"Aug 1, 2026",300,0:00:12\n';
+  await page.setInputFiles('#imfile', { name: 'Export.zip', mimeType: 'application/zip', buffer: zipOf({ 'Totals.csv': 'Date,Views\n2026-09-01,5\n', 'Table data.csv': csv }) });
+  await page.waitForSelector('.imrow >> nth=1'); assert.equal(await page.inputValue('#imch'), 'youtube'); assert.equal(await page.inputValue('[data-impick="0"]'), id); assert.equal(await page.inputValue('[data-impick="1"]'), 'neu');
+  await page.click('[data-a="imapply"]');
+  const p = await until('Zahlen nicht eingetragen', () => read('posts', id), p => p.metrics?.youtube); assert.deepEqual([p.metrics.youtube, p.status, p.date, p.ext.youtube], [{ views: 1200, watch: 21 }, 'live', '2026-09-03', 'abc']);
+  await until('Altes Video nicht angelegt', () => post('Altes Video'), q => q?.metrics.youtube.views === 300);
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurückgenommen', async () => [(await read('posts', id)).status, await post('Altes Video')], ([s, q]) => s === 'idee' && !q);
 });
 
 let blitz;

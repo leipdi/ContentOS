@@ -34,6 +34,7 @@ Das konnte bisher niemand prüfen:
 - [ ] AirDrop vom Mac aufs Handy
 - [ ] Klang der Geräusche und Stimme bei verändertem Tempo
 - [ ] Schnittpaket in DaVinci öffnen
+- [ ] „Datei einlesen“ mit echten Exporten von Instagram, TikTok und YouTube, vor allem mit deutschen Spaltennamen
 
 ### 3. Desktop-App abrunden
 
@@ -51,6 +52,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
+- [x] Zahlen aus den Dateien von Instagram, Facebook, TikTok und YouTube einlesen, mit Vorschau und Rückgängig
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts

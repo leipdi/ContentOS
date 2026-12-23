@@ -4,11 +4,13 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
 const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Import = vm.runInNewContext(await fs.readFile(path.join(here, '../app/import.js'), 'utf8') + ';Import');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -29,6 +31,24 @@ test('Zusammenführen: nur geänderte Felder, Konflikte werden gemeldet', () => 
   assert.deepEqual(J(Merge.apply(streit, c)).conflicts, [{ field: 'title', other: 'Claude' }]); assert.equal(Merge.apply(streit, c).doc.title, 'Neu'); assert.equal(Merge.apply(streit, c, true).doc.title, 'Claude');
   assert.equal(Merge.apply({ ...alt, title: 'Neu' }, c).conflicts.length, 0, 'zweimal dieselbe Änderung ist kein Konflikt');
   const offen = { ...alt, title: 'getippt' }; assert.deepEqual(J(Merge.adopt(offen, [alt], { ...alt, v: 5, title: 'X', caption: 'Y' })), ['caption']); assert.deepEqual(offen, { ...alt, v: 5, title: 'getippt', caption: 'Y' });
+});
+test('Zahlen aus Dateien: Exporte lesen, Spalten erkennen, Posts zuordnen', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), today = new Date(2026, 11, 20), lies = (text, ch) => { const t = Import.table(text); return J(Import.entries(t, Import.columns(t.head), ch || Import.channel(t.head, t.rows), today)) };
+  assert.deepEqual(['1.234', '1,234', '1.234.567', '12,5 %', '1.2K', '3,4 Tsd.', '0:01:05', '', '--', 'n/a', '1,234.5'].map(Import.number), [1234, 1234, 1234567, 12.5, 1200, 3400, 65, null, null, null, 1234.5]);
+  const tag = (v, o) => { const w = Import.when(v, { today, ...o }); return w && `${w.date} ${w.time}`.trim() };
+  assert.deepEqual(['2026-09-03 18:05', '03.09.2026', '09/03/2026 6:05 PM', 'Sep 3, 2026', '3. März 2026', 'December 24', 'Quatsch', '31.02.2026'].map(v => tag(v)), ['2026-09-03 18:05', '2026-09-03', '2026-09-03 18:05', '2026-09-03', '2026-03-03', '2025-12-24', null, null]);
+  assert.equal(tag('03/09/2026', { dayFirst: true }), '2026-09-03');
+  // Meta: kalifornische Zeit, Zeilenumbruch in der Caption, Zeitraum-Spalte „Date“ ist nicht das Datum des Posts
+  const [ig] = lies('\uFEFF"Post ID","Account username","Description","Duration (sec)","Publish time","Permalink","Post type","Date","Views","Reach","Likes","Shares","Follows","Comments","Saves"\n"178","ich","Das macht jeder falsch,\n""wirklich"" #tipp","31","09/03/2026 10:30","https://www.instagram.com/reel/AbC/","IG reel","Lifetime","12,345","9000","300","41","5","12","77"\n');
+  assert.deepEqual([ig.ext, ig.title, ig.m], ['178', 'Das macht jeder falsch,', { views: 12345, reach: 9000, likes: 300, comments: 12, shares: 41, saves: 77 }]);
+  assert.equal(new Date(`${ig.date}T${ig.time}`).toISOString(), '2026-09-03T17:30:00.000Z');
+  // TikTok: „Time“ ist der Zeitpunkt des Downloads. YouTube: Summenzeile fällt weg, ein Video ohne Aufrufe bleibt
+  assert.deepEqual(lies('Time,Video title,Video link,Post time,Total likes,Total comments,Total shares,Total views\n2026-12-20,Mein Clip,https://www.tiktok.com/@ich/video/99?x=1,2026-12-01,5,1,0,800'), [{ ext: '99', title: 'Mein Clip', text: 'Mein Clip', date: '2026-12-01', time: '', m: { views: 800, likes: 5, comments: 1, shares: 0 } }]);
+  assert.deepEqual(lies('Inhalte;Videotitel;Veröffentlichungszeitpunkt des Videos;Aufrufe;Durchschnittliche Wiedergabedauer\nGesamt;;;1.500;0:00:20\nabc;Kurz;03.09.2026;1.500;0:00:21\ndef;Neu;04.09.2026;0;').map(e => [e.ext, e.date, e.m]), [['def', '2026-09-04', { views: 0 }], ['abc', '2026-09-03', { views: 1500, watch: 21 }]]);
+  // Zuordnen: bekannte Kennung vor Text und Datum, Unsicheres markiert, kein Post doppelt
+  const posts = [{ id: 'a', title: 'Alt', ext: { tiktok: '1' }, date: '2026-01-01', channels: ['tiktok'] }, { id: 'b', title: 'Drei Fehler beim Schleifen', status: 'bereit', date: '2026-05-04', channels: ['tiktok'] }, { id: 'c', title: 'Ganz anders', status: 'live', date: '2026-06-01', channels: ['tiktok'] }];
+  const e = (ext, title, date) => ({ ext, title, text: title, date, m: { views: 1 } });
+  assert.deepEqual(J(Import.match([e('1', 'x', '2026-12-01'), e('2', 'Diese drei Fehler beim Schleifen macht jeder', '2026-05-05'), e('3', 'Drei Fehler beim Schleifen', '2026-05-05'), e('4', 'Etwas Neues hier', '2026-06-01'), e('5', 'Unbekannt', '2026-08-01')], posts, 'tiktok')).map(x => [x.post, x.sure]), [['a', true], [null, true], ['b', true], [null, false], [null, true]]);
 });
 test('Speicher: gleichzeitige Änderungen aus zwei Prozessen gehen nicht verloren', async () => {
   const dir = await tmp(), s = new Store(dir); await s.set('posts', 'a', { n: 0, title: 'Alt' });
