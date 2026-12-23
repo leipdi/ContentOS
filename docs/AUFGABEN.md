@@ -43,10 +43,10 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
-- [x] Konto und Abgleich zwischen Geräten: Datenbank mit Zugriffsregeln, Anmeldung mit Verbindungscode, Abgleich auch nach Offline-Zeiten, Nachfrage bei zwei Fassungen
 - [x] Geführter Start: fünf Fragen mit Vorschau, erster Post direkt im Plan, Claude Schritt für Schritt einrichten, „Erste Schritte“ führen am ersten Post entlang
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
+- [x] Konto und Abgleich zwischen Geräten: Datenbank mit Zugriffsregeln, Anmeldung mit Verbindungscode, Abgleich auch nach Offline-Zeiten, Nachfrage bei zwei Fassungen
 - [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern
 - [x] Speichern abgesichert: gleichzeitige Änderungen bleiben erhalten, nichts geht beim schnellen Schließen verloren, Sicherung mit Bildern und Warnung, Claude-Reste werden aufgeräumt
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
