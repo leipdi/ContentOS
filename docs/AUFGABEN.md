@@ -56,6 +56,7 @@ Das konnte bisher niemand prüfen:
 - [x] Windows-App mit Installer, läuft ohne Node.js und ohne Browser, öffentlich zum Herunterladen
 - [x] Aus Kommentaren werden Ideen: einfügen, Fragen finden, Format „Antwort auf einen Kommentar“, Erinnerung ans Antworten
 - [x] Neue Oberfläche „Werkbank“: feste Leiste links mit „In Arbeit“, Woche und Plan mit Titelbildern, Schritte oben im Post, im Schnitt Text links und Video rechts
+- [x] Konto und Abgleich zwischen Geräten: Datenbank mit Zugriffsregeln, Anmeldung mit Verbindungscode, Abgleich auch nach Offline-Zeiten, Nachfrage bei zwei Fassungen
 - [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern
 - [x] Lücken finden: Themen mal Formate mit Ergebnissen, Frage zu jeder Lücke, gute alte Posts wieder aufgreifen
 - [x] Speichern abgesichert: gleichzeitige Änderungen bleiben erhalten, nichts geht beim schnellen Schließen verloren, Sicherung mit Bildern und Warnung, Claude-Reste werden aufgeräumt
