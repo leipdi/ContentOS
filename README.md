@@ -105,6 +105,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zehn Geräusche sind eingebaut und im Browser berechnet, also frei von Rechten. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
 
+**Letzter Blick vor dem Posten.** ContentOS sieht und hört sich das fertige Video einmal an und sagt Bescheid, bevor es andere merken: kein oder leiser Ton, Stille am Anfang, schwarzes Bild, zu lang für Shorts, oder du hast den Schnitt danach noch geändert.
+
 **Bildschirm aufnehmen.** Zeig am Computer, wovon du sprichst: Tipp bei der Aufnahme auf „Bildschirm dazu“, dann laufen Kamera und Bildschirm gemeinsam. Im Schnitt liegt der Bildschirm oben und du darunter. Schneidest du etwas heraus, fehlt es in beiden. Ohne Kamera nimmst du „Nur Bildschirm und Stimme“.
 
 **Rauschen entfernen.** Lüfter, Rauschen und Brummen werden auf Wunsch leiser, leicht oder stark. Rauscht deine Aufnahme hörbar, schlägt ContentOS es von selbst vor. Gerechnet wird auf deinem Computer, die Aufnahme bleibt unverändert. Hall und laute Stimmen im Hintergrund bekommt es nicht weg.
@@ -196,6 +198,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
 | `app/sprachen.js` | Untertitel als Datei und in anderen Sprachen |
+| `app/blick.js` | Prüft das fertige Video vor dem Posten |
 | `app/bildschirm.js` | Bildschirm aufnehmen |
 | `app/stimme.js` | Entfernt Rauschen aus der Stimme |
 | `app/vorbild.js` | Misst ein Beispielvideo und macht daraus eine Schnittvorlage |

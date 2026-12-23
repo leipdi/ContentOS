@@ -371,6 +371,14 @@ test('Bildschirm aufnehmen: läuft mit der Kamera mit, macht jeden Schnitt mit, 
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); const q = (await until('Schnitt fehlt', () => read('posts', b), p => p.edit)).edit; assert.deepEqual([q.E.fit, q.br], ['fit', undefined]);
   await page.goto(`http://localhost:${port}/#p-${vorher}`); await stage('schnitt'); await page.waitForFunction(id => X.id === id && X.srcs.length, vorher, { timeout: 30000 });
 });
+test('Letzter Blick: das fertige Video wird geprüft, eine spätere Änderung fällt auf', async () => {
+  const id = await page.evaluate(() => X.id), n = (await read('posts', id)).saved || 0, [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#rb')]); await d.path();
+  await until('Nicht gespeichert', () => read('posts', id), p => p.saved === n + 1 && p.outh); await page.evaluate(() => document.querySelector('dialog[open]')?.close()); await stage('posten'); await page.waitForSelector('#vchk li:not(.sub)', { timeout: 30000 }); const t = await page.textContent('#vchk'); assert.ok(!/neuer|schwarz|keinen Ton/.test(t), t);
+  await page.reload(); await stage('posten'); await page.waitForSelector('#vchk li:not(.sub)', { timeout: 30000 }); assert.ok(!/neuer/.test(await page.textContent('#vchk')));
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(id => X.id === id && X.srcs.length, id); const was = await page.evaluate(() => { const w = X.E.grade; EA.grade(w === 'kino' ? 'klar' : 'kino'); return w });
+  await stage('posten'); await page.waitForSelector('#vchk li:has-text("neuer als dieses Video")', { timeout: 30000 });
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(w => EA.grade(w), was);
+});
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');

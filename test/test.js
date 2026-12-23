@@ -18,6 +18,7 @@ const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/koop
 const Patterns = vm.runInNewContext((await fs.readFile(path.join(here, '../app/muster.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Patterns');
 const Kit = vm.runInNewContext((await fs.readFile(path.join(here, '../app/mediakit.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Kit', { TextEncoder, Uint8Array });
 const Klar = new Function(await fs.readFile(path.join(here, '../app/stimme.js'), 'utf8').then(t => t.split('/* ---------- Im Schnitt')[0]) + ';return Klar')();
+const Blick = vm.runInNewContext(await fs.readFile(path.join(here, '../app/blick.js'), 'utf8') + ';Blick');
 const Starts = vm.runInNewContext((await fs.readFile(path.join(here, '../app/anfaenge.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Starts');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
@@ -411,4 +412,13 @@ test('Bildschirm läuft mit: Schnitte gelten auch dort, andere Clips liegen dar�
   let r = Edit.direct(e, { clips: [{ id: 'm', at: 1, to: 2, how: 'ganz' }] }, D); assert.deepEqual(J(r.edit.br[0]), { ...m, t: 1.95, d: 3.6, a: 1.95, how: 'ganz' });
   r = Edit.direct(e, { clips: [{ id: 'm', start: 4 }] }, D); assert.equal(r.edit.br[0].a, 0); assert.equal(r.log.length, 1);
   assert.equal(Edit.clip({ ...e, heard: true }, 2, 3, { id: () => 'n', from: 'lang', hook: '' }).br.length, 1, 'kommt mit in kurze Videos');
+});
+test('Letzter Blick: meldet Stille, leisen Ton, Schwarzbild, Überlänge und einen neueren Schnitt, sonst nichts', () => {
+  const ton = (...L) => L.flatMap(([sec, v]) => Array(sec * 100).fill(v)), go = o => Blick.judge({ w: 1080, h: 1920, dur: 20, db: ton([20, -18]), lufs: -14, ...o }).map(x => [x.t, x.at]), J = x => JSON.parse(JSON.stringify(x));
+  assert.equal(go({}).length, 0); assert.equal(go({ db: ton([5, -18], [1, -80], [14, -18]) }).length, 0, 'normale Pause'); assert.equal(go({ db: ton([19, -18], [1, -80]) }).length, 0, 'Ausklang');
+  assert.deepEqual(J(go({ db: ton([1.5, -80], [18.5, -18]) }).map(x => [/1,5 Sekunden/.test(x[0]), x[1]])), [[true, 0]]); assert.deepEqual(J(go({ db: ton([6, -18], [3, -80], [11, -18]) }).map(x => [/3 Sekunden/.test(x[0]), x[1]])), [[true, 6]]);
+  assert.match(go({ db: false })[0][0], /keinen Ton/); assert.equal(go({ db: ton([20, -90]), lufs: -Infinity }).length, 1); assert.match(go({ db: ton([20, -34]), lufs: -30 })[0][0], /leise/); assert.equal(go({ db: null }).length, 0, 'nicht gemessen');
+  assert.equal(go({ dark: [.05] })[0][1], .05); assert.match(go({ stale: true })[0][0], /neuer/);
+  assert.match(go({ dur: 200, db: null, channels: ['youtube'] })[0][0], /Short/); assert.equal(go({ dur: 200, db: null, channels: ['tiktok'] }).length, 0); assert.equal(go({ dur: 200, db: null, w: 1920, h: 1080, channels: ['youtube'] }).length, 0);
+  assert.equal(Blick.mark({ a: 1, rev: 'x' }), Blick.mark({ a: 1, rev: 'y' })); assert.notEqual(Blick.mark({ a: 1 }), Blick.mark({ a: 2 }));
 });
