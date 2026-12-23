@@ -77,5 +77,63 @@ const help=GFX=>Object.entries(GFX).filter(([k])=>k!=="bild").map(([k,t])=>`${k}
 /* Transkript mit Wortnummern, wie Claude es liest. Rausgeschnittenes steht in ~Tilden~ */
 function transcript(ed){return lines(ed.words).map(l=>{let o="",off=false;for(let i=l.i;i<=l.j;i++){const w=ed.words[i],k=kept(ed.segs,w);if(!k&&!off){o+=" ~";off=true}else if(k&&off){o+="~ ";off=false}else o+=" ";o+=`${w.w}[${i}]`}return`${l.a.toFixed(1)}s${l.s?` (Clip ${l.s+1})`:""}:${o}${off?"~":""}`}).join("\n")}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
-return{help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+/* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
+// Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
+function units(words, segs) {
+  const out = [];
+  for (const l of lines(words)) {
+    const p = out.at(-1), w = words[l.i - 1];
+    if (p && p.s === l.s && !/[.!?…]["“”]?$/.test(w.w) && l.a - w.b <= .8) { p.j = l.j; p.b = l.b } else out.push({ ...l });
+  }
+  return out.filter(u => words.slice(u.i, u.j + 1).some(w => kept(segs, w)));
+}
+const between = (segs, s, a, b) => segs.reduce((n, g) => g.on && g.s === s ? n + Math.max(0, Math.min(g.b, b) - Math.max(g.a, a)) : n, 0);
+const clipInfo = (words, segs, c) => ({ a: words[c.i].a, b: words[c.j].b, sec: between(segs, words[c.i].s, words[c.i].a, words[c.j].b) });
+// Wer so anfängt, setzt etwas voraus, das davor gesagt wurde
+const TIED = /^(und|aber|oder|denn|weil|also|dann|deshalb|deswegen|darum|außerdem|danach|trotzdem|dadurch|damit|dabei|dazu|davon|dafür|dagegen|sondern|er|sie|es|der|die|das|dies|diese|dieser|dieses|genau|ja|nein|okay|ähm?)$/i;
+// „Der größte Fehler …“ und „Das Problem …“ sind trotzdem gute Anfänge: Artikel mit Hauptwort
+const tied = (words, u) => { const [a, b, c] = [0, 1, 2].map(k => words[u.i + k]?.w || ''), up = /^[„“"]?\p{Lu}/u; return TIED.test(norm(a)) && !(/^(der|die|das|dies\w*)$/i.test(norm(a)) && (up.test(b) || up.test(c))) };
+function clips(words, segs, { min = 20, max = 60, best = 35, count = 6 } = {}) {
+  const U = units(words, segs), text = u => words.slice(u.i, u.j + 1).map(w => w.w), all = [];
+  U.forEach((u, x) => {
+    if (tied(words, u)) return;
+    const T = text(u), gap = x && U[x - 1].s === u.s ? u.a - U[x - 1].b : 2, why = [];
+    let score = 0;
+    if (/\?["“”]?$/.test(T.at(-1))) { score += 2; why.push('Beginnt mit einer Frage') }
+    if (/\b(fehler|problem|niemand|keiner|nie|geheimnis|trick|warum|wichtigste|größte|schlimmste|beste|einfachste|stell dir|wenn du)\b/i.test(T.join(' '))) { score += 2; why.push('Der erste Satz macht neugierig') }
+    if (T.some(w => /\d/.test(w))) { score += 1; why.push('Beginnt mit einer Zahl') }
+    if (gap >= 1) { score += 1; if (x && !why.length) why.push('Davor ist eine Pause, hier fängt etwas Neues an') }
+    if (T.length > 20) score -= 1;
+    let jumps = 0;
+    for (let y = x; y < U.length && U[y].s === u.s; y++) {
+      // Eine lange Pause mittendrin heißt meist: danach kommt ein anderes Thema oder der Abschied
+      if (y > x && U[y].a - U[y - 1].b >= 1.5) jumps++;
+      const e = U[y], sec = between(segs, u.s, u.a, e.b), next = U[y + 1]; if (sec > max) break; if (sec < min || !/[.!?…]["“”]?$/.test(words[e.j].w)) continue;
+      // Geht der Gedanke danach weiter, fehlt am Ende vermutlich die Pointe
+      const open = next && next.s === e.s && tied(words, next), rest = next && next.s === e.s ? next.a - e.b : 2;
+      all.push({ i: u.i, j: e.j, why: why[0] || '', score: score - jumps * 2 - (open ? 2 : 0) + (rest >= 1 ? 1 : 0) - (/\?["“”]?$/.test(words[e.j].w) ? 1 : 0) - Math.abs(sec - best) / 15 });
+    }
+  });
+  const out = [];
+  for (const c of all.sort((a, b) => b.score - a.score || a.i - b.i)) if (out.length < count && out.every(o => c.j < o.i || c.i > o.j)) out.push(c);
+  return out.sort((a, b) => a.i - b.i).map(({ i, j, why }) => ({ i, j, why }));
+}
+// Anfang (a) oder Ende (b) um einen Satz verschieben. Ohne Ergebnis, wenn es nicht weitergeht
+function moveClip(U, words, c, side, d) {
+  const x = U.findIndex(u => c.i >= u.i && c.i <= u.j), y = U.findIndex(u => c.j >= u.i && c.j <= u.j), nx = side === 'a' ? x + d : x, ny = side === 'b' ? y + d : y;
+  return U[nx] && U[ny] && nx <= ny && U[nx].s === U[ny].s ? { i: U[nx].i, j: U[ny].j } : null;
+}
+// Eigener Schnitt für die Wörter i bis j: alles andere ist rausgeschnitten, lässt sich aber zurückholen
+function clip(ed, i, j, { id, from, hook }) {
+  const W = ed.words, s = W[i].s, prev = W[i - 1]?.s === s ? W[i - 1].b : 0, next = W[j + 1]?.s === s ? W[j + 1].a : Infinity;
+  const a = r3(Math.max(prev, W[i].a - .15, 0)), b = r3(Math.min(next, W[j].b + .35)), END = 1e5, ends = ed.segs.reduce((m, g) => Math.max(m, g.s), 0), cuts = [...(ed.cuts || [])];
+  for (let k = 0; k <= ends; k++) if (k !== s) cuts.push({ s: k, a: 0, b: END, on: false });
+  if (a > 0) cuts.push({ s, a: 0, b: a, on: false }); cuts.push({ s, a: b, b: END, on: false });
+  // Ein paar Wörter davor und danach bleiben im Text, damit sich die Ränder noch verschieben lassen
+  const near = W.slice(Math.max(0, i - 60), j + 61).filter(w => w.s === s).map(w => ({ ...w }));
+  return { ...ed, from: ed.from || from, cuts: cuts.slice(-600), segs: applyCuts(ed.segs, cuts.slice(-ends - 2)), words: near, ov: (ed.ov || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, v: { ...o.v }, id: id() })), E: { ...ed.E, hook: false, hookText: hook || '' }, text: W.slice(i, j + 1).map(w => w.w).join(' '), heard: true, rev: id() };
+}
+// Der erste Satz einer Stelle, gekürzt auf eine Zeile
+const firstLine = t => { const s = (t.match(/^.*?[.!?…](?=\s|$)/)?.[0] || t).replace(/[.…]+$/, ''); return s.length > 80 ? s.slice(0, 78).replace(/\s+\S*$/, '') + ' …' : s };
+return{units,clips,firstLine,clipInfo,moveClip,clip,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

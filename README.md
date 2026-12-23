@@ -59,6 +59,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen.
 
+**Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
+
 **21 animierte Grafiken** direkt im Video oder einzeln als Datei: Hook, Zahl, Balken, Kurve, Vergleich, Chat, Kommentar, Benachrichtigung, Ort, Screenshot im Handyrahmen und mehr.
 
 **Sechs Looks**, neun Arten Untertitel, Farbstimmungen, Zooms und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere.
@@ -111,6 +113,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
 | `app/merge.js` | Führt gleichzeitige Änderungen zusammen, gemeinsam für Oberfläche und Server |
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
+| `app/kurzvideos.js` | Aus einem langen Video mehrere kurze |
 | `app/motion.js`, `app/sfx.js` | Grafiken und Geräusche |
 | `app/ears.js` | Spracherkennung |
 | `app/bot.js` | Claude-Leiste in der App |

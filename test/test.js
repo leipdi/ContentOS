@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
-const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const { Store } = await import('../src/store.js'), { Merge, Edit } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -107,6 +107,23 @@ test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   const r = Edit.direct(e, { remove: [[0, 2], [90, 95]], strong: [5], style: 'kino', graphics: [{ at: 5, tpl: 'zahl', v: { num: '30', unit: 'Tage' } }, { at: 6, tpl: 'hook', v: {} }, { at: 1, tpl: 'zahl', v: {} }, { at: 9, tpl: 'bild', v: {} }, { at: 9, tpl: 'gibtsnicht', v: {} }] }, { GFX, STYLES, id });
   assert.equal(r.edit.ov.length, 1); assert.equal(r.log.length, 5); assert.equal(r.edit.E.capStyle, 'fein'); assert.equal(e.ov.length, 0, 'Original bleibt unberührt'); assert.match(Edit.transcript(r.edit), /~Ich\[0\] habe,\[1\] äh,\[2\]~ ich\[3\]/);
   const all = Edit.direct(e, { remove: [[0, e.words.length - 1]] }, { GFX, STYLES, id }); assert.ok(all.edit.segs.some(g => g.on), 'nie alles löschen');
+});
+// Gesprochener Text mit Zeiten: jedes Wort 0,4 Sekunden, nach „/“ zwei Sekunden Pause
+const spoken = t => { let at = 0; const out = []; for (const w of t.split(/\s+/)) { if (w === '/') { at += 2; continue } out.push({ w, s: 0, a: +at.toFixed(2), b: +(at + .35).toFixed(2) }); at += .4 } return out };
+const fill = n => Array.from({ length: n }, (_, i) => `Der Leim braucht hier etwas Ruhe${i % 2 ? '' : ' und Druck'}.`).join(' ');
+test('Kurze Videos aus einem langen: ganze Sätze, keine losen Anfänge, eigener Schnitt', async () => {
+  const words = spoken(`Hallo zusammen. / Warum hält Leim manchmal nicht? ${fill(9)} / Und das war es dazu. ${fill(3)} / Der größte Fehler ist zu viel Leim. ${fill(10)} Deshalb nimm immer weniger. / Tschüss.`), len = words.at(-1).b + 1, segs = [{ s: 0, a: 0, b: len, on: true }], ed = { files: [['x.mp4', 1]], durs: [len], segs, cuts: [], words, ov: [{ id: 'g', tpl: 'hook', s: 0, t: words[4].a, d: 2, v: {} }], E: { hook: true, hookText: 'Alt' }, heard: true, rev: '1' };
+  const L = Edit.clips(words, segs), say = c => words.slice(c.i, c.j + 1).map(w => w.w).join(' '); assert.equal(L.length, 2);
+  assert.match(say(L[0]), /^Warum hält .*\.$/); assert.equal(L[0].why, 'Beginnt mit einer Frage'); assert.match(say(L[1]), /^Der größte Fehler .* Deshalb nimm immer weniger\.$/);
+  for (const c of L) { const { sec } = Edit.clipInfo(words, segs, c); assert.ok(sec >= 20 && sec <= 60, String(sec)) }
+  const U = Edit.units(words, segs); assert.equal(Edit.moveClip(U, words, { i: 0, j: 1 }, 'a', -1), null); assert.equal(Edit.moveClip(U, words, { i: 0, j: 1 }, 'a', 1), null); assert.deepEqual({ ...Edit.moveClip(U, words, L[0], 'a', 1) }, { i: U[2].i, j: L[0].j });
+  let n = 0; const e = Edit.clip(ed, L[0].i, L[0].j, { id: () => 'n' + n++, from: 'lang', hook: 'Neu' }), on = e.segs.filter(g => g.on);
+  assert.equal(on.length, 1); assert.ok(on[0].a <= words[L[0].i].a && on[0].b >= words[L[0].j].b && on[0].b <= words[L[0].j + 1].a); assert.deepEqual([e.from, e.E.hook, e.E.hookText, e.ov.length, ed.segs.length], ['lang', false, 'Neu', 1, 1]);
+  // Pausen neu berechnen darf den Rest des Videos nicht zurückholen
+  assert.equal(Edit.applyCuts(segs, e.cuts).filter(g => g.on).length, 1);
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'lang', { project: 'p', title: 'Lang', channels: ['youtube'], edit: ed });
+  const r = await call(s, 'make_clips', { id: 'lang', clips: [{ from: L[0].i, to: L[0].j, title: 'Leim hält nicht' }] }), p = await s.get('posts', r.angelegt[0].id); assert.deepEqual([p.title, p.status, p.hook, p.edit.from, p.channels[0]], ['Leim hält nicht', 'dreh', 'Warum hält Leim manchmal nicht?', 'lang', 'youtube']);
+  assert.match((await call(s, 'make_clips', { id: 'lang', clips: [{ from: 5, to: 9999, title: 'X' }] })).fehler, /gibt es nicht/); assert.equal((await s.list('posts')).length, 2);
 });
 test('MCP: Schnitt lesen und ändern', async () => {
   const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'leer', { project: 'p', title: 'L' }); assert.match((await call(s, 'get_edit', { id: 'leer' })).fehler, /noch keinen Schnitt/);
