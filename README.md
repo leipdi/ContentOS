@@ -81,6 +81,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Mehrere Anfänge testen.** Ob jemand bleibt, entscheidet sich in den ersten Sekunden. Unter „Mehr“ im Schnitt legst du bis zu vier Anfänge für dasselbe Video an: anderer Text im Bild, auf Wunsch ein anderer Satz zuerst. Claude schlägt welche vor. ContentOS speichert jede Fassung als eigene Datei, zum Beispiel für Test-Reels bei Instagram, und sagt dir unter „Ergebnis“, welcher Anfang vorn liegt und ob das schon verlässlich ist.
 
+**Anlässe.** Der Plan zeigt Feiertage, bekannte Tage wie Muttertag oder Black Friday und deine eigenen Termine. Zu jedem legst du direkt einen Post an oder holst dir Ideen. Abschalten lässt sich das pro Projekt.
+
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 
 **Aus lang wird kurz.** Lade ein langes Video in den Schnitt und lass die Sprache erkennen. ContentOS schlägt Stellen vor, die allein verständlich sind, du schiebst Anfang und Ende satzweise zurecht, und jede wird ein eigener Post mit Untertiteln. Das Original bleibt unverändert.
