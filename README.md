@@ -95,6 +95,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Gesicht im Bild halten.** Wird aus einem Quervideo ein Hochvideo, folgt der Ausschnitt auf Wunsch deinem Gesicht: ruhig, solange du dich wenig bewegst, sonst mit einer weichen Fahrt. Die Suche läuft auf deinem Computer, nichts wird hochgeladen.
 
+**Freie Clips suchen.** Zu jeder Idee und an jeder Stelle suchst du direkt im Schnitt bei [Pexels](https://www.pexels.com) und [Pixabay](https://pixabay.com). Dafür brauchst du einmal einen eigenen, kostenlosen Schlüssel des Anbieters, er bleibt auf deinem Computer. An den Anbieter gehen nur deine Suchwörter. Der gewählte Clip wird in deinen Ordner kopiert, die Herkunft steht dabei.
+
 **Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zehn Geräusche sind eingebaut und im Browser berechnet, also frei von Rechten. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
 
 **Farben von selbst.** Ein Haken gleicht Helligkeit, Kontrast und Farbstich aus, damit Clips aus verschiedenen Räumen zusammenpassen.
@@ -179,6 +181,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | Ordner | Inhalt |
 | --- | --- |
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
+| `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
 | `app/vorbild.js` | Misst ein Beispielvideo und macht daraus eine Schnittvorlage |
 | `app/gesicht.js` | Findet das Gesicht in der Aufnahme |
