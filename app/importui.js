@@ -71,16 +71,16 @@ function importApply() {
   list.forEach((e, i) => {
     const id = pick[i]; if (!id || id !== 'neu' && best[id] !== i) return;
     let p = S.posts[id];
-    if (p) before.push(plain(p));
-    else { p = newPost({ title: e.title.slice(0, 120) || 'Ohne Titel', caption: e.text, status: 'live', date: e.date || iso(new Date), channels: [ch], pillar: '', ...(e.time ? { time: e.time } : {}) }); fresh.push(p.id) }
+    const old = p && plain(p);
+    if (!p) { p = newPost({ title: e.title.slice(0, 120) || 'Ohne Titel', caption: e.text, status: 'live', date: e.date || iso(new Date), channels: [ch], pillar: '', ...(e.time ? { time: e.time } : {}) }); fresh.push(p.id) }
     if (e.ext) p.ext = { ...p.ext, [ch]: e.ext };
     p.metrics = { ...p.metrics, [ch]: { ...p.metrics?.[ch], ...e.m } };
     if (!p.channels?.includes(ch)) p.channels = [...(p.channels || []), ch];
     if (p.status !== 'live') { p.status = 'live'; if (e.date) p.date = e.date }
-    save('posts', p); n++;
+    save('posts', p); n++; if (old) before.push(backTo('posts', old));
   });
   IM = null; DG.close(); render();
-  toast(`Zahlen für ${n} ${n === 1 ? 'Post' : 'Posts'} übernommen${fresh.length ? `, ${fresh.length} neu angelegt` : ''}`, 'Rückgängig', () => { fresh.forEach(id => del('posts', id)); before.forEach(p => save('posts', p)); render() });
+  toast(`Zahlen für ${n} ${n === 1 ? 'Post' : 'Posts'} übernommen${fresh.length ? `, ${fresh.length} neu angelegt` : ''}`, 'Rückgängig', () => { fresh.forEach(id => del('posts', id)); const no = before.reverse().map(f => f()).find(Boolean); render(); return no });
 }
 
 Object.assign(MORE.click, { import: importSheet, imapply: importApply });

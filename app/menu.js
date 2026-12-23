@@ -26,12 +26,12 @@ function closeMenu(back){if(PMENU.el.hidden)return;PMENU.el.hidden=true;if(back&
 
 // Jede Änderung aus dem Menü und durch Ziehen lässt sich zurücknehmen
 function movePost(p,o){
-  const old={date:p.date,status:p.status};
+  const old=plain(p);
   if("date"in o){if((p.date||null)===(o.date||null))return;p.date=o.date||null;save("posts",p)}
   if(o.status){if(p.status===o.status)return;setStatus(p,o.status)}
   render();
   if(p.status==="live"&&old.status!=="live")return; // das Posten meldet setStatus selbst
-  toast("date"in o?(p.date?`Verschoben auf ${fmtD(day(p.date),{weekday:"long",day:"numeric",month:"long"})}`:"Termin entfernt"):`Arbeitsstand: ${stN(p.status,projOf(p))}`,"Rückgängig",()=>{const q=S.posts[p.id];if(!q)return;Object.assign(q,old);save("posts",q);render()});
+  toast("date"in o?(p.date?`Verschoben auf ${fmtD(day(p.date),{weekday:"long",day:"numeric",month:"long"})}`:"Termin entfernt"):`Arbeitsstand: ${stN(p.status,projOf(p))}`,"Rückgängig",backTo("posts",old,render));
 }
 PMENU.el.addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;
@@ -70,7 +70,7 @@ const slim=()=>{S.slim=!S.slim;ls.set("slim",S.slim);shell();drawArt()};
 addEventListener("keydown",e=>{
   if(inSetup()||$("dialog[open]"))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="b"){e.preventDefault();slim();return}
-  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&UNDO&&Date.now()-UNDO.at<6e4&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!(S.view==="post"&&S.stage==="schnitt")){e.preventDefault();const{t,fn}=UNDO;fn();return toast(`Zurückgenommen: ${t}`)}
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&UNDO&&Date.now()-UNDO.at<6e4&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!(S.view==="post"&&S.stage==="schnitt")){e.preventDefault();const{t,fn}=UNDO;Promise.resolve(fn()).then(x=>toast(typeof x==="string"&&x||`Zurückgenommen: ${t}`));return}
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||!/^Arrow(Left|Right)$/.test(e.key)||!PMENU.el.hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const f=S.view==="heute"?A.week:S.view==="plan"&&S.planMode==="monat"?A.month:null;
   if(f){e.preventDefault();f(e.key==="ArrowLeft"?-1:1)}

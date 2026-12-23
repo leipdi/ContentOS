@@ -46,7 +46,7 @@ export class Store {
       const cur = await this.get(col, id); if (!cur && !create) throw new DataError('not_found', 'Diesen Eintrag gibt es nicht mehr');
       const { doc, conflicts } = Merge.apply(cur || {}, c, gentle), out = Array.from(conflicts, x => ({ field: x.field, other: x.other }));
       if (cur && Merge.empty(Merge.diff(cur, doc))) return { doc: cur, conflicts: out };
-      if (cur && out.length && !gentle) await write(path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`), JSON.stringify(cur, null, 1));
+      if (cur && out.length && !gentle) await write(path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.fassung.json`), JSON.stringify(cur, null, 1));
       return { doc: await this.put(col, id, doc, cur), conflicts: out };
     });
   }
@@ -55,8 +55,8 @@ export class Store {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new DataError('invalid_argument', 'Ein Eintrag muss ein Objekt sein');
     const next = { ...doc, id, v: Math.max(Number(cur?.v) || 0, Number(doc.v) || 0) + 1 }, text = JSON.stringify(next, null, 1);
     if (text.length > 1024 * 1024) throw new DataError('invalid_argument', 'Der Eintrag ist zu groß');
-    if (this.log) await this.note(col, id, cur);
-    await write(this.file(col, id), text); return next;
+    if (this.log) await this.note(col, id, cur, next);
+    await write(this.file(col, id), text); if (!cur) await this.undrop(col, id); return next;
   }
   // Sperre pro Eintrag, gilt auch zwischen Oberfläche und MCP-Server. Eine liegengebliebene Sperre verfällt nach 10 Sekunden
   async lock(col, id, fn) {
@@ -70,7 +70,7 @@ export class Store {
     try { return await fn() } finally { await retry(() => fs.rm(f, { force: true })).catch(() => {}) }
   }
   // Arbeitet Claude in der App, merkt sich das Protokoll den Stand davor. Daraus wird „Rückgängig“
-  async note(c, id, before) { await fs.appendFile(this.log, JSON.stringify({ c, id, before: before || null }) + '\n') }
+  async note(c, id, before, after) { await fs.appendFile(this.log, JSON.stringify({ c, id, before: before || null, after }) + '\n') }
   // Gelöschtes landet im Papierkorb und wird nach 30 Tagen beim Start entfernt
   async del(col, id) {
     await this.lock(col, id, () => this.drop(col, id));
@@ -79,7 +79,9 @@ export class Store {
   async drop(col, id) { try { await retry(() => fs.rename(this.file(col, id), path.join(this.dir, 'papierkorb', `${Date.now()}_${col}_${id}.json`))) } catch (e) { if (e.code !== 'ENOENT') throw e } }
   // Hat jemand den Eintrag gelöscht, oder fehlt nur die Datei? Der Abgleich gibt nur echtes Löschen an andere Geräte weiter
   async dropped(col, id) { return !!await this.trash(col, id) }
-  // Die jüngste Fassung aus dem Papierkorb
+  // Der Eintrag ist wieder da: das frühere Löschen gilt nicht mehr. Die Kopien bleiben als alte Fassungen liegen
+  async undrop(col, id) { const dir = path.join(this.dir, 'papierkorb'), end = `_${col}_${id}`; for (const f of await fs.readdir(dir)) if (/^\d+_/.test(f) && f.slice(f.indexOf('_')) === end + '.json') await retry(() => fs.rename(path.join(dir, f), path.join(dir, f.slice(0, -5) + '.fassung.json'))).catch(() => {}) }
+  // Die jüngste gelöschte Fassung aus dem Papierkorb
   async trash(col, id) { const f = (await fs.readdir(path.join(this.dir, 'papierkorb'))).filter(f => /^\d+_/.test(f) && f.slice(f.indexOf('_') + 1) === `${col}_${id}.json`).sort().at(-1); return f ? { at: Number(f.split('_')[0]), file: path.join(this.dir, 'papierkorb', f) } : null }
   async dump() { const d = { contentos: 2, am: new Date().toISOString() }; const broken = []; for (const c of COLS) d[c] = Object.values(await this.all(c, broken)); if (broken.length) d.fehlt = broken; return d }
   async broken() { return (await this.dump()).fehlt || [] }

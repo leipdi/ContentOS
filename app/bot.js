@@ -20,7 +20,7 @@ async function botSend(t){t=t.trim();if(!t||BOT.ac)return;if(!canBot())return to
  catch(e){ch=e?.changes||[];BOT.L.push({err:1,t:e?.code==="cancelled"?"Gestoppt.":ERR[e?.code]||"Das hat nicht geklappt. Versuch es noch einmal.",ch})}
  finally{BOT.ac=null;BOT.steps=[];BOT.L=BOT.L.slice(-40);keepBot();drawBot()}}
 // Zurücknehmen: der gemerkte Stand davor wird wieder gespeichert, neu Angelegtes landet im Papierkorb
-async function botUndo(i){const m=BOT.L[i];if(!m||m.undone)return;m.undone=true;keepBot();for(const c of m.ch){if(c.before)save(c.c,c.before);else await del(c.c,c.id)}if(X.id&&m.ch.some(c=>c.id===X.id))setTimeout(edSync,700);if(S.view==="post"&&!S.posts[S.id])go("heute");else render();drawBot()}
+async function botUndo(i){const m=BOT.L[i];if(!m||m.undone)return;m.undone=true;keepBot();let no="";for(const c of m.ch){if(!c.before)await del(c.c,c.id);else if(S[c.c][c.id]&&c.after)no=unwind(c.c,c.id,c.before,c.after)||no;else save(c.c,c.before)}if(no)toast(no);if(X.id&&m.ch.some(c=>c.id===X.id))setTimeout(edSync,700);if(S.view==="post"&&!S.posts[S.id])go("heute");else render();drawBot()}
 const botToggle=o=>{BOT.open=o??!BOT.open;drawBot();if(BOT.open)$("#botq").focus();if($("#ev"))drawWave()};
 const CA={bot:()=>botToggle(),botx:()=>botToggle(false),bottip:(_,b)=>botSend(b.textContent),botundo:i=>botUndo(+i),botopen:id=>openPost(id),botnew:()=>{BOT.ac?.abort();BOT.L=[];keepBot();drawBot();$("#botq").focus()}};
 $("#botf").addEventListener("submit",e=>{e.preventDefault();if(BOT.ac)return BOT.ac.abort();const q=$("#botq"),t=q.value;q.value="";botSend(t)});

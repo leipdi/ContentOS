@@ -10,7 +10,8 @@ const fSnap=()=>JSON.stringify(film());
 // last: der Stand, den diese Oberfläche kennt. Weicht der Post davon ab, war es Claude
 const fKeep=()=>{F.last=fSnap();up()};
 function fChange(f){F.hist.push(fSnap());if(F.hist.length>80)F.hist.shift();F.redo=[];f(film());fKeep();fDraw()}
-function fUndo(a,b){if(!a.length)return;fPause();b.push(fSnap());cur().film=JSON.parse(a.pop());fKeep();fDraw()}
+const filmBack=()=>{const h=F.hist,n=h.length;return()=>fOn()&&F.id===S.id&&F.hist===h&&h.length===n?FA.fundo():GONE};
+function fUndo(a,b){if(!a.length||F.id!==S.id)return;fPause();b.push(fSnap());cur().film=JSON.parse(a.pop());fKeep();fDraw()}
 let fTimer=0;
 // Tippen und Regler: ein Schritt für Rückgängig pro Pause, nicht pro Buchstabe
 function fTyped(f){if(!fTimer){F.hist.push(fSnap());F.redo=[]}clearTimeout(fTimer);fTimer=setTimeout(()=>{fTimer=0;up();fStrip()},350);f(fSel(),film());fKeep();fPaint()}
@@ -135,24 +136,24 @@ const fBlank=()=>({on:true,format:cur().format==="lang"?"16:9":"9:16",feel:"fede
 async function fClaude(btn){
  const p=cur(),r=await ask(btn,"Claude baut",sig=>sample.json(`Du baust ein kurzes Social-Media-Video nur aus animierten Grafiken, ohne Kamera. Es wird meist ohne Ton gesehen, die Szenen müssen allein verständlich sein.\n\n${ctx()}\n\nTitel: ${p.title}\nErster Satz: ${p.hook||"noch offen"}\nSkript:\n${(p.beats||[]).map(b=>`${b.k}: ${b.x||b.h||""}`).join("\n").slice(0,5000)}\n\nRegeln:\n- 6 bis 12 Szenen, zusammen 20 bis 45 Sekunden. Ein Gedanke pro Szene, höchstens 12 Wörter.\n- Die erste Szene zeigt in den ersten zwei Sekunden, worum es geht.\n- Nimm die Vorlage, die den Inhalt am klarsten zeigt, und wechsle ab. Dieselbe Vorlage nie zweimal hintereinander.\n- Nur Inhalte aus dem Skript. Erfinde keine Zahlen, Namen oder Zitate.\n- Dauer so, dass man den Text in Ruhe lesen kann: etwa 1 Sekunde plus 0,4 Sekunden pro Wort.\n- say ist der Satz aus dem Skript, der zu der Szene gesprochen wird, wörtlich. Bei Szenen ohne Sprache leer.\n- bg ist "main", "accent" oder "hell". Meist main, accent nur für das Wichtigste.\n- Die letzte Szene ist "ende" mit einer Aufforderung.\nVorlagen:\n${Edit.help(GFX)}\n\nMehrere Zeilen in einem Feld mit \\n trennen. Antworte nur mit JSON: {"scenes":[{"tpl":"hook","v":{"text":"...","mark":"..."},"d":3,"bg":"main","say":"..."}],"warum":"ein kurzer Satz"}`,{signal:sig,cache:false}));
  const now=S.posts[p.id];if(!r||!now)return;const x=Film.direct(now.film,{scenes:Array.isArray(r.scenes)?r.scenes:[]},{GFX,id:uid});if(x.log.length)console.info("Übersprungen:",x.log);const same=!x.film.scenes.length||JSON.stringify(x.film.scenes)===JSON.stringify(now.film?.scenes||[]);if(S.id!==p.id||!fOn()){if(!same){now.film=x.film;save("posts",now)}return}
- if(same)return toast("Claude hat keine brauchbaren Szenen geliefert. Versuch es noch einmal.");fPause();F.sel=null;F.t=0;F.add=false;fChange(()=>cur().film=x.film);toast(String(r.warum||"Fertig gebaut").slice(0,160),"Rückgängig",()=>FA.fundo())}
+ if(same)return toast("Claude hat keine brauchbaren Szenen geliefert. Versuch es noch einmal.");fPause();F.sel=null;F.t=0;F.add=false;fChange(()=>cur().film=x.film);toast(String(r.warum||"Fertig gebaut").slice(0,160),"Rückgängig",filmBack())}
 
 const FA={
  karvid:karVideo,
  fopen:()=>{const p=cur();pause();if(p.film?.scenes?.length)p.film.on=true;else{p.film=fBlank();p.film.scenes=Film.auto(p,GFX,uid,fEnd())}atLeast(p,"dreh");up();F.id=null;S.stage="schnitt";render()},
  fclose:()=>{fPause();film().on=false;up();render()},
- fauto:()=>{fPause();F.sel=null;F.t=0;fChange(f=>f.scenes=Film.auto(cur(),GFX,uid,fEnd()));toast("Aus dem Skript gebaut","Rückgängig",()=>FA.fundo())},fai:(_,b)=>fClaude(b),
+ fauto:()=>{fPause();F.sel=null;F.t=0;fChange(f=>f.scenes=Film.auto(cur(),GFX,uid,fEnd()));toast("Aus dem Skript gebaut","Rückgängig",filmBack())},fai:(_,b)=>fClaude(b),
  ftab:id=>{F.tab=id;F.add=false;fPanel();$(".film .edp").scrollTop=0},fplay:()=>fPlay(),fundo:()=>fUndo(F.hist,F.redo),fredo:()=>fUndo(F.redo,F.hist),
  fsel:id=>{fPause();F.sel=id;F.tab="szene";F.add=false;fGo(id);fDraw();$(`#fstrip [data-id="${CSS.escape(id)}"]`)?.focus()},
  fadd:()=>{F.add=!F.add;F.tab="szene";fPanel();$(".film .edp").scrollTop=0},
  fnew:k=>{const{tpl,dur,bg,...v}=demoSpec(k),s=Film.scene({tpl:k,v},GFX,uid);fPause();F.add=false;fChange(f=>{const i=f.scenes.indexOf(fSel());f.scenes.splice(i<0?0:i+1,0,s);F.sel=s.id;fGo(s.id)})},
  fmove:d=>{fPause();fChange(f=>{const s=fSel(),i=f.scenes.indexOf(s),j=i+ +d;if(j<0||j>=f.scenes.length)return;f.scenes.splice(i,1);f.scenes.splice(j,0,s);F.sel=s.id;fGo(s.id)})},
  fdup:()=>{fPause();fChange(f=>{const s=fSel(),n={...plain(s),id:uid()};f.scenes.splice(f.scenes.indexOf(s)+1,0,n);F.sel=n.id;fGo(n.id)})},
- fdel:()=>{fPause();fChange(f=>{const i=f.scenes.indexOf(fSel());f.scenes.splice(i,1);F.sel=(f.scenes[i]||f.scenes[i-1])?.id;if(F.sel)fGo(F.sel)});toast("Szene entfernt","Rückgängig",()=>FA.fundo())},
+ fdel:()=>{fPause();fChange(f=>{const i=f.scenes.indexOf(fSel());f.scenes.splice(i,1);F.sel=(f.scenes[i]||f.scenes[i-1])?.id;if(F.sel)fGo(F.sel)});toast("Szene entfernt","Rückgängig",filmBack())},
  ffmt:k=>fChange(f=>f.format=k),ffeel:k=>fChange(f=>f.feel=k),ftrans:k=>{fPause();fChange(f=>f.trans=k);const L=Film.plan(film().scenes);if(L[1]){F.t=Math.max(0,L[1].at-.6);fPlay()}},
  fvoice:()=>fVoice(),ffit:()=>{fPause();const f=film(),b=F.voice.buf,runs=Cut.speech({db:Cut.loud(b),dur:b.duration}),S=Film.sync(f.scenes,Cut.align(f.scenes.map(Film.spoken).join(" "),runs)),T=b.duration+.3;
-  if(S){fChange(f=>f.scenes=S);F.t=0;fPaint();return toast("Jede Szene beginnt jetzt etwa mit ihrem Satz","Rückgängig",()=>FA.fundo())}
-  fChange(f=>f.scenes=Film.fit(f.scenes,T));toast(Math.abs(fLen()-T)<.5?"Szenen angepasst":"So weit es geht angepasst. Jede Szene braucht mindestens eine Sekunde.","Rückgängig",()=>FA.fundo())},fvdel:()=>{fPause();idb.del("v-"+S.id);F.voice=null;fPanel()},fnomusic:()=>{fPause();F.music=null;fPanel()},
+  if(S){fChange(f=>f.scenes=S);F.t=0;fPaint();return toast("Jede Szene beginnt jetzt etwa mit ihrem Satz","Rückgängig",filmBack())}
+  fChange(f=>f.scenes=Film.fit(f.scenes,T));toast(Math.abs(fLen()-T)<.5?"Szenen angepasst":"So weit es geht angepasst. Jede Szene braucht mindestens eine Sekunde.","Rückgängig",filmBack())},fvdel:()=>{fPause();idb.del("v-"+S.id);F.voice=null;fPanel()},fnomusic:()=>{fPause();F.music=null;fPanel()},
  fsave:()=>fSave([film().format]),fall:()=>fSave(["9:16","1:1","16:9"])};
 
 /* ---------- Einhängen in den Schritt „Schnitt“ ---------- */
@@ -160,7 +161,7 @@ const FA={
  SV.schnitt=p=>p.film?.on&&!isKar(p)?filmUI(p):html(p);
  sAfter.schnitt=p=>{if(!(p.film?.on&&!isKar(p)))return mount(p);pause();
   if(F.id!==p.id){fPause();Object.assign(F,{id:p.id,sel:null,t:0,hist:[],redo:[],voice:null,music:null,add:false,tab:"szene"});idb.get("v-"+p.id).then(async v=>{if(!v?.blob)return;const buf=await readAudio(v.blob);if(F.id===p.id){F.voice={buf};if(F.tab==="ton"&&fOn())fPanel()}}).catch(()=>{})}
-  else if(F.last&&F.last!==fSnap()){F.hist.push(F.last);F.redo=[];toast("Claude hat das Video geändert","Rückgängig",()=>FA.fundo())}F.last=fSnap();
+  else if(F.last&&F.last!==fSnap()){F.hist.push(F.last);F.redo=[];toast("Claude hat das Video geändert","Rückgängig",filmBack())}F.last=fSnap();
   if(!F.t&&!F.play)F.t=Math.min(1.6,fLen()*.5);Motion.fonts(mp()).then(()=>fDraw())}}
 const fInput=e=>{const t=e.target,d=t.dataset;if(!fOn())return;
  if(t.id==="fseek"){fPause();F.t=+t.value;return fPaint()}

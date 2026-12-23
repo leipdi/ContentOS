@@ -57,9 +57,9 @@ function adNote(p) {
 
 Object.assign(MORE.click, {
   deal: dealSheet, dealnew: () => { $('#dealf').scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); $('#deal-n').focus({ preventScroll: true }) },
-  dealdel: id => { const p = P(), i = p.deals.findIndex(d => d.id === id), [o] = p.deals.splice(i, 1); save('projects', p); dealSheet(); toast('Kooperation entfernt', 'Rückgängig', () => { p.deals.splice(i, 0, o); save('projects', p); if (DG.open) dealSheet(); else render() }) },
+  dealdel: id => { const p = P(), old = plain(p); p.deals = p.deals.filter(d => d.id !== id); save('projects', p); dealSheet(); toast('Kooperation entfernt', 'Rückgängig', backTo('projects', old, () => { if (DG.open) dealSheet(); else render() })) },
   dealpost: id => { const d = P().deals.find(x => x.id === id); DG._r = false; DG.close(); create({ deal: id, title: `${d.n}: `, ...(d.due && d.due > iso(new Date) ? { date: d.due } : {}) }) },
-  admark: () => { const p = cur(), old = plain(p); Deals.mark(p); up(); redraw(); toast('„Werbung“ steht jetzt am Anfang', 'Rückgängig', () => { p.caption = old.caption; if (old.caps) p.caps = old.caps; else delete p.caps; up(); redraw() }) }
+  admark: () => { const p = cur(), old = plain(p); Deals.mark(p); up(); redraw(); toast('„Werbung“ steht jetzt am Anfang', 'Rückgängig', backTo('posts', old, redraw)) }
 });
 MORE.submit.deal = f => {
   const g = k => f.elements[k].value.trim(), p = P(), old = (p.deals || []).find(d => d.id === f.dataset.id), fee = numv(g('fee')), d = { ...old, id: old?.id || uid(), n: g('n'), what: g('what'), state: g('state'), due: g('due'), fee: fee || 0, role: g('role') };

@@ -287,6 +287,35 @@ test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speiche
   assert.ok(Math.abs(got[0] - 3.2) < .15, `${got[0]} s statt 3,2 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
 });
 
+test('Rückgängig trifft nur den richtigen Post und lässt spätere Änderungen stehen', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await page.waitForSelector('#view .wrap');
+  // Zwei Posts mit je einer Aufnahme
+  const [a, b] = await page.evaluate(async () => { const L = []; for (const n of [1, 2]) { const p = newPost({ title: 'Zurück ' + n, status: 'dreh', beats: [{ k: 'Hook', s: 3, x: 'Eins' }, { k: 'Ende', s: 3, x: 'Zwei' }] }); save('posts', p); await idb.set(p.id, { 0: { blob: new Blob(['x'.repeat(n)]), len: 1 } }); L.push(p.id) } return L });
+  for (const id of [a, b]) await until('Post fehlt', () => read('posts', id), Boolean);
+  const open = async (id, s) => { await page.evaluate(([id, s]) => openPost(id, s), [id, s]); await page.waitForFunction(([id, s]) => S.id === id && S.stage === s, [id, s]) };
+  const takes = id => page.evaluate(async id => Object.entries(await idb.get(id) || {}).map(([k, t]) => k + ':' + t.blob.size).join(), id), undo = () => page.keyboard.press('Control+z'), says = t => page.waitForSelector(`#toast:has-text("${t}")`);
+  // Aufnahmen verwerfen, Post wechseln, Strg+Z
+  await open(a, 'aufnahme'); await page.waitForFunction(id => R.pid === id && R.takes[0], a); await page.evaluate(() => A.deltakes()); await until('Aufnahme nicht verworfen', () => takes(a), x => !x);
+  await open(b, 'posten'); await page.evaluate(() => loadTakes(cur())); await undo(); await until('Aufnahme nicht zurück', () => takes(a), x => x === '0:1'); assert.equal(await takes(b), '0:2'); assert.equal(await page.evaluate(() => R.takes[0].blob.size), 2);
+  // Inzwischen neu aufgenommen: das Neue bleibt
+  await open(a, 'aufnahme'); await page.waitForFunction(id => R.pid === id && R.takes[0], a); await page.evaluate(() => A.deltakes()); await until('Aufnahme nicht verworfen', () => takes(a), x => !x);
+  await page.evaluate(async id => { R.takes = { 0: { blob: new Blob(['neu']), len: 1 } }; await idb.set(id, R.takes) }, a); await undo(); await says('neu aufgenommen'); assert.equal(await takes(a), '0:3');
+  // Film in einem Post bauen, zum anderen wechseln, Strg+Z
+  await page.evaluate(async ids => { for (const id of ids) { const p = S.posts[id]; p.film = { on: true, format: '9:16', scenes: [{ id: 'f' + id, tpl: 'plakat', d: 2, v: { text: id } }] }; save('posts', p) } }, [a, b]); await until('Film fehlt', () => read('posts', b), p => !!p.film);
+  await open(a, 'schnitt'); await page.waitForSelector('#fstrip'); await page.evaluate(() => FA.fauto()); await open(b, 'posten'); await undo(); await says('an derselben Stelle'); assert.equal((await read('posts', b)).film.scenes[0].id, 'f' + b);
+  await open(b, 'schnitt'); await page.waitForSelector('#fstrip'); await page.evaluate(() => UNDO?.fn()); assert.equal((await read('posts', b)).film.scenes[0].id, 'f' + b);
+  // Teil entfernen, danach weiterschreiben: das Geschriebene bleibt
+  await open(b, 'skript'); await page.evaluate(() => TA.beatdel(1)); await until('Teil noch da', () => read('posts', b), p => p.beats.length === 1); await page.evaluate(() => { cur().beats[0].x = 'Später'; up() }); await undo(); await says('weitergearbeitet'); assert.equal(await page.evaluate(() => cur().beats[0].x), 'Später');
+  // Ein ganzer Eintrag dreht nur zurück, was die Änderung selbst betraf
+  await page.evaluate(id => { const p = S.posts[id], old = plain(p); p.caption = 'Von Claude'; save('posts', p); toast('Texte geschrieben', 'Rückgängig', backTo('posts', old, redraw)); p.title = 'Neuer Titel'; save('posts', p) }, b);
+  await undo(); const p = await until('Text nicht zurückgenommen', () => read('posts', b), p => p.title === 'Neuer Titel' && !p.caption); assert.equal(p.title, 'Neuer Titel');
+  // Serie entfernen, Claude ändert die Zielgruppe, Strg+Z
+  const pid = await page.evaluate(() => { P().series = [{ id: 'weg', n: 'Weg', d: 1 }, ...(P().series || [])]; save('projects', P()); return S.pid }); await until('Serie fehlt', () => read('projects', pid), p => p.series?.[0]?.id === 'weg');
+  await page.evaluate(() => { A.serdel(0); DG.close() }); await until('Serie noch da', () => read('projects', pid), p => p.series?.[0]?.id !== 'weg');
+  await claude('save_project', { project: pid, audience: 'Neue Leute' }); await page.waitForFunction(() => P().audience === 'Neue Leute'); await undo(); const q = await until('Serie nicht zurück', () => read('projects', pid), p => p.series?.some(s => s.id === 'weg')); assert.equal(q.audience, 'Neue Leute');
+  await page.evaluate(ids => { P().series = P().series.filter(s => s.id !== 'weg'); save('projects', P()); ids.forEach(id => del('posts', id)) }, [a, b]);
+});
+
 test('Karussell als Video speichern', async () => {
   await claude('create_posts', { posts: [{ title: 'Zum Wischen', format: 'karussell', beats: [{ name: 'Titelfolie', text: 'Drei Dinge' }, { name: 'Punkt 1', text: 'Erstens Licht' }, { name: 'Ende', text: 'Merk es dir' }] }] });
   const id = (await until('Post fehlt', () => post('Zum Wischen'), Boolean)).id; await page.goto(`http://localhost:${port}/#p-${id}`); await stage('folien');

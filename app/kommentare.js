@@ -73,7 +73,7 @@ function replyHint() {
 
 Object.assign(MORE.click, {
   asks: id => askSheet(id), askmake: askMake,
-  replied: id => { const p = S.posts[id]; p.replied = true; save('posts', p); render(); toast('Gut gemacht', 'Rückgängig', () => { delete p.replied; save('posts', p); render() }) }
+  replied: id => { const p = S.posts[id], old = plain(p); p.replied = true; save('posts', p); render(); toast('Gut gemacht', 'Rückgängig', backTo('posts', old, render)) }
 });
 document.addEventListener('input', e => { if (e.target.id === 'akt') { AK.list = Asks.parse(e.target.value); AK.off = new Set(AK.list.flatMap((x, i) => x.kind ? [] : [i])); askList() } });
 document.addEventListener('change', e => { const i = e.target.dataset.ak; if (i === undefined) return; e.target.checked ? AK.off.delete(+i) : AK.off.add(+i); const open = $('#akl details')?.open; askList(); if (open) $('#akl details').open = true; $(`[data-ak="${i}"]`)?.focus() });

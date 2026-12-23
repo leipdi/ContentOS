@@ -54,6 +54,10 @@ test('Abgleich: Löschen wird übertragen, Weiterarbeiten schlägt Löschen, feh
   await fs.rm(path.join(a.store.dir, 'posts', 'z.json')); await both(); assert.equal((await a.get('z')).title, 'z'); assert.equal((await b.get('z')).title, 'z');
   // Rückgängig nach dem Löschen
   const alt = await a.get('z'); await a.store.del('posts', 'z'); await both(); await a.store.set('posts', 'z', alt); await both(); assert.equal((await b.get('z')).title, 'z');
+  // Fehlt danach nur die Datei, zählt das frühere Löschen nicht mehr. Auch eine Kopie nach einem Streit ist kein Löschen
+  await fs.rm(path.join(a.store.dir, 'posts', 'z.json')); await both(); for (const d of [a, b]) assert.equal((await d.get('z')).title, 'z');
+  await a.store.merge('posts', 'z', { set: { title: 'zz' }, from: { title: 'etwas anderes' }, drop: [] }); assert.equal(await a.store.dropped('posts', 'z'), false); await both();
+  await fs.rm(path.join(a.store.dir, 'posts', 'z.json')); await both(); for (const d of [a, b]) assert.equal((await d.get('z')).title, 'zz');
 });
 test('Abgleich: ohne Internet wird gesammelt und später nachgeholt', async t => {
   const { S, a, b } = await pair(t); await a.store.set('posts', 'x', { title: 'Alt' }); await a.go(); await b.go();

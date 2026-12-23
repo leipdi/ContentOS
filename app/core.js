@@ -144,7 +144,18 @@ addEventListener("pagehide",leave);
 function note(t){const n=$("#note");n.hidden=!t;n.textContent=t||""}
 // Die letzte Änderung mit „Rückgängig“ bleibt eine Minute lang mit Strg+Z erreichbar, auch wenn die Meldung schon weg ist
 let UNDO=null;
-function toast(t,label,fn){if(label==="Rückgängig"){const f=fn,me=UNDO={t,at:Date.now(),fn:()=>{if(UNDO===me)UNDO=null;f()}};fn=me.fn}const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{fn();d.remove()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);const bye=()=>d.matches(":hover,:focus-within")?setTimeout(bye,1500):d.remove();setTimeout(bye,label?7000:3500)}
+const LATER="Daran wurde inzwischen weitergearbeitet. Das bleibt, wie es ist.";
+// Einen Eintrag von now auf old zurückdrehen, aber nur die Felder, die seitdem niemand geändert hat. Liefert einen Hinweis, wenn etwas stehen blieb
+function unwind(col,id,old,now){
+  const q=S[col][id];if(!q)return"Den Eintrag gibt es nicht mehr.";
+  const c=Merge.diff(now,old),r=Merge.apply(plain(q),c,true);
+  for(const k of Object.keys(q))if(!(k in r.doc))delete q[k];
+  Object.assign(q,plain(r.doc));save(col,q);
+  return r.conflicts.length?LATER:"";
+}
+// Für „Rückgängig“: old ist die Kopie von vor der Änderung, der Stand danach ist der jetzige. then zeichnet neu
+function backTo(col,old,then){const now=plain(S[col][old.id]);return()=>{const t=unwind(col,old.id,old,now);then?.();return t}}
+function toast(t,label,fn){if(label==="Rückgängig"){const f=fn,me=UNDO={t,at:Date.now(),fn:()=>{if(UNDO===me)UNDO=null;return f()}};fn=()=>Promise.resolve(me.fn()).then(x=>{if(typeof x==="string"&&x)toast(x)})}const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{d.remove();fn()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);const bye=()=>d.matches(":hover,:focus-within")?setTimeout(bye,1500):d.remove();setTimeout(bye,label?7000:3500)}
 
 /* ---------- Ableitungen ---------- */
 const P=()=>S.projects[S.pid],projs=()=>Object.values(S.projects).sort((a,b)=>(a.order??9)-(b.order??9));
