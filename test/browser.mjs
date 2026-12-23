@@ -136,6 +136,14 @@ test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () =>
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
 });
 
+test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
+  const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
+  const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');
+  await page.goto(`http://localhost:${port}/#p-${blitz}`); await page.click('.sthead details.menu summary'); await page.selectOption('#p-deal', { label: 'Leimfabrik' }); await page.keyboard.press('Escape'); await stage('posten');
+  await page.fill('#p-caption', 'Mein Test'); await page.click('[data-a="admark"]'); await until('Text nicht gekennzeichnet', () => read('posts', blitz), p => p.caption === 'Werbung | Mein Test' && p.deal); await page.waitForSelector('.adn:has-text("Als Werbung gekennzeichnet")');
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length); assert.ok(await pixel() > ohne + 50, 'Kennzeichnung fehlt im Bild');
+});
+
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
   const want = await page.evaluate(() => totalAll() / spd());
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);

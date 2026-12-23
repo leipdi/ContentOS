@@ -4,7 +4,7 @@ const X={id:null,srcs:[],segs:[],cuts:[],words:[],ov:[],E:null,t:0,play:false,se
 const defE=p=>({sens:.5,pause:.45,cut:true,zoom:true,push:false,hit:true,fit:"fill",fx:.5,fy:.5,scale:1,grade:"klar",cap:true,capStyle:"mark",capSize:80,capY:.67,capMax:3,capUp:false,capCol:"",hook:false,hookText:p.hook||p.title||"",hookDur:2.5,end:false,endDur:2.5,endText:"Folge für mehr",endSub:P().handle||P().name,bar:false,level:true,speed:1,musicVol:.12,sfx:true,sfxVol:.4,format:"9:16",style:"knackig",...(P().cutDef||{})});
 const FMX={"9:16":[1080,1920],"4:5":[1080,1350],"1:1":[1080,1080],"16:9":[1920,1080]};
 const pl=()=>Cut.plan(X.segs),capN=()=>X.E.capStyle==="gross"?1:X.E.capMax;
-const env=()=>{const L=pl(),g=X.E.cap||X.E.hit?Cut.groups(X.words,L,capN()):null;return{...X.E,P:mp(),groups:X.E.cap?g:null,hits:X.E.hit?(g||[]).flatMap(q=>q.words.filter(w=>w.ref.k).map(w=>({a:w.a,b:w.b}))):null,gfx:Cut.place(X.ov,L)}};
+const env=()=>{const L=pl(),g=X.E.cap||X.E.hit?Cut.groups(X.words,L,capN()):null;return{...X.E,P:mp(),ad:Deals.label(S.posts[X.id],P()),groups:X.E.cap?g:null,hits:X.E.hit?(g||[]).flatMap(q=>q.words.filter(w=>w.ref.k).map(w=>({a:w.a,b:w.b}))):null,gfx:Cut.place(X.ov,L)}};
 const spd=()=>X.E?.speed||1;
 const totalAll=()=>Cut.total(pl())+(X.E.end?X.E.endDur:0);
 const KEEP=["segs","cuts","words","ov","E","text","heard"],snap=()=>JSON.stringify(Object.fromEntries(KEEP.map(k=>[k,X[k]])));
