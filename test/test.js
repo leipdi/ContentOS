@@ -4,11 +4,13 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 const LOG = path.join(await tmp(), 'log'); process.env.CONTENTOS_CLAUDE = path.join(here, 'falsches-claude.js'); process.env.FAKE_LOG = LOG; process.env.CONTENTOS_DESKTOP = await tmp(); process.env.ANTHROPIC_API_KEY = 'soll-nicht-ankommen';
 const { Store } = await import('../src/store.js'), { Merge } = await import('../src/shared.js'), { sweep } = await import('../src/claude.js'), { createServer } = await import('../src/server.js'), { handle, TOOLS } = await import('../src/mcp.js'), { ask, agent } = await import('../src/claude.js');
+const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -58,6 +60,13 @@ test('Claude: der Arbeitsordner verschwindet nach dem Auftrag', async () => {
 test('Verlauf: Tagesstand und Zurückholen', async () => {
   const s = new Store(await tmp()); await s.daily(); assert.equal((await s.history()).length, 0); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { title: 'alt' }); await s.daily(); await s.set('posts', 'a', { title: 'neu' }); await s.set('posts', 'b', {});
   const [h] = await s.history(); await s.restore(h.file); assert.equal((await s.get('posts', 'a')).title, 'alt'); assert.equal(await s.get('posts', 'b'), null); assert.equal((await s.history()).length, 2); await assert.rejects(s.restore('../posts/a.json'));
+});
+test('Lücken: Raster, Vorschlag und alte Posts', () => {
+  const J = x => JSON.parse(JSON.stringify(x)), p = (id, pillar, format, views, date = '2026-01-01', o) => ({ id, pillar, format, views, date, live: true, ...o });
+  const L = [p('a', 'X', 'test', 4000), p('b', 'X', 'test', 2000), p('c', 'X', 'drei', 1000), p('d', 'Y', 'drei', 1000, '2026-11-01'), { id: 'e', pillar: 'Y', format: 'drei', views: 0 }];
+  const g = J(Gaps.grid(L, ['X', 'Y', 'Z'], ['test', 'drei'])); assert.deepEqual(g.rows[0], { f: 'test', n: 2, x: 2, cells: [{ t: 'X', n: 2, x: 2 }, { t: 'Y', n: 0, x: null }, { t: 'Z', n: 0, x: null }] }); assert.equal(g.rows[1].cells[1].n, 2);
+  assert.deepEqual(g.tip, { f: 'test', x: 2, t: 'Z' }, 'das Thema mit den wenigsten Posts'); assert.equal(Gaps.grid(L.slice(0, 3), ['X', 'Y'], ['test']).tip, null, 'zu wenige Zahlen für einen Vorschlag');
+  assert.deepEqual(J(Gaps.again(L, '2026-12-01')).map(x => x.id), ['a']); assert.deepEqual(J(Gaps.again([...L, { id: 'f', again: 'a' }], '2026-12-01')), [], 'nur einmal anbieten'); assert.deepEqual(J(Gaps.again(L, '2026-02-01')), []);
 });
 test('Server: Schutz vor fremden Seiten, Dateien, Ereignisse', async t => {
   const s = new Store(await tmp()), srv = await createServer({ store: s }), p = srv.address().port, host = `localhost:${p}`, H = { host, 'x-contentos': '1' }; t.after(() => { srv.closeAllConnections(); srv.close() });

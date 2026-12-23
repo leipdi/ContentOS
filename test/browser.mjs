@@ -83,6 +83,14 @@ test('Idee festhalten, öffnen, Skript schreiben', async () => {
   await page.reload(); assert.equal(await page.inputValue('#p-hook'), 'Das glaubt dir keiner');
 });
 
+test('Lücken: leeres Feld antippen, Antwort wird zur Idee mit Thema und Format', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="itab"][data-id="luecken"]'); await page.click('.gaps [data-id="mythos|Mein Thema"]');
+  assert.match(await page.textContent('#dlg form'), /Irrtum über „Mein Thema“/); await page.fill('#gapt', 'Viel hilft viel'); await page.click('#dlg form .pri');
+  const p = await until('Idee nicht angelegt', () => post('Viel hilft viel'), Boolean); assert.deepEqual([p.format, p.pillar, p.status, p.beats.length], ['mythos', 'Mein Thema', 'idee', 5]);
+  await page.waitForSelector('.gaps [data-id="mythos|Mein Thema"]:has-text("1")');
+  const { id } = await post('Mein erster Post'); await page.goto(`http://localhost:${port}/#p-${id}`);
+});
+
 test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemeldet', async () => {
   const { id } = await post('Mein erster Post'); await stage('posten');
   await page.fill('#p-title', 'Neuer Titel'); await claude('update_post', { id, caption: 'Text von Claude' });
