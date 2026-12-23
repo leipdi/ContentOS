@@ -23,7 +23,8 @@ const Anf = (() => {
   function envOf(v) { const old = { ord: X.ord, E: X.E }; try { Object.assign(X, over(v)); return env() } finally { Object.assign(X, old) } }
 
   const put = f => { const p = here(); p.anf = list(p); f(p.anf); save('posts', p) };
-  const seed = () => { if (!list(here()).length) put(a => a.push({ id: uid(), t: X.E.hook ? X.E.hookText : '' }, { id: uid(), t: here().hook && here().hook !== X.E.hookText ? here().hook.slice(0, 90) : '' })) };
+  // Feste Kennungen: Öffnen zwei Geräte das Fenster, entstehen trotzdem nur zwei Anfänge
+  const seed = () => { if (!list(here()).length) put(a => a.push({ id: 'a', t: X.E.hook ? X.E.hookText : '' }, { id: 'b', t: here().hook && here().hook !== X.E.hookText ? here().hook.slice(0, 90) : '' })) };
   const result = (p, x, i) => `<div class="anfn"><label class="f">Aufrufe<input type="number" min="0" inputmode="numeric" data-anf="n" data-id="${x.id}" value="${x.n || ''}"></label><label class="f">Sehdauer, Sek.<input type="number" min="0" step="0.1" inputmode="decimal" data-anf="sec" data-id="${x.id}" value="${x.sec || ''}"></label></div>`;
   const verdict = p => { const b = Starts.best(list(p)); if (!b) return '<p class="small sub">Trag bei mindestens zwei Anfängen dieselbe Zahl ein, dann siehst du, welcher vorn liegt.</p>'; const i = list(p).findIndex(x => x.id === b.id), x = list(p)[i], known = (projOf(p)?.learn || []).some(l => l.anf === p.id);
     return `<div class="line"><p><b>${L[i]} liegt vorn</b>${b.f > 1.01 ? `: ${nf((b.f - 1) * 100)} % ${b.by === 'sec' ? 'länger angesehen' : 'mehr Aufrufe'} als der nächste` : ', aber nur hauchdünn'}. ${b.sure ? '' : `Das kann noch Zufall sein${b.f >= 1.15 ? `. Verlässlicher wird es ab etwa ${Starts.MANY} Aufrufen pro Fassung` : ''}.`}</p>${b.sure && x.t ? known ? '<span class="small sub">Gemerkt</span>' : `<button data-a="anflearn" data-id="${p.id}">Merken</button>` : ''}</div>` };
@@ -37,8 +38,8 @@ const Anf = (() => {
         <label class="f">Text im Bild<textarea rows="2" maxlength="90" data-anf="t" data-id="${x.id}" placeholder="Leer: kein Text">${esc(x.t)}</textarea></label>
         ${S_.length > 1 ? `<label class="f">Beginnt mit<select data-anf="at" data-id="${x.id}"><option value="">Wie im Schnitt</option>${S_.map(l => { const w = X.words, r = words(x.at); return `<option value="${l.i},${l.j}"${r && r[0] === l.i ? ' selected' : ''}>${esc(say(l).slice(0, 70))}</option>` }).join('')}</select></label>` : ''}
         <button data-a="anfuse" data-id="${x.id}">In den Schnitt übernehmen</button></div>`).join('')}</div>
-      <div class="row"><button class="pri" data-a="anfsave">Alle ${A.length} speichern</button>${A.length < MAX ? '<button data-a="anfadd">Noch ein Anfang</button>' : ''}${X.words.length || p.hook ? '<button class="ai" data-a="anfask">Claude schlägt Anfänge vor</button>' : ''}</div>
-      <p class="small sub">Bei Instagram geht das mit Test-Reels: Beim Teilen „Test“ einschalten, dann sehen das Reel zuerst nur Leute, die dir nicht folgen. Dafür braucht dein Konto genug Follower. Poste alle Fassungen mit demselben Text und warte mindestens einen Tag. Die Zahlen trägst du unter „Ergebnis“ ein.</p></div>`, '', 'wide');
+      <p class="small sub">Bei Instagram geht das mit Test-Reels: Beim Teilen „Test“ einschalten, dann sehen das Reel zuerst nur Leute, die dir nicht folgen. Dafür braucht dein Konto genug Follower. Poste alle Fassungen mit demselben Text und warte mindestens einen Tag. Die Zahlen trägst du unter „Ergebnis“ ein.</p>
+      <div class="sfoot"><div class="row">${A.length < MAX ? '<button data-a="anfadd">Noch ein Anfang</button>' : ''}${X.words.length || p.hook ? '<button class="ai" data-a="anfask">Claude schlägt Anfänge vor</button>' : ''}</div><button class="pri" data-a="anfsave">Alle ${A.length} speichern</button></div></div>`, '', 'wide');
     draw();
   }
   let turn = 0;
