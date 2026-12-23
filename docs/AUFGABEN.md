@@ -53,7 +53,8 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 - [ ] Zwei TikTok-Konten verbinden, je eins pro Projekt
 - [ ] Zahlen holen und Videos zuordnen
 - [ ] Einen Entwurf schicken. Andere berichten, dass Entwürfe im Testmodus nur bei privaten Konten ankommen
-- [ ] YouTube anbinden: Zahlen, dann Hochladen
+- [x] YouTube anbinden: Zahlen mit Sehdauer, Hochladen und Planen
+- [ ] YouTube mit einem echten Kanal ausprobieren: Google-Projekt nach der Anleitung anlegen, verbinden, Zahlen vergleichen, ein Video privat hochladen
 - [ ] Instagram und Facebook anbinden: Zahlen, dann Hochladen
 
 ## Danach

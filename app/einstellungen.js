@@ -5,7 +5,7 @@ const SETS = [
   ['projekt', 'Projekt', 'M4 7h6l2 2.5h8V19H4z', 1], ['kanaele', 'Kanäle', 'M12 12.500v.1M8.500 16a5 5 0 0 1 0-7M15.500 9a5 5 0 0 1 0 7M5.800 18.500a8.500 8.500 0 0 1 0-12M18.200 6.500a8.500 8.500 0 0 1 0 12', 1], ['ablauf', 'Ablauf und Formate', 'M5 6h.1M5 12h.1M5 18h.1M9 6h11M9 12h11M9 18h11', 1],
   ['allgemein', 'Allgemein', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'], ['claude', 'Claude und vidIQ', ''], ['konto', 'Konto und Geräte', 'M4 5h16v11H4zM9 20h6M12 16v4'], ['sicherung', 'Sicherung', 'M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14'], ['tasten', 'Tastenkürzel', 'M3 6.500h18v11H3zM7 10.500h.1M12 10.500h.1M17 10.500h.1M8 14h8']
 ];
-const setList = () => SETS.filter(s => s[0] !== 'konto' || window.KONTO), CONNECT = () => [window.TIKTOK].filter(Boolean);
+const setList = () => SETS.filter(s => s[0] !== 'konto' || window.KONTO), CONNECT = () => [window.TIKTOK, window.YOUTUBE].filter(Boolean);
 const setAt = () => setList().some(s => s[0] === S.set) ? S.set : 'projekt';
 const goSet = k => { if (DG.open) DG.close(); if (location.hash === '#mehr-' + k) { S.set = k; S.view = 'mehr'; render() } else location.hash = 'mehr-' + k };
 const SETALARM = { kanaele: () => CONNECT().some(c => c.alarm()), konto: () => window.KONTO?.alarm(), sicherung: () => window.LOCAL?.alarm() };

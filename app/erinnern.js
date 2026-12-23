@@ -2,8 +2,10 @@
 // Der obere Teil rechnet nur, ohne Browser-Funktionen
 const Remind = {
   key: p => `${p.id}|${p.date}|${p.time || '18:00'}`,
+  // YouTube veröffentlicht ein geplantes Video selbst. Ist sonst nichts zu tun, wird nicht erinnert
+  self: p => !!p.channels?.length && p.channels.every(c => p.posted?.[c] || (c === 'youtube' && p.hoch?.youtube?.plan)),
   // Was heute dran ist oder war, noch nicht online ist und noch nicht gemeldet wurde. today: 2026-01-31, clock: 18:00
-  due: (posts, seen, today, clock) => posts.filter(p => p.date === today && p.status !== 'live' && (p.time || '18:00') <= clock && !seen.includes(Remind.key(p))).sort((a, b) => (a.time || '18:00').localeCompare(b.time || '18:00'))
+  due: (posts, seen, today, clock) => posts.filter(p => p.date === today && p.status !== 'live' && !Remind.self(p) && (p.time || '18:00') <= clock && !seen.includes(Remind.key(p))).sort((a, b) => (a.time || '18:00').localeCompare(b.time || '18:00'))
 };
 
 /* ---------- Oberfläche ---------- */

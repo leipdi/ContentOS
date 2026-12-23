@@ -44,7 +44,7 @@ const SYSTEM = 'Du bist die Texthilfe in ContentOS, einem Werkzeug für Social-M
 // Unter Windows hält der beendete Prozess den Ordner manchmal noch kurz fest, deshalb mehrere Versuche
 const tidy = d => fs.rm(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }).catch(() => {});
 // Beim Start: Reste früherer Versionen und Abstürze entfernen
-export async function sweep(dir = os.tmpdir()) { for (const f of await fs.readdir(dir).catch(() => [])) if (/^contentos-(tiktok-)?[A-Za-z0-9]{6}$/.test(f)) { const d = path.join(dir, f), st = await fs.stat(d).catch(() => null); if (st?.isDirectory() && Date.now() - st.mtimeMs > 36e5) await tidy(d) } }
+export async function sweep(dir = os.tmpdir()) { for (const f of await fs.readdir(dir).catch(() => [])) if (/^contentos-(tiktok-|youtube-)?[A-Za-z0-9]{6}$/.test(f)) { const d = path.join(dir, f), st = await fs.stat(d).catch(() => null); if (st?.isDirectory() && Date.now() - st.mtimeMs > 36e5) await tidy(d) } }
 let running = 0; const queue = [];
 const turn = async () => { if (running >= 2) await new Promise(r => queue.push(r)); running++ };
 const done = () => { running--; queue.shift()?.() };
