@@ -9,7 +9,7 @@ function openMenu(id,x,y,from){
   const p=S.posts[id],pr=p&&projOf(p);if(!pr)return;
   const f=flow(pr),at=stI(p.status,pr),el=PMENU.el,free=nextFree(pr);
   const item=(act,label,note="",cls="")=>`<button role="menuitem" data-m="${act}"${cls?` class="${cls}"`:""}><span>${label}</span>${note?`<small>${note}</small>`:""}</button>`;
-  Object.assign(PMENU,{id,from});
+  Object.assign(PMENU,{id,from,at:performance.now()});
   el.setAttribute("aria-label",p.title||"Post");
   el.innerHTML=`<p class="mt">${esc(p.title||"Ohne Titel")}</p>${item("open","Öffnen")}<hr>
     <h4>Termin</h4><label class="mdate"><span class="vh">Datum</span><input type="date" value="${esc(p.date||"")}"></label>
@@ -63,7 +63,8 @@ document.addEventListener("contextmenu",e=>{
 });
 document.addEventListener("pointerdown",e=>{if(!PMENU.el.contains(e.target)&&!e.target.closest?.(".dots"))closeMenu()},true);
 addEventListener("resize",()=>closeMenu());addEventListener("hashchange",()=>closeMenu());
-document.addEventListener("scroll",e=>{if(!PMENU.el.contains(e.target))closeMenu()},true);
+// Gleich nach dem Öffnen läuft oft noch das Ausrollen vom Scrollen davor, das soll das Menü nicht schließen
+document.addEventListener("scroll",e=>{if(!PMENU.el.contains(e.target)&&performance.now()-(PMENU.at||0)>250)closeMenu()},true);
 // Schmale Leiste: nur Symbole und Titelbilder, mehr Platz für den Inhalt
 const slim=()=>{S.slim=!S.slim;ls.set("slim",S.slim);shell();drawArt()};
 addEventListener("keydown",e=>{
@@ -74,4 +75,4 @@ addEventListener("keydown",e=>{
   const f=S.view==="heute"?A.week:S.view==="plan"&&S.planMode==="monat"?A.month:null;
   if(f){e.preventDefault();f(e.key==="ArrowLeft"?-1:1)}
 });
-const MA={slim,early:()=>{S.early=true;render()},setgo:i=>$("#set-"+i)?.scrollIntoView({behavior:calm()?"auto":"smooth",block:"start"}),pmenu:(id,b)=>{if(!PMENU.el.hidden&&PMENU.id===id)return closeMenu(true);const r=b.getBoundingClientRect();openMenu(id,r.left,r.bottom+4,b)}};
+const MA={slim,early:()=>{S.early=true;render()},setgo:i=>setPanels()[i]?.scrollIntoView({behavior:calm()?"auto":"smooth",block:"start"}),pmenu:(id,b)=>{if(!PMENU.el.hidden&&PMENU.id===id)return closeMenu(true);const r=b.getBoundingClientRect();openMenu(id,r.left,r.bottom+4,b)}};
