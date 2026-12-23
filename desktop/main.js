@@ -1,15 +1,24 @@
 // Desktop-App: startet den Server aus src/ und zeigt die Oberfläche in einem eigenen Fenster.
 // Hier steht nur, was ein Fenster braucht. Alles andere bleibt in app/ und src/ und läuft auch ohne diese Hülle.
-import { app, BrowserWindow, Menu, Notification, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, Notification, dialog, session, shell, systemPreferences } from 'electron';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from '../src/server.js';
 import { Store } from '../src/store.js';
 import { sweep } from '../src/claude.js';
 
-const ID = 'de.contentos.app', port = Number(process.env.CONTENTOS_PORT) || 4870, url = `http://localhost:${port}`;
+const mac = process.platform === 'darwin', ID = 'de.contentos.app', port = Number(process.env.CONTENTOS_PORT) || 4870, url = `http://localhost:${port}`;
 const ours = u => { try { return new URL(u).origin === url } catch { return false } };
 let win, store, bye;
+// Der Mac gibt Apps, die nicht aus dem Terminal starten, nur die Systemordner mit. Claude Code und Node liegen oft bei Homebrew
+if (mac) process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(':');
+
+// Aus dem Download heraus gestartet, liegt die App auf dem Mac an wechselnden Orten, und die Verbindung zu Claude zeigt danach ins Leere
+function settle() {
+  if (!mac || !app.isPackaged || app.isInApplicationsFolder()) return false;
+  const go = dialog.showMessageBoxSync({ type: 'question', message: 'ContentOS in den Ordner „Programme“ legen?', detail: 'Dort findest du es wieder, und die Verbindung zu Claude bleibt bestehen.', buttons: ['In „Programme“ legen', 'Später'], defaultId: 0, cancelId: 1 });
+  try { return go === 0 && app.moveToApplicationsFolder() } catch (e) { console.error(e); return false }
+}
 
 // Aufnahmen und gemerkte Videos hängen an der Adresse, deshalb immer derselbe Port. Läuft ContentOS dort schon, zeigen wir es einfach an
 async function serve() {
@@ -23,7 +32,12 @@ async function serve() {
 
 function rights() {
   const s = session.defaultSession, ok = new Set(['media', 'fileSystem', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage']);
-  s.setPermissionRequestHandler((_, what, done, d) => done(ok.has(what) && ours(d.requestingUrl)));
+  s.setPermissionRequestHandler(async (_, what, done, d) => {
+    if (!ok.has(what) || !ours(d.requestingUrl)) return done(false);
+    // Der Mac fragt für Kamera und Mikrofon selbst noch einmal nach. Mit der nachgestellten Kamera der Tests nicht nötig
+    if (mac && what === 'media' && !app.commandLine.hasSwitch('use-fake-device-for-media-stream')) for (const t of d.mediaTypes || []) if (!await systemPreferences.askForMediaAccess(t === 'video' ? 'camera' : 'microphone').catch(() => false)) return done(false);
+    done(true);
+  });
   s.setPermissionCheckHandler((_, what, origin) => ok.has(what) && ours(origin));
   // Fertige Videos landen ohne Nachfrage in den Downloads, wie im Browser
   s.on('will-download', (_, item) => {
@@ -34,10 +48,10 @@ function rights() {
   });
 }
 
-// Erscheint mit der Alt-Taste
+// Erscheint unter Windows mit der Alt-Taste, auf dem Mac steht es oben am Bildschirm
 const menu = () => Menu.buildFromTemplate([
-  ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-  { label: 'Datei', submenu: [{ label: 'Meine Inhalte öffnen', click: () => shell.openPath(store.dir) }, { type: 'separator' }, { role: 'quit', label: 'Beenden' }] },
+  ...(mac ? [{ role: 'appMenu' }] : []),
+  { label: 'Datei', submenu: [{ label: 'Meine Inhalte öffnen', click: () => shell.openPath(store.dir) }, { type: 'separator' }, mac ? { role: 'close', label: 'Fenster schließen' } : { role: 'quit', label: 'Beenden' }] },
   { label: 'Bearbeiten', submenu: [{ role: 'undo', label: 'Rückgängig' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' }, { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einfügen' }, { role: 'selectAll', label: 'Alles auswählen' }] },
   { label: 'Ansicht', submenu: [{ role: 'reload', label: 'Neu laden' }, { role: 'zoomIn', label: 'Größer' }, { role: 'zoomOut', label: 'Kleiner' }, { role: 'resetZoom', label: 'Normale Größe' }, { role: 'togglefullscreen', label: 'Vollbild' }, { type: 'separator' }, { role: 'toggleDevTools', label: 'Entwicklerwerkzeuge' }] }
 ]);
@@ -60,10 +74,11 @@ function show() {
 
 app.setAppUserModelId(ID);
 if (!app.requestSingleInstanceLock()) app.quit(); else {
-  app.on('second-instance', () => { if (!win) { if (bye) { clearTimeout(bye); bye = null; show() } return } if (win.isMinimized()) win.restore(); win.focus() });
+  const front = () => { if (!win) { if (bye) { clearTimeout(bye); bye = null; show() } return } if (win.isMinimized()) win.restore(); win.focus() };
+  app.on('second-instance', front); app.on('activate', front);
   // Beim Schließen schickt die Oberfläche ihre letzten Änderungen ab. Der Server bleibt deshalb noch einen Moment. Wer in dieser Zeit neu startet, bekommt das Fenster zurück
   app.on('will-quit', e => { e.preventDefault(); bye ||= setTimeout(() => app.exit(), 1500) });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(async () => { await serve(); rights(); Menu.setApplicationMenu(menu()); show() })
+  app.whenReady().then(async () => { if (settle()) return; await serve(); rights(); Menu.setApplicationMenu(menu()); show() })
     .catch(e => { console.error(e); dialog.showErrorBox('ContentOS konnte nicht starten', e.message); app.exit(1) });
 }
