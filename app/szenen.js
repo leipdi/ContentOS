@@ -51,7 +51,7 @@ textstelle(g){
  for(const m of split(v.mark)){const q=words(m).map(bare).filter(Boolean);if(q.length)for(let i=0;i+q.length<=W.length;i++)if(q.every((s,j)=>bare(W[i+j].s)===s)){hit.push([i,i+q.length-1]);break}}
  c.save();plain(c);c.globalAlpha*=cl(p*2);c.translate(x+w/2,y+h/2+(1-p)*200*u);c.rotate(-.012-(1-p)*.05);c.scale(z,z);c.translate(-x-w/2,-y-h/2);
  card(g,x,y,w,h,14*u,"#fbfaf5");
- F(g,R.s,500);const sp=c.measureText(" ").width,ink="#1d1b22",col=P.own?mixc(g.hi,"#ffffff",Motion.con(g.hi,ink)<5?.62:.12):"#ffe04a";
+ F(g,R.s,500);const sp=c.measureText(" ").width,ink="#1d1b22",mk=[P.accent,P.main,"#ffe04a"].find(x=>Motion.con(x,ink)>=5&&Motion.con(x,"#fbfaf5")>1.15)||"#ffe04a",col=P.own?mixc(mk,"#ffffff",.12):"#ffe04a";
  let i=0;const pos=[];R.ls.forEach((l,li)=>{let xx=x+pad;for(const s of words(l)){const ww=c.measureText(s).width;pos.push({x:xx,w:ww,li});xx+=ww+sp;i++}});
  const st=Math.min(.9,(D-1.6)/Math.max(1,hit.length));
  hit.forEach(([a,b],n)=>{
