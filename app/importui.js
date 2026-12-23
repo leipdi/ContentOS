@@ -79,6 +79,8 @@ function importApply() {
     if (p.status !== 'live') { p.status = 'live'; if (e.date) p.date = e.date }
     save('posts', p); n++; if (old) before.push(backTo('posts', old));
   });
+  // Was du hier entschieden hast, gilt nicht mehr als offen. Nur Übersprungenes bleibt
+  if (IM.from) ls.set(`${ch}neu.${S.pid}`, pick.filter(id => !id).length);
   IM = null; DG.close(); render();
   toast(`Zahlen für ${n} ${n === 1 ? 'Post' : 'Posts'} übernommen${fresh.length ? `, ${fresh.length} neu angelegt` : ''}`, 'Rückgängig', () => { fresh.forEach(id => del('posts', id)); const no = before.reverse().map(f => f()).find(Boolean); render(); return no });
 }
