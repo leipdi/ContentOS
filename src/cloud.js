@@ -30,18 +30,23 @@ export function publicKey(text) {
   if (role === 'anon') return k; throw new CloudError(role ? 'secret_key' : 'bad_key');
 }
 
+// Anmeldungen liegen in ~/.contentos, nur für den eigenen Benutzer lesbar. TikTok (src/tiktok.js) nutzt dieselben beiden Funktionen
+export const privateFile = (name, dataDir) => path.join(process.env.CONTENTOS_KONTO || path.join(os.homedir(), '.contentos'), `${name}-${hash(path.resolve(dataDir))}.json`);
+export async function readPrivate(file) {
+  // Unter Windows ist die Datei manchmal kurz gesperrt. Das darf nicht wie „abgemeldet“ aussehen
+  for (let i = 0; ; i++) try { return JSON.parse(await fs.readFile(file, 'utf8')) } catch (e) { if (e.code === 'ENOENT' || e instanceof SyntaxError) return null; if (i > 6) throw new CloudError('busy', e.code); await new Promise(r => setTimeout(r, 40 * 2 ** i)) }
+}
+export async function writePrivate(file, a) {
+  await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`; await fs.writeFile(tmp, JSON.stringify(a, null, 1), { mode: 0o600 });
+  for (let i = 0; ; i++) try { await fs.rename(tmp, file); return a } catch (e) { if (i > 6) { await fs.rm(tmp, { force: true }); throw e } await new Promise(r => setTimeout(r, 40 * 2 ** i)) }
+}
+
 export class Cloud {
   // Jeder Datenordner hat seine eigene Anmeldung
-  constructor(dataDir) { this.file = path.join(process.env.CONTENTOS_KONTO || path.join(os.homedir(), '.contentos'), `konto-${hash(path.resolve(dataDir))}.json`); this.timeout = 30000 }
-  async account() {
-    // Unter Windows ist die Datei manchmal kurz gesperrt. Das darf nicht wie „abgemeldet“ aussehen
-    for (let i = 0; ; i++) try { const a = JSON.parse(await fs.readFile(this.file, 'utf8')); return a?.uid ? a : null } catch (e) { if (e.code === 'ENOENT' || e instanceof SyntaxError) return null; if (i > 6) throw new CloudError('busy', e.code); await new Promise(r => setTimeout(r, 40 * 2 ** i)) }
-  }
-  async save(a) {
-    const dir = path.dirname(this.file); await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`; await fs.writeFile(tmp, JSON.stringify(a, null, 1), { mode: 0o600 });
-    for (let i = 0; ; i++) try { await fs.rename(tmp, this.file); return a } catch (e) { if (i > 6) { await fs.rm(tmp, { force: true }); throw e } await new Promise(r => setTimeout(r, 40 * 2 ** i)) }
-  }
+  constructor(dataDir) { this.file = privateFile('konto', dataDir); this.timeout = 30000 }
+  async account() { const a = await readPrivate(this.file); return a?.uid ? a : null }
+  async save(a) { return writePrivate(this.file, a) }
   async forget() { await fs.rm(this.file, { force: true }) }
 
   /* ---- Anfragen ---- */

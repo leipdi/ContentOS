@@ -37,6 +37,16 @@ Das konnte bisher niemand prüfen:
 - [ ] Mac-Version (braucht für einen Start ohne Umwege ein Apple-Entwicklerkonto, 99 Dollar im Jahr)
 - [ ] Hinweis in der App, wenn es eine neue Version gibt
 
+### 4. Kanäle direkt anbinden
+
+TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt der erste echte Durchlauf:
+
+- [ ] Eigene TikTok-App im Testmodus (Sandbox) nach der Anleitung in den Einstellungen anlegen und verbinden
+- [ ] Zahlen holen und Videos zuordnen
+- [ ] Einen Entwurf schicken. Andere berichten, dass Entwürfe im Testmodus nur bei privaten Konten ankommen
+- [ ] YouTube anbinden: Zahlen, dann Hochladen
+- [ ] Instagram und Facebook anbinden: Zahlen, dann Hochladen
+
 ## Danach
 
 - [ ] Handyseite veröffentlichen (Daniel entscheidet): auf GitHub unter Settings, Pages als Quelle „GitHub Actions“ wählen, dann den Ablauf „Handyseite“ starten. Danach auf einem echten iPhone und Android-Handy ausprobieren
@@ -47,6 +57,7 @@ Das konnte bisher niemand prüfen:
 
 ## Erledigt
 
+- [x] Dashboards unter „Zahlen“: alle Kanäle im Vergleich, jeder Kanal einzeln, mit wählbarem Zeitraum
 - [x] Oberfläche verfeinert: Menü zu jedem Post, Ablage „Ohne Termin“ über dem Monat, Wochenziel neben dem nächsten Post, Einstellungen mit Abschnitten, Hell und Dunkel zum Umschalten, Skriptteile verschieben, einklappbare Leiste, Schutz vor versehentlichem Schließen
 - [x] Zahlen aus den Dateien von Instagram, Facebook, TikTok und YouTube einlesen, mit Vorschau und Rückgängig
 - [x] Mehr Motion Design: 12 neue Grafiken, vier Arten Bewegung, neue Hintergründe, Grafiken im Vorschaubild verschieben, ganze Videos nur aus Grafiken, Übergänge zwischen Clips, Karussells als Video

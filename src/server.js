@@ -12,13 +12,14 @@ import { handle } from './mcp.js';
 import { connect, config } from './connect.js';
 import { Sync } from './sync.js';
 import { CloudError } from './cloud.js';
+import { TikTok, TikTokError } from './tiktok.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
-export function createServer({ store = new Store(), port = 0, sync = new Sync(store) } = {}) {
+export function createServer({ store = new Store(), port = 0, sync = new Sync(store), tiktok = new TikTok(store.dir) } = {}) {
   const clients = new Set(), tell = o => clients.forEach(r => r.write(`data: ${JSON.stringify(o)}\n\n`));
   const stopWatch = store.watch((c, ids) => { tell({ c, ids }); sync.touch(c, ids) });
   sync.on = o => tell(o.images ? { bilder: true } : { konto: o }); sync.busy = () => clients.size > 0;
@@ -35,6 +36,8 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
 
       if (seg[0] === 'mcp') { if (M !== 'POST') return send(res, 405, { code: 'method' }); const m = JSON.parse((await body(req, 4e6)).toString()), r = await handle(m, store); return r ? send(res, r.error?.code === -32022 ? 400 : r.error?.code === -32601 && m.params?._meta?.['io.modelcontextprotocol/protocolVersion'] ? 404 : 200, r) : send(res, 202) }
       if (seg[0] === '_blob' && M === 'GET') { const f = seg[1] || ''; if (!/^[\w-]+\.(png|jpg|webp|svg)$/.test(f)) return send(res, 404, {}); const d = await fs.readFile(path.join(store.dir, 'assets', f)); res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" }); return res.end(d) }
+      // Hierher schickt TikTok den Browser nach der Anmeldung zurück. Gültig nur mit der Kennung, die ContentOS kurz vorher vergeben hat
+      if (seg[0] === 'tiktok' && M === 'GET') { let ok = true; try { await tiktok.finish(url.searchParams) } catch (e) { if (!(e instanceof TikTokError)) throw e; ok = false; tiktok.problem = e.code } tell({ tiktok: true }); res.writeHead(200, { 'Content-Type': TYPE['.html'], 'Cache-Control': 'no-store' }); return res.end(`<!doctype html><html lang="de"><meta name="viewport" content="width=device-width"><title>TikTok</title><body style="font:18px system-ui;max-width:32em;margin:18vh auto;padding:0 20px"><h1>${ok ? 'TikTok ist verbunden' : 'Das hat nicht geklappt'}</h1><p>${ok ? 'Du kannst dieses Fenster schließen und in ContentOS weitermachen.' : 'Schließ dieses Fenster. In ContentOS steht, woran es lag.'}</p>`) }
       if (seg[0] === 'api') {
         if (seg[1] === 'events' && M === 'GET') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(': ok\n\n'); clients.add(res); return req.on('close', () => clients.delete(res)) }
         if (req.headers['x-contentos'] !== '1') return send(res, 403, { code: 'forbidden' });
@@ -48,16 +51,18 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
         if (seg[1] === 'konto') return send(res, 200, await konto(sync, M, seg[2], M === 'POST' ? JSON.parse((await body(req, 1e5)).toString() || '{}') : null));
+        if (seg[1] === 'tiktok') return send(res, 200, await tiktokApi(tiktok, req, url, p));
         if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });
         return send(res, 404, { code: 'not_found' });
       }
       if (M !== 'GET') return send(res, 405, { code: 'method' });
       const f = path.join(APP, seg.length ? seg.join('/') : 'index.html'); if (!f.startsWith(APP) || !TYPE[path.extname(f)]) return send(res, 404, {});
-      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="qr.js"></script>\n<script src="konto.js"></script>\n<script src="main.js">').replace('</head>', '<link rel="stylesheet" href="konto.css">\n</head>'));
+      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="qr.js"></script>\n<script src="konto.js"></script>\n<script src="tiktok.js"></script>\n<script src="main.js">').replace('</head>', '<link rel="stylesheet" href="konto.css">\n</head>'));
       res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'no-cache' }); res.end(d);
     } catch (e) {
       if (res.headersSent) return res.end();
       if (e instanceof ClaudeError) return send(res, e.code === 'rate_limited' ? 429 : 502, { code: e.code, message: e.message });
+      if (e instanceof TikTokError) return send(res, 400, { code: 'tiktok_' + e.code });
       if (e instanceof CloudError) return send(res, 400, { code: 'konto_' + e.code });
       if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, e.code === 'not_found' ? 404 : 400, { code: e.code || 'invalid_argument', message: e.message });
       if (e.code === 'ENOENT') return send(res, 404, { code: 'not_found' });
@@ -88,6 +93,22 @@ async function konto(sync, M, what, q) {
   if (M === 'POST' && what === 'andere') { await sync.cloud.others(); return sync.status() }
   if (M === 'POST' && what === 'passwort') { await sync.alone(() => sync.cloud.password(q.old, q.next)); return sync.status() }
   if (M === 'POST' && what === 'streit') return sync.decide(q);
+  throw new DataError('not_found', 'Unbekannt');
+}
+
+// TikTok. App-Schlüssel und Ausweise bleiben im Server
+async function tiktokApi(tiktok, req, url, port) {
+  const what = url.pathname.split('/')[3] || '', M = req.method, project = url.searchParams.get('project') || '';
+  if (!project) throw new DataError('invalid_argument', 'Projekt fehlt');
+  if (M === 'GET' && !what) return tiktok.status(project);
+  if (M === 'POST' && what === 'entwurf') return tiktok.draft(project, req, { size: Number(req.headers['content-length']), type: req.headers['content-type'] });
+  if (M !== 'POST') throw new DataError('not_found', 'Unbekannt');
+  const q = JSON.parse((await body(req, 1e4)).toString() || '{}');
+  if (what === 'einrichten') { await tiktok.setApp(q.key, q.secret); return tiktok.status(project) }
+  if (what === 'beginnen') return { url: await tiktok.begin(project, `http://localhost:${port}/tiktok/`) };
+  if (what === 'zahlen') return tiktok.numbers(project);
+  if (what === 'stand') return tiktok.progress(project, q.id);
+  if (what === 'trennen') { await tiktok.leave(project); return tiktok.status(project) }
   throw new DataError('not_found', 'Unbekannt');
 }
 

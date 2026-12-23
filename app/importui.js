@@ -52,16 +52,16 @@ async function importFile(file) {
 function importMatch() { IM.list = Import.match(Import.entries(IM.t, IM.map, IM.ch), posts(), IM.ch); IM.pick = IM.list.map(e => e.post || 'neu') }
 
 function importReview() {
-  const { list, map, ch, t } = IM, n = list.filter(e => e.post).length, unsure = list.filter(e => !e.sure).length, none = !Import.NUMBERS.some(k => map[k] !== undefined);
+  const { list, map, ch, t, from } = IM, n = list.filter(e => e.post).length, unsure = list.filter(e => !e.sure).length, none = !from && !Import.NUMBERS.some(k => map[k] !== undefined);
   const name = id => { const p = S.posts[id]; return `${p.title || 'Ohne Titel'}${p.date ? `, ${fmtD(day(p.date), { day: 'numeric', month: 'short' })}` : ''}` };
   const option = (v, text, i) => `<option value="${esc(v)}"${IM.pick[i] === v ? ' selected' : ''}>${esc(text)}</option>`;
   const row = (e, i) => `<div class="imrow${e.sure ? '' : ' ask'}"><div><b>${esc(e.title.slice(0, 90) || 'Ohne Titel')}</b><p class="meta">${[e.date ? fmtD(day(e.date), { day: 'numeric', month: 'short', year: 'numeric' }) : 'ohne Datum', ...Import.NUMBERS.filter(k => e.m[k] !== undefined).slice(0, 3).map(k => `${short(e.m[k])} ${IMPORT_FIELD[k]}`)].map(esc).join(', ')}</p></div>
    <select data-impick="${i}" aria-label="Zuordnung für ${esc(e.title.slice(0, 60) || 'Ohne Titel')}">${option('neu', 'Als neuen Post anlegen', i)}${[...new Set([e.post, ...e.near].filter(Boolean))].map(id => option(id, name(id), i)).join('')}${option('', 'Überspringen', i)}</select></div>`;
-  sheet('Zahlen prüfen', `<div class="g2"><label class="f">Kanal<select id="imch">${Object.values(CH).map(c => `<option value="${esc(c.k)}"${c.k === ch ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label></div>
-  ${none ? '<p class="note" role="status">Die Spalten sind nicht eindeutig. Sag unten, was wo steht.</p>' : `<p class="lead">${list.length} ${list.length === 1 ? 'Post' : 'Posts'} in der Datei, ${n} davon ${n === 1 ? 'gehört' : 'gehören'} zu Posts, die du hier schon hast.${unsure ? ` ${unsure === 1 ? 'Eine Zeile ist' : unsure + ' Zeilen sind'} unklar und farbig markiert, sieh sie dir kurz an.` : ''}</p>`}
-  <details class="fold"${none ? ' open' : ''}><summary>Spalten der Datei</summary><div class="mx">${Import.FIELDS.map(f => `<label class="f">${esc(IMPORT_FIELD[f])}<select data-imcol="${f}"><option value="">Nicht dabei</option>${t.head.map((h, i) => `<option value="${i}"${map[f] === i ? ' selected' : ''}>${esc(h || 'Spalte ' + (i + 1))}</option>`).join('')}</select></label>`).join('')}</div></details>
+  sheet(from ? `Videos von ${from} zuordnen` : 'Zahlen prüfen', `${from ? '' : `<div class="g2"><label class="f">Kanal<select id="imch">${Object.values(CH).map(c => `<option value="${esc(c.k)}"${c.k === ch ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label></div>`}
+  ${none ? '<p class="note" role="status">Die Spalten sind nicht eindeutig. Sag unten, was wo steht.</p>' : `<p class="lead">${list.length} ${list.length === 1 ? 'Post' : 'Posts'} ${from ? `von ${from}` : 'in der Datei'}, ${n} davon ${n === 1 ? 'gehört' : 'gehören'} zu Posts, die du hier schon hast.${unsure ? ` ${unsure === 1 ? 'Eine Zeile ist' : unsure + ' Zeilen sind'} unklar und farbig markiert, sieh sie dir kurz an.` : ''}</p>`}
+  ${from ? '' : `<details class="fold"${none ? ' open' : ''}><summary>Spalten der Datei</summary><div class="mx">${Import.FIELDS.map(f => `<label class="f">${esc(IMPORT_FIELD[f])}<select data-imcol="${f}"><option value="">Nicht dabei</option>${t.head.map((h, i) => `<option value="${i}"${map[f] === i ? ' selected' : ''}>${esc(h || 'Spalte ' + (i + 1))}</option>`).join('')}</select></label>`).join('')}</div></details>`}
   <div class="imlist">${list.map(row).join('')}</div>
-  <div class="imgo"><button class="pri big" data-a="imapply"${list.length ? '' : ' disabled'}>Zahlen übernehmen</button><button data-a="import">Andere Datei</button></div>`);
+  <div class="imgo"><button class="pri big" data-a="imapply"${list.length ? '' : ' disabled'}>Zahlen übernehmen</button>${from ? '' : '<button data-a="import">Andere Datei</button>'}</div>`);
 }
 
 function importApply() {
