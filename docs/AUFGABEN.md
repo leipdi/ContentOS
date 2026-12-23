@@ -35,6 +35,7 @@ Das konnte bisher niemand prüfen:
 ### 3. Desktop-App abrunden
 
 - [ ] Auf einem echten Windows-PC ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
+- [x] Übersichtlicher: Text im Schnitt sofort sichtbar, Suche findet Schnittfunktionen von überall, ganzer Monat im Bild, Zahlen aller Kanäle nebeneinander
 - [x] Aufnahme: Uhr, Leertaste, Ansehen, einzeln Verwerfen, Kamera und Mikrofon wählen, Tonpegel, langer Text läuft mit
 - [x] Musik im Schnitt und im Video ohne Kamera bleibt gespeichert und lässt sich wiederverwenden
 - [x] Nach der letzten Aufnahme gleich das nächste fertige Skript drehen, die Kamera bleibt an
