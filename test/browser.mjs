@@ -178,7 +178,8 @@ test('Schneiden: Wort löschen, Rückgängig, Schnitt übersteht das Neuladen', 
 });
 
 test('Claude schneidet mit: Änderung erscheint im offenen Schnitt', async () => {
-  await claude('edit_video', { id: blitz, remove: [[8, 8]], strong: [6] });
+  // Auch dann, wenn die App den Post gerade selbst speichern wollte, ohne dass sich etwas geändert hat
+  await page.evaluate(() => save('posts', S.posts[X.id])); await claude('edit_video', { id: blitz, remove: [[8, 8]], strong: [6] });
   await page.waitForSelector('#tx [data-w="8"].off'); await page.waitForSelector('#tx [data-w="6"].k');
 });
 

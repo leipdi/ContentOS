@@ -173,8 +173,8 @@ test('Kurze Videos aus einem langen: ganze Sätze, keine losen Anfänge, eigener
   assert.equal(on.length, 1); assert.ok(on[0].a <= words[L[0].i].a && on[0].b >= words[L[0].j].b && on[0].b <= words[L[0].j + 1].a); assert.deepEqual([e.from, e.E.hook, e.E.hookText, e.ov.length, ed.segs.length], ['lang', false, 'Neu', 1, 1]);
   // Pausen neu berechnen darf den Rest des Videos nicht zurückholen
   assert.equal(Edit.applyCuts(segs, e.cuts).filter(g => g.on).length, 1);
-  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'lang', { project: 'p', title: 'Lang', channels: ['youtube'], edit: ed });
-  const r = await call(s, 'make_clips', { id: 'lang', clips: [{ from: L[0].i, to: L[0].j, title: 'Leim hält nicht' }] }), p = await s.get('posts', r.angelegt[0].id); assert.deepEqual([p.title, p.status, p.hook, p.edit.from, p.channels[0]], ['Leim hält nicht', 'dreh', 'Warum hält Leim manchmal nicht?', 'lang', 'youtube']);
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'lang', { project: 'p', title: 'Lang', channels: ['youtube'], deal: 'x', edit: ed });
+  const r = await call(s, 'make_clips', { id: 'lang', clips: [{ from: L[0].i, to: L[0].j, title: 'Leim hält nicht' }] }), p = await s.get('posts', r.angelegt[0].id); assert.deepEqual([p.title, p.status, p.hook, p.edit.from, p.channels[0], p.deal], ['Leim hält nicht', 'dreh', 'Warum hält Leim manchmal nicht?', 'lang', 'youtube', 'x']);
   assert.match((await call(s, 'make_clips', { id: 'lang', clips: [{ from: 5, to: 9999, title: 'X' }] })).fehler, /gibt es nicht/); assert.equal((await s.list('posts')).length, 2);
 });
 test('MCP: Schnitt lesen und ändern', async () => {

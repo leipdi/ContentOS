@@ -41,7 +41,7 @@ const Check = (() => {
 })();
 
 /* ---------- Oberfläche ---------- */
-const myPace = () => Check.pace(posts().filter(p => p.edit?.heard).map(p => ({ words: p.edit.words, speed: p.edit.E?.speed })));
+const myPace = () => Check.pace(posts().filter(p => p.edit?.heard && !p.edit.from).map(p => ({ words: p.edit.words, speed: p.edit.E?.speed })));
 const checkMore = new Set;
 function checkList(p) {
   const pace = myPace(), L = Check.script(p.beats || [], { perSec: pace.v, spoken: !isKar(p) }), all = checkMore.has(p.id), n = Check.count((p.beats || []).map(b => b.x).join(' ')); if (n < 8) return '';
