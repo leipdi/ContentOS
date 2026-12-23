@@ -9,7 +9,7 @@ const openPost=(id,tab)=>{const p=S.posts[id];if(!p)return;const st=tab||nextSta
 const create=(o,tab="skript")=>{const p=newPost(o);save("posts",p);openPost(p.id,tab);if(!p.title)$("#p-title")?.focus();return p};
 const setPid=id=>{if(!S.projects[id])return;S.pid=id;ls.set("pid",id);Object.assign(S,{gen:[],fp:"",q:"",num:null,answer:"",skip:0,shoot:{}})};
 const A={
- nav:id=>go(id),board:()=>{S.planMode="board";ls.set("plan","board");go("plan",true)},back:()=>go(S.back&&S.back!=="post"?S.back:"heute"),proj:id=>{setPid(id);S.view==="post"?go("heute"):render()},newproj:openNew,editproj:()=>openProj(P()),closedlg:()=>DG.close(),
+ nav:id=>go(id),board:()=>{S.planMode="board";ls.set("plan","board");go("plan",true)},back:()=>go(S.back&&S.back!=="post"?S.back:"heute"),proj:id=>{setPid(id);S.view==="post"?go("heute"):render()},newproj:openNew,editproj:()=>openProj(P()),closedlg:()=>{DG._away=true;DG.close()},
  col:id=>{$("#colbox").hidden=id!=="own";$$('[data-a="col"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===id));lookPrev()},pal:id=>{const[a,b]=id.split("|"),f=$("form",DG);f.main.value=a;f.accent.value=b;lookPrev()},
  rmlogo:()=>{delete DG._p.logo;const b=$('[data-a="rmlogo"]');b?.remove();lookPrev()},
  delproj:(_,b)=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Wirklich löschen, mit allen Posts?";return}const id=DG._p.id,bak={};for(const c of COLS)bak[c]=Object.values(S[c]).filter(x=>c==="projects"?x.id===id:x.project===id);for(const c of COLS)bak[c].forEach(x=>del(c,x.id));S.pid=projs()[0]?.id;DG.close();go("heute",true);toast("Projekt gelöscht","Rückgängig",()=>{for(const c of COLS)bak[c].forEach(x=>save(c,x));S.pid=id;render()})},

@@ -187,7 +187,7 @@ button{flex-shrink:0}.beats div,.seg.tabs{flex-shrink:1}a{color:var(--act)}a.btn
 .ed{grid-template-columns:minmax(0,1fr) 420px}@media(max-width:1000px){.ed{grid-template-columns:minmax(0,1fr) 330px}.mot{grid-template-columns:220px minmax(0,1fr)}.mot>.panel{grid-column:1/3}}
 @media(max-width:760px){.ed{grid-template-columns:minmax(0,1fr)}.mot{grid-template-columns:minmax(0,1fr)}.mot>.panel{grid-column:1}.mgal{max-height:none;overflow-x:auto}.mgal{display:flex;gap:14px}.mgal .gal{flex:none;margin:0}.mgal .galg{display:flex}.mgal .galg button{width:96px}.mgal .gal h4{white-space:nowrap}.motai{flex-wrap:wrap}.motai input{flex:1 1 100%}.deck{grid-template-columns:minmax(0,1fr);gap:12px}.deck button{aspect-ratio:auto;transform:none}.bzbar{gap:10px;flex-wrap:wrap}.bzbar ol{gap:4px 12px;font-size:14px;order:3;flex:1 1 100%}.bzbar button{margin-left:auto}.tx{max-height:none}}
 .fold>summary{justify-content:space-between}.fold>summary::after{content:"";width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translate(-3px,-3px);margin-right:6px}.fold[open]>summary::after{transform:rotate(225deg) translate(-3px,-3px)}
-.cam{height:min(57vh,600px)}.withbz .cam{height:min(51vh,560px)}@media(max-width:760px){.cam,.withbz .cam{height:54vh}}
+.cam{height:clamp(300px,calc(100vh - 250px),720px)}.withbz .cam{height:clamp(280px,calc(100vh - 320px),660px)}@media(max-width:760px){.cam,.withbz .cam{height:54vh}}
 
 /* ---------- Version 5: Claude in der App ---------- */
 #bot{position:fixed;z-index:30;inset:0 0 0 auto;width:min(400px,100vw);background:var(--bg);border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;box-shadow:-14px 0 40px #0002}
@@ -219,7 +219,7 @@ h2 .sub,h3 .sub{font-weight:400;font-size:14px;margin-left:8px}
 #main{outline:0;background:var(--bg);border-radius:14px;box-shadow:0 0 0 1px var(--line);margin:9px 9px 9px 0}.noproj #main{margin:0;border-radius:0}
 #top,#rail{display:flex;flex-direction:column;gap:2px}#rail{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding-top:12px}
 #side button,#side summary{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;padding:0 11px;border:0;border-radius:9px;background:none;color:inherit;text-align:left;font-weight:400}
-#side svg{flex:none;opacity:.8}#side button>span{flex:1}#side kbd{color:inherit;opacity:.75}
+#side svg{flex:none;opacity:.8}#side button>span{flex:1}#side kbd{color:inherit;opacity:.88}
 #side :is(button,summary):hover{background:color-mix(in srgb,currentColor 7%,transparent)}#side button[aria-current]{background:var(--on);color:var(--onon);font-weight:600}
 #side #switch summary{font-weight:600;font-size:16px}#switch summary span,#switch .pop span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #switch .pop{left:0;right:auto;width:260px;padding:8px;gap:2px;color:var(--ink)}#switch .pop button[aria-pressed=true]{background:var(--panel);font-weight:600}#switch hr{width:100%;border:0;border-top:1px solid var(--line);margin:6px 0}
@@ -247,7 +247,7 @@ button.quiet,button.t,.both button,.item button.t{background:none}.panel,.line,.
 
 /* Plan: kleine Karte mit Titelbild */
 .card{display:flex;gap:9px;align-items:flex-start;padding:6px;min-height:0;height:auto;border:0;border-radius:8px;background:var(--panel);text-align:left;line-height:1.25;width:100%;font-weight:400}.card canvas{width:26px;height:46px;border-radius:4px;flex:none}.card>span{flex:1;display:grid;gap:3px}.card b{font-size:13.5px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}.card em{font-style:normal;font-size:13px;color:var(--soft);display:flex;gap:5px;white-space:nowrap;overflow:hidden}.card abbr{text-decoration:none}
-.month{border:0;gap:6px}.month>*{border:0}.wd{font-weight:400;color:var(--soft)}.dc{border-radius:10px;background:color-mix(in srgb,var(--panel) 55%,var(--bg));min-height:118px}.dc .card{background:var(--bg)}.dc.out{opacity:.6}.dc:hover{background:var(--panel)}
+.month{border:0;gap:6px}.month>*{border:0}.wd{font-weight:400;color:var(--soft)}.dc{border-radius:10px;background:color-mix(in srgb,var(--panel) 55%,var(--bg));min-height:118px}.dc .card{background:var(--bg)}.dc.out{background:none;box-shadow:inset 0 0 0 1px var(--line)}.dc.out .card canvas{opacity:.55}.dc.out .card b{color:var(--soft);font-weight:500}.dc:hover{background:var(--panel)}
 .board{gap:14px}.col{background:none;padding:4px;border-radius:12px;gap:16px}.col h3{font-weight:400;color:var(--soft)}.col .cover canvas{aspect-ratio:4/5}.feed button{overflow:hidden}
 
 /* Geöffneter Post: Titel und Schritte in einer Zeile */
@@ -295,6 +295,11 @@ dialog[open]{animation:in .16s ease-out}.sheet[open]{animation:side .2s cubic-be
 
 #p-when i{font-style:normal}.card em{overflow:hidden}.card em>*{flex:none}.card em>span{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
 @container view (min-width:900px){.novid .two:has(>.inl){grid-template-columns:minmax(0,1fr)}.novid .inl{grid-template-columns:1fr 1.4fr auto;align-items:end}.novid .inl h3{grid-column:1/-1}}
+
+/* Schnitt und Formulare */
+input[type=file]::file-selector-button{font:inherit;font-weight:600;border:0;border-radius:7px;padding:6px 12px;margin-right:12px;background:var(--panel);color:var(--ink);cursor:pointer}
+.bigdrop{border-width:1.5px}@media(min-width:761px){.instudio:has(.ed) #toast{bottom:212px}}
+.sfoot{position:sticky;bottom:0;display:flex;justify-content:space-between;gap:10px;padding:12px 0 14px;margin-bottom:-14px;background:var(--bg);border-top:1px solid var(--line);z-index:2}.sfoot .pri{min-width:140px}.sfoot .danger{padding-inline:0}
 
 /* Schmale Leiste */
 .earlybtn{display:none}

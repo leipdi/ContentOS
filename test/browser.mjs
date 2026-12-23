@@ -191,6 +191,13 @@ test('Darstellung: dunkel bleibt nach dem Neuladen', async () => {
   await page.click('#setn button:has-text("Tastenkürzel")'); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")');
 });
 
+test('Aus Versehen geschlossen: Getipptes lässt sich zurückholen', async () => {
+  await page.goto(`http://localhost:${port}/#ideen`); await page.click('#quickbtn'); await page.fill('#qd', 'Fast verloren'); await page.keyboard.press('Escape');
+  await page.click('#toast button:has-text("Wieder öffnen")'); assert.equal(await page.inputValue('#qd'), 'Fast verloren'); await page.click('#dlg form button.pri');
+  const { id } = await until('Idee nicht gespeichert', () => post('Fast verloren'), Boolean); assert.ok(id);
+  await page.click('#quickbtn'); await page.keyboard.press('Escape'); assert.equal(await page.locator('#toast button:has-text("Wieder öffnen")').count(), 0);
+});
+
 test('Schmale Leiste und Pfeiltasten', async () => {
   const wide = () => page.evaluate(() => document.querySelector('#side').offsetWidth); await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="pm"][data-id="monat"]'); const full = await wide(), month = () => page.textContent('#view .head h2');
