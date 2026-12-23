@@ -205,7 +205,7 @@ test('Aufnahme liegt als Datei im Ordner. Bricht eine ab, ist sie bis dahin gere
   await stage('aufnahme'); await page.waitForSelector('#toast:has-text("gerettet")'); const a = await until('Nicht gerettet', () => stock(id), l => l.takes?.[0]); assert.ok(a.takes[0].len > 2, JSON.stringify(a)); assert.ok(!a.offen);
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); assert.ok(await page.evaluate(() => X.srcs[0].dur) > 2);
   // Verwerfen und zurückholen, dann den Post löschen und zurückholen
-  await stage('aufnahme'); await page.click('[data-a="deltakes"]'); await until('Nicht verworfen', () => stock(id), l => !Object.keys(l.takes).length); await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurück', () => stock(id), l => l.takes?.[0]?.file === a.takes[0].file);
+  await stage('aufnahme'); await page.click('[data-a="deltake"]'); await until('Nicht verworfen', () => stock(id), l => !Object.keys(l.takes).length); await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurück', () => stock(id), l => l.takes?.[0]?.file === a.takes[0].file);
   await page.evaluate(id => A.delpost(id), id); await until('Aufnahme bleibt liegen', () => fs.existsSync(folder(id)), x => !x); await page.click('#toast button:has-text("Rückgängig")'); await until('Aufnahme nicht zurück', () => stock(id), l => l.takes?.[0]);
   await page.evaluate(id => del('posts', id), id); await until('Post noch da', () => post('Abgebrochen'), p => !p);
   await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.waitForSelector('#platz:has-text("im Papierkorb")'); await page.click('#platzweg'); await page.click('#platzweg'); await page.waitForSelector('#platz:not(:has-text("Dazu"))'); assert.ok(!fs.readdirSync(path.join(data, 'papierkorb')).some(f => /_medien/.test(f))); assert.ok(stock(blitz).takes[0]);
@@ -221,6 +221,28 @@ test('Einen Teil neu drehen: der übrige Schnitt bleibt', async () => {
   // Versehentlich „Überall gepostet“ und ein anderer Aufbau lassen sich zurücknehmen
   await stage('posten'); await page.click('[data-a="allposted"]'); await until('Nicht gepostet', () => read('posts', id), p => p.status === 'live'); await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurückgenommen', () => read('posts', id), p => p.status !== 'live' && !p.posted);
   await stage('skript'); await page.selectOption('#p-format', 'drei'); await until('Aufbau nicht gewechselt', () => read('posts', id), p => p.beats.length === 5); await page.click('#toast button:has-text("Rückgängig")'); await until('Aufbau nicht zurück', () => read('posts', id), p => p.beats.length === 2 && p.beats[1].x.startsWith('Und hier'));
+  await page.evaluate(id => { go('heute'); del('posts', id) }, id); await page.goto(back);
+});
+
+test('Aufnahme mit der Leertaste, Uhr, ansehen, einzeln verwerfen. Musik ist nach dem Neuladen noch da', async () => {
+  const back = page.url(); await claude('create_posts', { posts: [{ title: 'Mit Musik', beats: [{ name: 'Hook', text: 'Kurz und gut', seconds: 2 }, { name: 'Ende', text: 'Danke' }] }] }); const { id } = await until('Post fehlt', () => post('Mit Musik'), Boolean), takes = () => Object.keys(stock(id).takes || {}).join();
+  const cut = async () => { await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }) }, tune = { name: 'Ruhig.wav', mimeType: 'audio/wav', buffer: fs.readFileSync(tone) }, undo = () => page.click('#toast button:has-text("Rückgängig")');
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('aufnahme'); await page.click('[data-a="cam"]'); await page.waitForSelector('#camctl:not([hidden])');
+  // Noch einmal drücken bricht das Herunterzählen ab
+  await page.keyboard.press('Space'); await page.waitForSelector('#count:not([hidden])'); await page.keyboard.press('Space'); await page.waitForSelector('#count', { state: 'hidden' }); await page.waitForTimeout(900); assert.ok(!await page.$('#cam.on'));
+  // Zwei Mikrofone zur Auswahl, der Pegel schlägt aus
+  await page.waitForSelector('[data-dev="mic"]'); await page.waitForFunction(() => R.loud > .05);
+  for (const i of [0, 1]) { await page.keyboard.press('Space'); await page.waitForSelector('#cam.on'); if (!i) { await page.waitForSelector('#rect.over'); assert.match(await page.textContent('#rect'), /^0:0\d von 0:02$/) } else await page.waitForTimeout(1500); await page.keyboard.press('Space'); await page.waitForSelector(`#takes [data-id="${i}"].has`) }
+  await until('Nicht abgelegt', takes, t => t === '0,1');
+  await page.click('[data-a="seetake"][data-id="0"]'); await page.waitForFunction(() => document.querySelector('#seev')?.currentTime > .1); await page.click('dialog [data-a="closedlg"].pri');
+  await page.click('[data-a="deltake"][data-id="0"]'); await until('Nicht verworfen', takes, t => t === '1'); await undo(); await until('Nicht zurück', takes, t => t === '0,1');
+  await cut(); await page.click('[data-a="et"][data-id="ton"]'); await page.setInputFiles('#mfile', tune); await until('Musik nicht gemerkt', () => read('posts', id), p => p.edit?.mus?.name === 'Ruhig.wav');
+  await page.reload(); await cut(); await page.waitForFunction(() => X.music?.buf?.duration > 1); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="nomusic"]'); await until('Musik noch da', () => read('posts', id), p => !p.edit.mus); await undo(); await until('Musik nicht zurück', () => read('posts', id), p => p.edit.mus); await page.waitForFunction(() => X.music?.buf);
+  // In einem anderen Post steht sie zum Antippen bereit
+  assert.equal(await page.evaluate(id => { const was = S.id; S.id = 'x'; const n = Musik.old(0); S.id = was; return n?.p === id && n.name }, id), 'Ruhig.wav');
+  // Dasselbe im Video ohne Kamera
+  await page.evaluate(() => FA.fopen()); await page.click('.film [data-a="ftab"][data-id="ton"]'); await page.setInputFiles('#fmusic', tune); await until('Musik im Video ohne Kamera nicht gemerkt', () => read('posts', id), p => p.film?.mus); await page.reload(); await stage('schnitt'); await page.waitForFunction(() => F.music?.buf);
+  const { edit, film } = await read('posts', id); assert.ok(stock(id).zusatz[edit.mus.f] && stock(id).zusatz[film.mus.f]);
   await page.evaluate(id => { go('heute'); del('posts', id) }, id); await page.goto(back);
 });
 

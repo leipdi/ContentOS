@@ -35,6 +35,8 @@ Das konnte bisher niemand prüfen:
 ### 3. Desktop-App abrunden
 
 - [ ] Auf einem echten Windows-PC ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
+- [x] Aufnahme: Uhr, Leertaste, Ansehen, einzeln Verwerfen, Kamera und Mikrofon wählen, Tonpegel, langer Text läuft mit
+- [x] Musik im Schnitt und im Video ohne Kamera bleibt gespeichert und lässt sich wiederverwenden
 - [x] Mac-Version zum Herunterladen, eine Datei für Apple-Chips und Intel
 - [ ] Auf einem echten Mac ausprobieren: Freigabe beim ersten Start, Kamera, Export, Claude-Knöpfe
 - [ ] Mac-Version ohne Umweg beim ersten Start öffnen (braucht ein Apple-Entwicklerkonto, 99 Dollar im Jahr)

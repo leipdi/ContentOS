@@ -61,14 +61,14 @@ const FP={
   <label class="f">Hintergrund<select data-ff="back"><option value="">Wie im Projekt</option>${fOpt(Motion.BACKS,f.back)}</select></label>
   <p class="small sub">Farben und Schrift kommen aus deinem Projekt.</p>`,
  ton:f=>`<h3>Deine Stimme</h3>${F.rec?`<p role="status">Aufnahme läuft. Sprich zu den Szenen, das Video läuft mit.</p><div><button class="acc" data-a="fvoice">Stopp</button></div>`:F.voice?`<p>Aufgenommen, ${nf(F.voice.buf.duration,1)} Sekunden. Das Video dauert ${nf(fLen(),1)} Sekunden.</p><div class="row"><button class="pri" data-a="ffit">Szenen nach der Stimme takten</button><button data-a="fvoice">Neu aufnehmen</button><button class="danger" data-a="fvdel">Entfernen</button></div>`:`<p class="small sub">Das Video läuft mit, während du sprichst. Lies die Texte der Szenen vor. Danach wechselt das Bild auf Wunsch genau zu deinen Sätzen.</p><div><button class="pri" data-a="fvoice">Stimme aufnehmen</button></div>`}
-  <h3>Musik</h3><label class="f">Musik dazu<input type="file" id="fmusic" accept="audio/*"></label>${F.music?`<p class="small">${esc(F.music.name)} <button data-a="fnomusic">Entfernen</button></p>`:""}<label class="f rg"><span>Lautstärke der Musik<output>${Math.round((f.vol??.25)*100)} %</output></span><input type="range" data-ff="vol" min="0" max="1" step="0.01" value="${f.vol??.25}"></label><p class="small sub">Nutze nur Musik, die du verwenden darfst. Die Datei wird nicht gespeichert, wähl sie nach einem Neustart noch einmal aus.</p>
+  <h3>Musik</h3>${f.mus?Musik.row(f.mus,F.music,"fnomusic"):Musik.pick("fmusic","foldmusic")}<label class="f rg"><span>Lautstärke der Musik<output>${Math.round((f.vol??.25)*100)} %</output></span><input type="range" data-ff="vol" min="0" max="1" step="0.01" value="${f.vol??.25}"></label><p class="small sub">Nutze nur Musik, die du verwenden darfst.</p>
   <h3>Geräusche</h3><label class="row nowrap ck"><input type="checkbox" data-ff="mute"${f.mute?"":" checked"}> Geräusche bei den Grafiken</label>`};
 const filmUI=p=>`<div class="ed film"><div class="edp"><div class="row"><div class="seg tabs" role="group" aria-label="Werkzeuge">${[["szene","Szene"],["look","Look"],["ton","Ton"]].map(([k,n])=>`<button data-a="ftab" data-id="${k}" aria-pressed="${F.tab===k}">${n}</button>`).join("")}</div><button class="ai" data-a="fai">Claude baut es neu</button></div><div class="stack" id="fp-">${FP[F.tab](p.film)}</div></div>
  <div class="edv"><canvas id="fv" role="img" aria-label="Vorschau des Videos"></canvas></div>
  <div class="edt"><div class="row trans"><button class="icon" data-a="fplay" id="fpb" aria-label="Abspielen">${icon("M7 5l12 7-12 7z")}</button><span class="num" id="ftc"></span><button class="icon" data-a="fundo" aria-label="Rückgängig">${icon("M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3",20)}</button><button class="icon" data-a="fredo" aria-label="Wiederholen">${icon("M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h3",20)}</button><span class="grow"></span><details class="menu up"><summary>Mehr</summary><div class="pop"><button data-a="fauto">Neu aus dem Skript bauen</button><button data-a="fall">In 9:16, 1:1 und 16:9 speichern</button><button data-a="fclose">Doch ein Video schneiden</button></div></details><button class="pri" data-a="fsave" id="frb">Video speichern</button></div><progress id="frp" max="1" value="0" hidden></progress><input type="range" id="fseek" min="0" step="0.01" aria-label="Stelle im Video"><div class="fstrip" id="fstrip" role="group" aria-label="Szenen"></div></div></div>`;
 
 /* ---------- Zeichnen ---------- */
-function fDraw(){if(!$("#fv"))return;fPanel();fStrip();fPaint()}
+function fDraw(){if(!$("#fv"))return;Musik.sync(F,film().mus,fDraw);fPanel();fStrip();fPaint()}
 function fPanel(){const b=$("#fp-"),y=$(".film .edp");if(!b)return;const top=y.scrollTop;b.innerHTML=FP[F.tab](film());y.scrollTop=top;$$('.film [data-a="ftab"]').forEach(x=>x.setAttribute("aria-pressed",x.dataset.id===F.tab));if($("canvas[data-g]",b))drawGal()}
 function fPaint(){
  const cv=$("#fv"),f=film();if(!cv||!f)return;const[W,H]=Motion.FORMATS[f.format],k=.5,T=fLen();if(cv.width!==W*k||cv.height!==H*k){cv.width=W*k;cv.height=H*k}
@@ -153,7 +153,7 @@ const FA={
  ffmt:k=>fChange(f=>f.format=k),ffeel:k=>fChange(f=>f.feel=k),ftrans:k=>{fPause();fChange(f=>f.trans=k);const L=Film.plan(film().scenes);if(L[1]){F.t=Math.max(0,L[1].at-.6);fPlay()}},
  fvoice:()=>fVoice(),ffit:()=>{fPause();const f=film(),b=F.voice.buf,runs=Cut.speech({db:Cut.loud(b),dur:b.duration}),S=Film.sync(f.scenes,Cut.align(f.scenes.map(Film.spoken).join(" "),runs)),T=b.duration+.3;
   if(S){fChange(f=>f.scenes=S);F.t=0;fPaint();return toast("Jede Szene beginnt jetzt etwa mit ihrem Satz","Rückgängig",filmBack())}
-  fChange(f=>f.scenes=Film.fit(f.scenes,T));toast(Math.abs(fLen()-T)<.5?"Szenen angepasst":"So weit es geht angepasst. Jede Szene braucht mindestens eine Sekunde.","Rückgängig",filmBack())},fvdel:()=>{fPause();idb.del("v-"+S.id);F.voice=null;fPanel()},fnomusic:()=>{fPause();F.music=null;fPanel()},
+  fChange(f=>f.scenes=Film.fit(f.scenes,T));toast(Math.abs(fLen()-T)<.5?"Szenen angepasst":"So weit es geht angepasst. Jede Szene braucht mindestens eine Sekunde.","Rückgängig",filmBack())},fvdel:()=>{fPause();idb.del("v-"+S.id);F.voice=null;fPanel()},foldmusic:i=>{fPause();const m=Musik.old(i);fChange(f=>f.mus=m)},fnomusic:()=>{fPause();fChange(f=>{delete f.mus});toast("Musik entfernt","Rückgängig",filmBack())},
  fsave:()=>fSave([film().format]),fall:()=>fSave(["9:16","1:1","16:9"])};
 
 /* ---------- Einhängen in den Schritt „Schnitt“ ---------- */
@@ -175,7 +175,7 @@ document.addEventListener("change",async e=>{const t=e.target,d=t.dataset;if(!fO
  if(d.fs==="tpl")return fChange(()=>{const s=fSel(),n=demoSpec(t.value),old=s.v;s.tpl=t.value;s.v=Object.fromEntries(GFX[t.value].fields.map(([k,,ty])=>[k,ty.startsWith("select")?n[k]:old[k]||n[k]||""]));delete s.snd;fGo(s.id)});
  if(d.fs&&d.fs!=="d"){if(d.fs==="snd")Sfx.play(t.value,.4);return fChange(()=>{const s=fSel();if(t.value||d.fs==="snd")s[d.fs]=t.value;else delete s[d.fs];fGo(s.id)})}
  if(d.ff==="back")return fChange(f=>f.back=t.value);if(d.ff==="mute")return fChange(f=>f.mute=!t.checked);
- if(t.id==="fmusic"&&t.files[0]){fPause();try{F.music={name:t.files[0].name,buf:await readAudio(t.files[0])};fPanel()}catch{oops("Diese Musikdatei kann nicht gelesen werden. Nimm MP3 oder WAV.")}}});
+ if(t.id==="fmusic"&&t.files[0]){fPause();const id=S.id,m=await Musik.add(id,t.files[0]);if(m&&S.id===id&&fOn())fChange(f=>f.mus=m)}});
 document.addEventListener("click",e=>{if(e.target.id==="fv")fPlay()});
 // Szenen in der Leiste umsortieren
 let fDrag=null;

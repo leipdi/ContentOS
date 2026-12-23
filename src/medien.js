@@ -7,16 +7,16 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { DataError, okId, retry, write } from './store.js';
 
-const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/x-m4v': 'mp4', 'video/webm': 'webm', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' }, TYPE = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4a: 'audio/mp4', ogg: 'audio/ogg', bin: 'application/octet-stream' };
-const FILE = /^[a-z0-9]+\.(mp4|mov|webm|m4a|ogg|bin)$/, DAY = 864e5;
+const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/x-m4v': 'mp4', 'video/webm': 'webm', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/aac': 'aac', 'audio/x-m4a': 'm4a' }, TYPE = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4a: 'audio/mp4', ogg: 'audio/ogg', mp3: 'audio/mpeg', wav: 'audio/wav', flac: 'audio/flac', aac: 'audio/aac', bin: 'application/octet-stream' };
+const FILE = /^[a-z0-9]+\.(mp4|mov|webm|m4a|ogg|mp3|wav|flac|aac|bin)$/, DAY = 864e5;
 const bad = m => { throw new DataError('invalid_argument', m) };
 const plainType = t => String(t || '').split(';')[0].trim();
 export const typeOf = f => TYPE[f.split('.').at(-1)];
 
-// Alle Dateien einer Liste. zusatz sind eigene Clips, die im Schnitt über der Stimme liegen
+// Alle Dateien einer Liste. zusatz sind eigene Clips, die im Schnitt über der Stimme liegen, und Musik
 const files = l => [...Object.values(l.takes || {}), ...Object.values(l.zusatz || {}), l.stimme, l.fertig, l.offen].filter(Boolean).map(x => x.file);
-// Aus welchen anderen Posts ein Schnitt Dateien benutzt
-export const usesOf = e => [e?.from, ...(e?.br || []).map(b => b.p)].filter(Boolean);
+// Aus welchen anderen Posts ein Post Dateien benutzt
+export const usesOf = p => [p?.edit?.from, ...(p?.edit?.br || []).map(b => b.p), p?.edit?.mus?.p, p?.film?.mus?.p].filter(Boolean);
 
 export class Medien {
   constructor(dir) { this.dir = path.join(dir, 'aufnahmen'); this.bin = path.join(dir, 'papierkorb'); this.posts = path.join(dir, 'posts'); this.turns = new Map(); mkdirSync(this.dir, { recursive: true }) }
@@ -74,7 +74,7 @@ export class Medien {
   }
   async restored(id, uses = []) { for (const x of new Set([id, ...uses])) { if (!x || !okId(x) || existsSync(this.at(x))) continue; const f = await this.found('medien_' + x); if (f) await retry(() => fs.rename(path.join(this.bin, f), this.at(x))).catch(e => console.error(`Aufnahmen nicht zurückgeholt: ${x} (${e.code})`)) } }
   // Im Zweifel gilt eine Aufnahme als gebraucht
-  async used(id) { for (const f of await fs.readdir(this.posts)) if (f.endsWith('.json')) try { const t = await fs.readFile(path.join(this.posts, f), 'utf8'); if (t.includes(`"${id}"`) && usesOf(JSON.parse(t).edit).includes(id)) return true } catch (e) { if (e.code !== 'ENOENT') return true } return false }
+  async used(id) { for (const f of await fs.readdir(this.posts)) if (f.endsWith('.json')) try { const t = await fs.readFile(path.join(this.posts, f), 'utf8'); if (t.includes(`"${id}"`) && usesOf(JSON.parse(t)).includes(id)) return true } catch (e) { if (e.code !== 'ENOENT') return true } return false }
 
   /* ---- Platz ---- */
   async sizes(dir) { let n = 0; for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) n += e.isDirectory() ? await this.sizes(path.join(dir, e.name)) : (await fs.stat(path.join(dir, e.name)).catch(() => null))?.size || 0; return n }

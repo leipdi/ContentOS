@@ -168,7 +168,7 @@ const posts=(id=S.pid)=>Object.values(S.posts).filter(p=>p.project===id);
 const byDate=(a,b)=>((a.date||"9")+(a.time||"")).localeCompare((b.date||"9")+(b.time||""));
 const formats=()=>[...FMT.filter(f=>!(P()?.fmtOff||[]).includes(f.id)),...Object.values(S.formats).filter(f=>f.project===S.pid).map(f=>({...f,own:true,b:f.b.map(x=>[x.k,x.s,x.h])}))];
 const fmtOf=id=>formats().find(f=>f.id===id)||FMT.find(f=>f.id===id),mkBeats=f=>f.b.map(([k,s,h])=>({k,s,h,x:""})),isKar=p=>!!fmtOf(p.format)?.kar;
-const secs=n=>n>=60?`${Math.floor(n/60)}:${p2(Math.round(n%60))} Min.`:`${Math.round(n)} Sek.`,total=f=>f.b.reduce((a,b)=>a+Number(b[1]||0),0);
+const secs=n=>(n=Math.round(n))>=60?`${Math.floor(n/60)}:${p2(n%60)} Min.`:`${n} Sek.`,total=f=>f.b.reduce((a,b)=>a+Number(b[1]||0),0);
 function nextFree(p=P()){const days=p.days?.length?p.days:[1,3,5],used=new Set(posts(p.id).map(x=>x.date));for(let i=1;i<120;i++){const d=add(new Date,i);if(days.includes(d.getDay())&&!used.has(iso(d)))return iso(d)}return iso(add(new Date,1))}
 function newPost(o={}){const p=S.projects[o.project]||P();return{id:uid(),project:p.id,title:"",status:"idee",pillar:p.pillars?.[0]?.n||"",format:"",channels:[...(p.channels||[])],date:null,time:p.time||"18:00",hook:"",beats:[],shots:[],caption:"",tags:"",metrics:{},created:Date.now(),...o}}
 const live=(id=S.pid)=>posts(id).filter(p=>p.status==="live"&&p.date);

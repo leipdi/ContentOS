@@ -42,6 +42,7 @@ test('Eigene Clips im Schnitt: einzeln dazu und weg, bleiben für kurze Videos l
   const { store, call, up, has, bin } = await setup(t), take = await up('p', 'take'), a = await up('p', 'hof', '', 'video/quicktime'), b = await up('p', 'baum'); assert.match(a, /\.mov$/);
   await call('PUT', '/p', { takes: { 0: { file: take } } }); await call('PUT', '/p', { zusatz: { [a]: { name: 'Hof.mov', len: 3 } } }); let l = (await call('PUT', '/p', { zusatz: { [b]: { name: 'Baum.mp4' } } })).d;
   assert.deepEqual(Object.keys(l.zusatz), [a, b]); assert.equal(l.zusatz[a].name, 'Hof.mov'); assert.ok(l.takes[0]); await call('PUT', '/p', { zusatz: { [b]: null } }); assert.ok(has('p', a) && !has('p', b)); assert.equal(bin().length, 1);
+  const m = await up('p', 'musik', '', 'audio/mpeg'); assert.match(m, /\.mp3$/); await call('PUT', '/p', { zusatz: { [m]: { name: 'Ruhig.mp3' } } }); await call('PUT', '/p', { zusatz: { [m]: null } });
   await call('PUT', '/p', { zusatz: { [b]: { name: 'Baum.mp4' } } }); assert.ok(has('p', b), 'Rückgängig holt die Datei zurück'); assert.equal((await call('PUT', '/p', { zusatz: { '../x.mp4': {} } })).code, 400);
   await store.set('posts', 'p', { title: 'Lang' }); await store.set('posts', 'k', { title: 'Kurz', edit: { br: [{ id: '1', f: a, p: 'p' }] } }); await store.del('posts', 'p'); assert.ok(has('p', a)); await store.del('posts', 'k'); assert.ok(!has('p', a));
 });

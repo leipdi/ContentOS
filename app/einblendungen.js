@@ -20,7 +20,7 @@ const Covers = (() => {
       for (const b of list) if (!map.has(key(b))) try { map.set(key(b), await fetchOne(b, p.id)) } catch (e) { console.warn('Clip fehlt:', b.name, e); map.set(key(b), { fehlt: true }) }
       if (X.id !== p.id || X.bm !== map) return; X.env = null; if ($('#ev') && !X.play) edDraw();
       // Nichts wegräumen, was irgendein Schnitt noch benutzt, auch der eines kurzen Videos
-      const used = new Set(Object.values(S.posts).flatMap(q => (q.edit?.br || []).map(b => b.f))); X.br.forEach(b => used.add(b.f)); await Medien.tidyClips(p.id, used).catch(() => {});
+      const used = new Set(Object.values(S.posts).flatMap(q => [...(q.edit?.br || []).map(b => b.f), q.edit?.mus?.f, q.film?.mus?.f])); X.br.forEach(b => used.add(b.f)); used.add(X.mus?.f); await Medien.tidyClips(p.id, used).catch(() => {});
     })();
   }
   // Vor dem Speichern: alles geladen? Liefert, wie viele Dateien auf diesem Gerät fehlen
