@@ -40,6 +40,8 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `app/shared.js`, `app/edit.js` und `app/merge.js` nutzen Oberfläche und Server gemeinsam (`src/shared.js` lädt sie). Dort keine Browser-Funktionen verwenden.
 - Ein Schnitt ist Text und Zahlen, nie ein verändertes Video. Neue Schnittfunktionen gehören zuerst in `edit.js`, dann in Oberfläche und MCP.
 - `app/einblendungen.js` ist der Reiter „Clips“ im Schnitt: eigene Videos und Bilder über der Stimme (`edit.br`). Wo sie liegen, rechnet `Edit.cover` aus, gezeichnet wird in `cut.js`. Die Videos werden nach `aufnahmen/<Post>/` kopiert und stehen dort unter `zusatz` in der Liste.
+- `edit.ord` ist die Reihenfolge im Schnitt: Blockanfänge in Abspielreihenfolge, fehlt sie, gilt die Aufnahme. `X.segs` und `X.words` bleiben immer in der Reihenfolge der Aufnahme, `Edit.plan(segs, ord)` rechnet um.
+- `app/gesicht.js` sucht das Gesicht mit den Zahlen aus `app/gesicht/merkmale.bin` (pico, MIT) und legt seinen Weg in `edit.face` ab. `Edit.follow` macht daraus eine ruhige Fahrt.
 - `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
 - `src/tiktok.js` spricht mit TikTok, `app/tiktok.js` ist die Oberfläche dazu, beides pro Projekt. Geprüft gegen `test/falsches-tiktok.js`. Es gibt bewusst kein direktes Veröffentlichen, nur Entwürfe.
 - `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.

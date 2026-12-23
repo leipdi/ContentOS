@@ -288,6 +288,15 @@ test('Eigene Clips: liegen über der Stimme, rücken auf Schnitte, überlappen n
   const k = Edit.clip(e, 0, 2, { id: () => 'n', from: 'lang', hook: '' }); assert.deepEqual([k.br.length, k.br[0].p], [1, 'lang']);
 });
 
+test('Gesicht im Bild halten: ruhig in der Mitte, weiche Fahrt bei Bewegung, Sprung beim Schnitt, einzelne Fehlgriffe zählen nicht', async () => {
+  const { Edit } = await import('../src/shared.js'), path = f => Array.from({ length: 41 }, (_, i) => [i / 4, f(i / 4), .4]).flat(), at = (K, t) => Edit.aim(K, t)[0];
+  assert.equal(Edit.follow(path(t => .5 + Math.sin(t * 9) * .03), 0, 10).length, 1, 'kleines Wackeln bewegt nichts');
+  assert.equal(Edit.follow(path(t => t === 5 ? .95 : .5), 0, 10).length, 1, 'ein Ausreißer bewegt nichts');
+  const K = Edit.follow(path(t => t < 5 ? .3 : .7), 0, 10); assert.equal(at(K, 4), .3); assert.equal(at(K, 6), .7); assert.ok(at(K, 5) > .3 && at(K, 5) < .7);
+  for (let t = 0, l = .3; t < 10; t += 1 / 30) { const x = at(K, t); assert.ok(x >= l - 1e-9 && x - l < .05, 'keine Sprünge im Stück'); l = x }
+  assert.equal(at(Edit.follow(path(t => t < 5 ? .3 : .7), 7, 9), 7), .7, 'ein neues Stück beginnt gleich richtig'); assert.equal(at(Edit.follow([], 0, 1), .5), .5);
+});
+
 test('Reihenfolge: Sätze nach vorn, Zeilen tauschen, Clips tauschen, Kürzungen und Untertitel wandern mit', async () => {
   const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), txt = 'Hallo zusammen. Heute geht es los. Der Trick ist einfach. Danke dir.'.split(' ');
   const words = txt.map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), ed = () => ({ words, segs: [{ s: 0, a: 0, b: 12.5, on: true }], cuts: [], ov: [], E: {} });

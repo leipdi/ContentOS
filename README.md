@@ -91,6 +91,10 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Eigene Clips über der Stimme.** Markier im Text ein paar Wörter und leg ein Video oder Bild darüber. Es füllt das ganze Bild, steht vollständig mit unscharfem Rand da oder liegt oben, während du darunter weitersprichst. Stimme und Untertitel laufen weiter, der Ton des Clips lässt sich dazumischen. Claude verschiebt und kürzt sie auf Zuruf.
 
+**Sätze und Clips verschieben.** Markier den stärksten Satz und setz ihn mit einem Klick an den Anfang, oder schieb ihn zeilenweise hoch und runter. Untertitel, Grafiken und Clips wandern mit. Auch Claude kann umstellen.
+
+**Gesicht im Bild halten.** Wird aus einem Quervideo ein Hochvideo, folgt der Ausschnitt auf Wunsch deinem Gesicht: ruhig, solange du dich wenig bewegst, sonst mit einer weichen Fahrt. Die Suche läuft auf deinem Computer, nichts wird hochgeladen.
+
 **Sieben Looks**, zwölf Arten Untertitel, Farbstimmungen, Zooms, sechs Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere. Jeder Clip mit Sprache kommt gleich laut heraus, so laut wie bei den Plattformen üblich.
 
 **Merkt sich deine Namen.** Hat die Spracherkennung einen Namen oder ein Fachwort falsch verstanden, berichtigst du es einmal per Doppelklick und tippst auf „Immer so schreiben“. Ab dann stimmt es in jedem Video des Projekts.
@@ -169,6 +173,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | Ordner | Inhalt |
 | --- | --- |
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
+| `app/gesicht.js` | Findet das Gesicht in der Aufnahme |
 | `app/edit.js` | Schnittregeln, gemeinsam für Oberfläche und Claude |
 | `app/merge.js` | Führt gleichzeitige Änderungen zusammen, gemeinsam für Oberfläche und Server |
 | `app/cut.js`, `app/demux.js` | Bild, Ton und Export |
@@ -216,6 +221,10 @@ npm run build    # Installer bauen, liegt danach in desktop/fertig
 Veröffentlichen: Version in `package.json` erhöhen, nach `main` bringen, dann auf GitHub unter [Releases](https://github.com/leipdi/ContentOS/releases/new) eine Veröffentlichung mit einer Marke wie `v5.1.0` anlegen. GitHub baut und prüft die Dateien für Windows und Mac und hängt sie nach ein paar Minuten an.
 
 Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine persönliche Nutzung gedacht. Wenn du ContentOS anderen anbieten willst, brauchen die einen eigenen Zugang oder du einen API-Schlüssel.
+
+## Fremde Teile
+
+Die Gesichtserkennung nutzt den Merkmalsbaum von [pico](https://github.com/nenadmarkus/pico) (Nenad Markuš, MIT-Lizenz, siehe `app/gesicht/LIZENZ.txt`).
 
 ## Marken
 

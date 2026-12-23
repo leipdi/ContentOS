@@ -131,6 +131,16 @@ function moveCovers(e,list,log){for(const x of list||[]){const b=e.br.find(b=>b.
   b.d=Math.min(BMAX,Math.max(.5,b.d),b.kind==="video"&&b.len?Math.max(.5,b.len-(b.a||0)):BMAX);
   if(x.how){if(HOW[x.how])b.how=x.how;else log.push(`Darstellung "${x.how}" gibt es nicht. Möglich: ${Object.keys(HOW).join(", ")}`)}}
  e.br.sort((a,b)=>a.s-b.s||a.t-b.t)}
+/* ---------- Ausschnitt folgt dem Gesicht ----------
+   path: [t,x,y,…] im Original, Werte 0 bis 1. Für ein Stück von a bis b entsteht daraus eine ruhige Kamerafahrt: [[t,x,y],…].
+   Sie steht still, solange das Gesicht in der Mitte bleibt, fährt sonst weich nach und springt bei jedem Schnitt gleich an die richtige Stelle */
+function follow(path,a,b,see=.32){const P=[];for(let i=0;i<path.length;i+=3)P.push([path[i],path[i+1],path[i+2]]);if(!P.length)return[[a,.5,.5]];
+ const mid=(t0,t1)=>{let L=P.filter(p=>p[0]>=t0-.13&&p[0]<=t1);if(!L.length)L=[P.reduce((m,p)=>Math.abs(p[0]-t0)<Math.abs(m[0]-t0)?p:m)];const m=k=>L.map(p=>p[k]).sort((x,y)=>x-y)[L.length>>1];return[m(1),m(2)]};
+ const room=see*.16,K=[];let[x,y]=mid(a,Math.min(b,a+.8)),free=a;K.push([a,x,y]);
+ for(const p of P){if(p[0]<free||p[0]<=a||p[0]>=b)continue;if(Math.abs(p[1]-x)<=room&&Math.abs(p[2]-y)<=.12)continue;const n=mid(p[0]+.25,Math.min(b,p[0]+1));if(Math.abs(n[0]-x)<=room*.6&&Math.abs(n[1]-y)<=.08)continue;
+  const t0=Math.max(a,free,p[0]-.3),t1=t0+.6;K.push([t0,x,y]);[x,y]=n;K.push([t1,x,y]);free=t1}
+ return K}
+function aim(K,t){let i=K.length-1;while(i>0&&K[i][0]>t)i--;const p=K[i],n=K[i+1];if(!n||n[0]-p[0]<.001)return[p[1],p[2]];let q=Math.min(1,Math.max(0,(t-p[0])/(n[0]-p[0])));q=q*q*(3-2*q);return[p[1]+(n[1]-p[1])*q,p[2]+(n[2]-p[2])*q]}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
 /* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
 // Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
@@ -200,5 +210,5 @@ function spell(words, rules) {
 }
 // Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
 const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
-return{HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();
