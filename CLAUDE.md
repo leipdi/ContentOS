@@ -44,7 +44,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.
 - `app/einstellungen.js` ist die Ansicht „Einstellungen“: ein Bereich zur Zeit, jeder mit Adresse (`#mehr-konto`). Ein Kanal mit eigener Anmeldung kommt in `CONNECT` dazu und liefert `panel()` und `alarm()`.
 - `src/neues.js` fragt GitHub nach der neuesten Version, installiert nichts. Tests setzen `CONTENTOS_NEU=aus`.
-- `handy/` ist die Handyseite: statisch, ohne Server, spricht direkt mit Supabase. `handy/bauen.mjs` stellt sie zusammen und nimmt `app/shared.js` und `app/merge.js` mit. Sie wird nur von Hand über den Ablauf „Handyseite“ veröffentlicht.
+- `handy/` ist die Handyseite: statisch, ohne Server, spricht direkt mit Supabase. `handy/bauen.mjs` stellt sie zusammen und nimmt Logos, Schrift, `shared.js` und `merge.js` aus `app/` mit. Farben stehen doppelt in `handy.css`, bei Änderungen am Design mitziehen. Sie wird nur von Hand über den Ablauf „Handyseite“ veröffentlicht.
 - `desktop/main.js` ist die Hülle für die App unter Windows und auf dem Mac: Fenster, Menü, Rechte, Downloads. Sie startet denselben Server aus `src/`. `bauen.mjs` beschreibt den Installer, `test/desktop.mjs` prüft ihn auf GitHub („Desktop-App“).
 
 ## Stolperfallen
