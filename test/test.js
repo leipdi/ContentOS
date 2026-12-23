@@ -155,14 +155,14 @@ test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   Edit.setWords(e, 0, 2, true); assert.equal(e.segs.filter(g => g.on).length, 1, 'nach dem Zurückholen wieder ein Stück'); assert.ok([0, 1, 2].every(i => Edit.kept(e.segs, e.words[i])));
   const r = Edit.direct(e, { remove: [[0, 2], [90, 95]], strong: [5], style: 'kino', graphics: [{ at: 5, tpl: 'zahl', v: { num: '30', unit: 'Tage' } }, { at: 6, tpl: 'hook', v: {} }, { at: 1, tpl: 'zahl', v: {} }, { at: 9, tpl: 'bild', v: {} }, { at: 9, tpl: 'gibtsnicht', v: {} }] }, { GFX, STYLES, id });
   assert.equal(r.edit.ov.length, 1); assert.equal(r.log.length, 5); assert.equal(r.edit.E.capStyle, 'fein'); assert.equal(e.ov.length, 0, 'Original bleibt unberührt'); assert.match(Edit.transcript(r.edit), /~Ich\[0\] habe,\[1\] äh,\[2\]~ ich\[3\]/);
+  assert.equal(Edit.direct(e, { turn: 'schwenk' }, { GFX, STYLES, id }).edit.E.turn, 'schwenk'); const bad = Edit.direct(e, { turn: 'salto' }, { GFX, STYLES, id }); assert.ok(!bad.edit.E?.turn); assert.match(bad.log[0], /salto/);
   const all = Edit.direct(e, { remove: [[0, e.words.length - 1]] }, { GFX, STYLES, id }); assert.ok(all.edit.segs.some(g => g.on), 'nie alles löschen');
 });
 test('MCP: Schnitt lesen und ändern', async () => {
   const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'leer', { project: 'p', title: 'L' }); assert.match((await call(s, 'get_edit', { id: 'leer' })).fehler, /noch keinen Schnitt/);
   const words = 'Das dauert nur fünf Minuten am Tag.'.split(' ').map((w, i) => ({ w, s: 0, a: i, b: i + .8 })); await s.set('posts', 'a', { project: 'p', title: 'A', edit: { files: [['x.mp4', 1]], segs: [{ s: 0, a: 0, b: 8, on: true }], cuts: [], ov: [], words, E: {}, heard: true, rev: '1' } });
   const g = await call(s, 'get_edit', { id: 'a' }); assert.match(g.transkript, /fünf\[3\]/); assert.ok(g.vorlagen.some(x => x.startsWith('zahl')) && !g.vorlagen.some(x => x.startsWith('bild')));
-  const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3,assert.equal(Edit.direct(e, { turn: 'schwenk' }, { GFX, STYLES, id }).edit.E.turn, 'schwenk'); const bad = Edit.direct(e, { turn: 'salto' }, { GFX, STYLES, id }); assert.ok(!bad.edit.E?.turn); assert.match(bad.log[0], /salto/);
-  const w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
+  const r = await call(s, 'edit_video', { id: 'a', remove: [[5, 6]], strong: [4], fix: [{ i: 3, w: '5' }], graphics: [{ at: 3, tpl: 'zahl', mode: 'voll', v: { num: '5', unit: 'Minuten' } }] }); assert.ok(r.gespeichert.laenge_sekunden < 7); assert.equal(r.gespeichert.grafiken[0].felder.num, '5');
   const e = (await s.get('posts', 'a')).edit; assert.notEqual(e.rev, '1'); assert.equal(e.words[3].w, '5'); assert.equal(e.words[4].k, 1); assert.match((await call(s, 'edit_video', { id: 'a', graphics: [{ at: 3, tpl: 'zahl', v: { num: 5 } }] })).fehler, /string erwartet/);
   assert.ok(!JSON.stringify((await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, s)).result).includes('"free"'));
 });

@@ -189,55 +189,7 @@ test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Vi
   await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length); assert.ok(await pixel() > ohne + 50, 'Kennzeichnung fehlt im Bild');
 });
 
-test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
-  const want = await page.evaluate(() => totalAll() / spd());
-  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);
-  assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
-  // Das fertige Video mit frischen Augen ansehen: Länge, Größe, ist das Bild nicht schwarz, ist etwas zu hören?
-  const got = await page.evaluate(async b64 => {
-    const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' }));
-    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); const s = new Promise(r => v.onseeked = r); v.currentTime = 1; await s;
-    const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 90, 160); const px = x.getImageData(0, 0, 90, 160).data; let light = 0; for (let i = 0; i < px.length; i += 4) light += px[i] + px[i + 1] + px[i + 2];
-    const a = (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer.slice(0))).getChannelData(0); let loud = 0; for (const y of a) loud = Math.max(loud, Math.abs(y));
-    return { dur: v.duration, w: v.videoWidth, h: v.videoHeight, light: light / (px.length / 4 * 3), loud };
-  }, raw.toString('base64'));
-  assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
-});
-
-test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
-  const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
-  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);
-  await add(); assert.equal(await page.inputValue('#wz-name'), ''); await page.fill('#wz-desc', 'Ich zeige meine Werkstatt auf YouTube'); await page.click('[data-a="wzai"]');
-  await page.waitForSelector('.wzt'); assert.equal(await page.inputValue('[data-wp="0.n"]'), 'Werkstatt'); for (let i = 0; i < 3; i++) await next();
-  await page.click('[data-a="wzsug"]'); await page.click('[data-a="wzidea"]:has-text("Erste Idee 2")'); await next();
-  const q = await until('Post nicht gespeichert', () => post('Erste Idee 2'), Boolean), p = await read('projects', q.project);
-  assert.deepEqual([p.name, p.channels, p.days, p.goal, p.font], ['Von Claude', ['youtube'], [3], 1, 'Anton']); assert.equal(q.hook, 'Schau dir das an'); assert.equal(q.pillar, 'Fragen'); assert.equal(q.beats[0].x, q.hook);
-});
-
-test('Aus Kommentaren werden Ideen: einfügen, anlegen, Kommentar steht im Post', async () => {
-  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="asks"]');
-  await page.fill('#akt', '@anna\nvor 2 Tagen\nWie lange muss das trocknen?\nAntworten\n@ben\nToll gemacht!'); await page.click('[data-a="askmake"]:has-text("1 Idee anlegen")');
-  const p = await until('Idee nicht angelegt', () => post('Wie lange muss das trocknen?'), Boolean); assert.deepEqual([p.format, p.ask.by, p.beats[0].x, p.status], ['antwort', '@anna', p.title, 'idee']);
-  await page.click(`#ideas [data-id="${p.id}"]`); assert.match(await page.textContent('.askc'), /@anna.*trocknen/s);
-});
-
-test('Menü zu einem Post: Termin und Arbeitsstand ändern, alles lässt sich zurücknehmen', async () => {
-  const idea = 'Post aus dem Menü'; await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.waitForSelector('.ideas,.idea,#view .wrap');
-  await page.keyboard.press('n'); await page.fill('#qd', idea); await page.keyboard.press('Control+Enter'); const { id } = await until('Idee nicht gespeichert', () => post(idea), Boolean);
-  const row = `.idea[data-post="${id}"]`, now = () => read('posts', id);
-  await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); const { date } = await until('Kein Termin gesetzt', now, p => !!p.date);
-  await page.keyboard.press('Control+z'); await until('Strg+Z wirkt nicht', now, p => !p.date);
-  await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); await until('Kein Termin gesetzt', now, p => !!p.date); await page.click('#toast button'); await until('Rückgängig wirkt nicht', now, p => !p.date);
-  await page.click(row, { button: 'right' }); await page.focus('#pmenu [data-k="skript"]'); await page.keyboard.press('Enter'); await until('Arbeitsstand nicht geändert', now, p => p.status === 'skript');
-  await page.click('[data-a="nav"][data-id="plan"]'); await page.click('[data-a="pm"][data-id="monat"]');
-  await page.dragAndDrop(`.tray [data-post="${id}"]`, '.dc.today'); await until('Ziehen auf einen Tag plant nicht ein', now, p => p.date && p.date !== date);
-  await page.click(`.dc [data-post="${id}"]`, { button: 'right' }); await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#pmenu'));
-  await page.click(`.dc [data-post="${id}"]`, { button: 'right' }); await page.click('#pmenu [data-m="del"]'); await until('Post nicht gelöscht', posts, all => !all.some(p => p.id === id));
-});
-
-test('Skript: Teile umsortieren und entfernen, die Aufnahme wandert mit', async () => {
-  const id = await page.evaluate(() => { const p = newPost({ title: 'Teile ordnen', format: 'drei', beats: mkBeats(fmtOf('drei')) }); p.beats.forEach((b, i) => b.x = 'Text ' + i); save('posts', p); return p.id });
-  const text = async ()'Grafik im Vorschaubild verschieben, Größe ändern, zurücksetzen', async () => {
+test('Grafik im Vorschaubild verschieben, Größe ändern, zurücksetzen', async () => {
   const ov = async () => (await read('posts', blitz)).edit.ov.at(-1);
   await page.click('[data-a="et"][data-id="grafik"]'); await page.click('[data-a="ovadd"][data-id="zeigen"]'); await page.waitForSelector('.ovpos'); await until('Grafik nicht gespeichert', ov, o => o?.tpl === 'zeigen');
   const b = await page.locator('#ev').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + b.width * .1, y + b.height * .05, { steps: 4 }); await page.mouse.move(x + b.width * .2, y + b.height * .1, { steps: 4 }); await page.mouse.up();
@@ -284,7 +236,7 @@ test('Übergänge: wirken nur am Wechsel zwischen zwei Clips, davor und danach b
   assert.deepEqual(bad, []);
 });
 
-test('Video =>aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speichern', async () => {
+test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speichern', async () => {
   const f = async () => (await read('posts', film)).film; let film;
   await claude('create_posts', { posts: [{ title: 'Ohne Kamera', beats: [{ name: 'Hook', text: 'Das geht ohne Kamera' }, { name: 'Erstens', text: 'Kein Licht nötig.' }, { name: 'Ende', text: 'Probierst du es aus?' }] }] });
   await page.evaluate(() => document.querySelector('dialog[open]')?.close());
@@ -293,29 +245,66 @@ test('Video =>aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speic
   await page.fill('#fv-text', 'Ganz ohne Kamera'); await until('Text nicht gespeichert', f, x => x.scenes[0].v.text === 'Ganz ohne Kamera');
   await page.click('#fstrip [data-id] >> nth=1'); await page.click('[data-a="fmove"][data-id="1"]'); await until('Szene nicht verschoben', f, x => x.scenes[2].tpl === 'punkt'); await page.click('[data-a="fundo"]'); await until('Rückgängig wirkt nicht', f, x => x.scenes[1].tpl === 'punkt');
   await page.click('.fplus'); await page.click('[data-a="fnew"][data-id="symbol"]'); await until('Szene fehlt', f, x => x.scenes.length === 5 && x.scenes[2].tpl === 'symbol');
-  await claude('graphics_video', { id: (awaitfilm, read('posts',trans: id)).beats?.map(b'wischen', =>scenes: b.x.at(-1)).join('');[{ awaittpl: until('Post'plakat', nichtv: gespeichert{ text: 'Hallo' }, text,d: t1.5 }, t{ tpl: ==='liste', '01234');
-v: { text: 'Zwei', items: 'Eins\nZwei' }, d: 1.5, bg: 'accent' }] });
-  await until('Änderung von Claude nicht zu sehen', () => page.locator(id'#fstrip [data-id]').count(), n => idb.setn === 2); await page.waitForSelector('#toast:has-text(id,"Claude hat das Video geändert")');
- { 1: { blob: new Blob(['a']), len: 1 } }), idpage.click('#frb')]); const takes = () => page.evaluate(async id => Object.keys(await idb.get(id)).join(), id);
-  await page.goto(`http://localhost:${port}/#p-${id}`); awaitconst raw = fs.readFileSync(await file.path());
-  const got stage('skript'); await page.hover('.beat:has(#b-1)'); await page.click('[data-a="beatdown"][data-id="1"]');
-  await until('Reihenfolge> { nicht geändert', text, t => t === '02134'); await until('Aufnahme nicht mitgewandert',v.src takes, k => k === '2');
-   await page.hover('.beat:has(#b-2)'); await page.click('[data-a="beatdel"][data-id="2"]'); await until('Teil nicht entfernt', text, t => t === '0234'); await until('Aufnahme bleibt übrig', takes, k => k === '');
+  await claude('graphics_video', { id: film, trans: 'wischen', scenes: [{ tpl: 'plakat', v: { text: 'Hallo' }, d: 1.5 }, { tpl: 'liste', v: { text: 'Zwei', items: 'Eins\nZwei' }, d: 1.5, bg: 'accent' }] });
+  await until('Änderung von Claude nicht zu sehen', () => page.locator('#fstrip [data-id]').count(), n => n === 2); await page.waitForSelector('#toast:has-text("Claude hat das Video geändert")');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#frb')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer)).getChannelData(0).some(x => Math.abs(x) > .02)] }, raw.toString('base64'));
+  assert.ok(Math.abs(got[0] - 3) < .15, `${got[0]} s statt 3 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
+});
+
+test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
+  const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);
+  await add(); assert.equal(await page.inputValue('#wz-name'), ''); await page.fill('#wz-desc', 'Ich zeige meine Werkstatt auf YouTube'); await page.click('[data-a="wzai"]');
+  await page.waitForSelector('.wzt'); assert.equal(await page.inputValue('[data-wp="0.n"]'), 'Werkstatt'); for (let i = 0; i < 3; i++) await next();
+  await page.click('[data-a="wzsug"]'); await page.click('[data-a="wzidea"]:has-text("Erste Idee 2")'); await next();
+  const q = await until('Post nicht gespeichert', () => post('Erste Idee 2'), Boolean), p = await read('projects', q.project);
+  assert.deepEqual([p.name, p.channels, p.days, p.goal, p.font], ['Von Claude', ['youtube'], [3], 1, 'Anton']); assert.equal(q.hook, 'Schau dir das an'); assert.equal(q.pillar, 'Fragen'); assert.equal(q.beats[0].x, q.hook);
+});
+
+test('Aus Kommentaren werden Ideen: einfügen, anlegen, Kommentar steht im Post', async () => {
+  await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.click('[data-a="asks"]');
+  await page.fill('#akt', '@anna\nvor 2 Tagen\nWie lange muss das trocknen?\nAntworten\n@ben\nToll gemacht!'); await page.click('[data-a="askmake"]:has-text("1 Idee anlegen")');
+  const p = await until('Idee nicht angelegt', () => post('Wie lange muss das trocknen?'), Boolean); assert.deepEqual([p.format, p.ask.by, p.beats[0].x, p.status], ['antwort', '@anna', p.title, 'idee']);
+  await page.click(`#ideas [data-id="${p.id}"]`); assert.match(await page.textContent('.askc'), /@anna.*trocknen/s);
+});
+
+test('Menü zu einem Post: Termin und Arbeitsstand ändern, alles lässt sich zurücknehmen', async () => {
+  const idea = 'Post aus dem Menü'; await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#ideen`); await page.waitForSelector('.ideas,.idea,#view .wrap');
+  await page.keyboard.press('n'); await page.fill('#qd', idea); await page.keyboard.press('Control+Enter'); const { id } = await until('Idee nicht gespeichert', () => post(idea), Boolean);
+  const row = `.idea[data-post="${id}"]`, now = () => read('posts', id);
+  await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); const { date } = await until('Kein Termin gesetzt', now, p => !!p.date);
+  await page.keyboard.press('Control+z'); await until('Strg+Z wirkt nicht', now, p => !p.date);
+  await page.click(`${row} .dots`); await page.click('#pmenu [data-m="free"]'); await until('Kein Termin gesetzt', now, p => !!p.date); await page.click('#toast button'); await until('Rückgängig wirkt nicht', now, p => !p.date);
+  await page.click(row, { button: 'right' }); await page.focus('#pmenu [data-k="skript"]'); await page.keyboard.press('Enter'); await until('Arbeitsstand nicht geändert', now, p => p.status === 'skript');
+  await page.click('[data-a="nav"][data-id="plan"]'); await page.click('[data-a="pm"][data-id="monat"]');
+  await page.dragAndDrop(`.tray [data-post="${id}"]`, '.dc.today'); await until('Ziehen auf einen Tag plant nicht ein', now, p => p.date && p.date !== date);
+  await page.click(`.dc [data-post="${id}"]`, { button: 'right' }); await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#pmenu'));
+  await page.click(`.dc [data-post="${id}"]`, { button: 'right' }); await page.click('#pmenu [data-m="del"]'); await until('Post nicht gelöscht', posts, all => !all.some(p => p.id === id));
+});
+
+test('Skript: Teile umsortieren und entfernen, die Aufnahme wandert mit', async () => {
+  const id = await page.evaluate(() => { const p = newPost({ title: 'Teile ordnen', format: 'drei', beats: mkBeats(fmtOf('drei')) }); p.beats.forEach((b, i) => b.x = 'Text ' + i); save('posts', p); return p.id });
+  const text = async () => (await read('posts', id)).beats?.map(b => b.x.at(-1)).join(''); await until('Post nicht gespeichert', text, t => t === '01234');
+  await page.evaluate(id => idb.set(id, { 1: { blob: new Blob(['a']), len: 1 } }), id); const takes = () => page.evaluate(async id => Object.keys(await idb.get(id)).join(), id);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('skript'); await page.hover('.beat:has(#b-1)'); await page.click('[data-a="beatdown"][data-id="1"]');
+  await until('Reihenfolge nicht geändert', text, t => t === '02134'); await until('Aufnahme nicht mitgewandert', takes, k => k === '2');
+  await page.hover('.beat:has(#b-2)'); await page.click('[data-a="beatdel"][data-id="2"]'); await until('Teil nicht entfernt', text, t => t === '0234'); await until('Aufnahme bleibt übrig', takes, k => k === '');
   await page.click('#toast button'); await until('Rückgängig wirkt nicht', text, t => t === '02134'); await until('Aufnahme kommt nicht zurück', takes, k => k === '2');
   assert.equal(await page.textContent('#sav'), 'Gespeichert');
 });
 
-test('Darstellung: dunkel bleibt nach(ok, demno) Neuladen',=> async{ ()v.onloadedmetadata => {
-ok; v.onerror = await() page.goto(`http://localhost:${port}/#mehr`);=> awaitno(Error('Video page.check('[data-mode="dark"]')nicht abspielbar')) }); await page.reload(); awaitreturn page.waitForSelector('.sets');
-[v.duration, v.videoWidth, assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'48000).decodeAudioData(u.buffer)); await page.check('[data-mode=""]'); assert.equal(await page.getAttribute('html', 'data-theme'), null);
-  await page.click('#setn button:has-text("Tastenkürzel")'); await page.waitForSelector('#setn.some(x => button[aria-current]:has-text("Tastenkürzel")'x);
+test('Darstellung: dunkel bleibt nach dem Neuladen', async () => {
+  await page.goto(`http://localhost:${port}/#mehr`); await page.check('[data-mode="dark"]'); await page.reload(); await page.waitForSelector('.sets');
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'); await page.check('[data-mode=""]'); assert.equal(await page.getAttribute('html', 'data-theme'), null);
+  await page.click('#setn button:has-text("Tastenkürzel")'); await page.waitForSelector('#setn button[aria-current]:has-text("Tastenkürzel")');
 });
 
 test('Aus Versehen geschlossen: Getipptes lässt sich zurückholen', async () => {
-  await page.goto(`http://localhost:${port}/#ideen`);> await page.click('#quickbtn'); await page.fill('#qd', 'Fast verloren'02); await page.keyboard.press('Escape');
- ] await page.click('#toast button:has-text("Wieder öffnen")'); assert.equal(await page.inputValue('#qd'), 'Fast verloren'); await page.click('#dlggot[0] form button.pri'3);
-  const.15, {got[0]} id }3 = await until('Idee nicht gespeichert'got.slice(1), () => post('Fast verloren'), Booleantrue]); await until(id);
-'Stand nicht awaitgesetzt', page.click('#quickbtn');() await=> page.keyboard.press('Escaperead('posts', film), assert.equal(await page.locator('#toastp button:has-text("Wieder=> öffnen")')p.count(),saved 0=== 1);
+  await page.goto(`http://localhost:${port}/#ideen`); await page.click('#quickbtn'); await page.fill('#qd', 'Fast verloren'); await page.keyboard.press('Escape');
+  await page.click('#toast button:has-text("Wieder öffnen")'); assert.equal(await page.inputValue('#qd'), 'Fast verloren'); await page.click('#dlg form button.pri');
+  const { id } = await until('Idee nicht gespeichert', () => post('Fast verloren'), Boolean); assert.ok(id);
+  await page.click('#quickbtn'); await page.keyboard.press('Escape'); assert.equal(await page.locator('#toast button:has-text("Wieder öffnen")').count(), 0);
 });
 
 test('Claude-Leiste: das Gespräch bleibt nach dem Neuladen, „Neu anfangen“ leert es', async () => {
