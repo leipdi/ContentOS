@@ -1,5 +1,7 @@
 // Navigation, Aktionen, Ereignisse, Start
-function render(){if(!S.ready)return;stopAnim();const v=$("#view");$("#botbtn").hidden=!canBot();if(BOT.open)drawBot();if(!projs().length||S.wiz){theme();shell();document.body.classList.remove("instudio");v.innerHTML=V.start();after.start();return}if(!P())S.pid=projs()[0].id;theme();if(!V[S.view])S.view="heute";document.body.classList.toggle("instudio",S.view==="post");shell();v.innerHTML=V[S.view]();after[S.view]?.();drawArt()}
+function render(){if(!S.ready)return;stopAnim();const v=$("#view");$("#botbtn").hidden=!canBot();if(BOT.open)drawBot();if(!projs().length||S.wiz){theme();shell();document.body.classList.remove("instudio");v.innerHTML=V.start();after.start();return}if(!P())S.pid=projs()[0].id;theme();if(!V[S.view])S.view="heute";document.body.classList.toggle("instudio",S.view==="post");shell();v.innerHTML=V[S.view]();after[S.view]?.();drawArt();showTab()}
+// Reicht der Platz nicht für alle Reiter, bleibt der gewählte sichtbar
+function showTab(){for(const t of $$(".tabs")){const b=$("[aria-pressed=true]",t);if(b&&t.scrollWidth>t.clientWidth)t.scrollLeft=b.offsetLeft-t.offsetLeft-(t.clientWidth-b.offsetWidth)/2}}
 // Während der Einrichtung gibt es keine Leiste und keine Tastenkürzel
 const inSetup=()=>!projs().length||!!S.wiz;
 const go=(v,force)=>{if(location.hash.slice(1)===v){if(force||S.view!==v){S.view=v;render()}}else location.hash=v};
