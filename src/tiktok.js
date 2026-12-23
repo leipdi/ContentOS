@@ -60,16 +60,20 @@ export class TikTok {
   }
   async finish(q) {
     const p = this.pending.get(q.get('state')); this.pending.delete(q.get('state')); if (!p || Date.now() - p.at > 15 * 6e4) throw new TikTokError('stale');
-    if (!q.get('code')) throw new TikTokError(q.get('error') === 'access_denied' ? 'denied' : 'login', '', quote([(await this.all()).key], q.get('error'), q.get('error_description')));
+    if (!q.get('code')) throw new TikTokError(q.get('error') === 'access_denied' ? 'denied' : 'login', '', quote([(await this.all()).key], q.get('error'), q.get('error_description')) || 'keine Begründung');
     const t = await this.token({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: p.redirect, code_verifier: p.verifier });
     let name = ''; try { name = (await this.call(t.access, 'GET', '/v2/user/info/?fields=open_id,display_name')).user?.display_name || '' } catch {}
     await this.change(a => { a.konten[p.project] = { ...t, name } }); this.problem = null;
   }
   async token(q) {
     const { key, secret } = await this.all(); if (!key) throw new TikTokError('no_app');
-    const d = await this.fetch('/v2/oauth/token/', { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, ...q }) }).then(r => r.json().catch(() => ({})).then(d => { if (r.status >= 500) throw new TikTokError('unavailable'); return d }));
+    // TikTok nennt genau diesen Inhaltstyp. Von selbst würde Node noch „;charset=UTF-8“ anhängen
+    const r = await this.fetch('/v2/oauth/token/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_key: key, client_secret: secret, ...q }).toString() }), d = await r.json().catch(() => null) || {};
+    // Auch ohne verständliche Antwort soll in der Meldung etwas stehen, womit man weiterkommt
+    const err = d.error && typeof d.error === 'object' ? d.error : { code: d.error, message: d.error_description }, said = quote([key, secret, q.code, q.code_verifier, q.refresh_token], err.code, err.message) || `Antwort ${r.status} ohne Begründung`;
+    if (r.status >= 500) throw new TikTokError('unavailable', '', said);
     // Nur invalid_client heißt, dass die Schlüssel falsch sind. invalid_grant ist beim Erneuern eine abgelaufene Anmeldung, beim Anmelden ein abgelehnter Code
-    if (!d.access_token) throw new TikTokError(d.error === 'invalid_client' ? 'bad_app' : d.error === 'invalid_grant' && q.refresh_token ? 'signed_out' : 'login', d.error, quote([key, secret, q.code, q.code_verifier, q.refresh_token], d.error, d.error_description));
+    if (!d.access_token) throw new TikTokError(err.code === 'invalid_client' ? 'bad_app' : err.code === 'invalid_grant' && q.refresh_token ? 'signed_out' : 'exchange', '', said);
     return { id: d.open_id, scopes: String(d.scope || '').split(','), access: d.access_token, until: Date.now() + d.expires_in * 1000, refresh: d.refresh_token };
   }
   // Der Ausweis gilt einen Tag und wird vorher erneuert. Mehrere Anfragen teilen sich eine Erneuerung
@@ -87,7 +91,7 @@ export class TikTok {
     // Bei TikTok abmelden ist höflich, aber nicht nötig: Der Ausweis hier ist danach in jedem Fall weg.
     // Hängt dasselbe Konto noch an einem anderen Projekt, bleibt die Erlaubnis bei TikTok bestehen, sonst wäre auch das getrennt
     const shared = k?.id && Object.keys(konten).some(p => p !== project && konten[p].id === k.id && konten[p].refresh);
-    if (k?.access && !shared) await this.fetch('/v2/oauth/revoke/', { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, token: k.access }) }).catch(() => {});
+    if (k?.access && !shared) await this.fetch('/v2/oauth/revoke/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_key: key, client_secret: secret, token: k.access }).toString() }).catch(() => {});
     await this.change(a => { delete a.konten[project] });
   }
 

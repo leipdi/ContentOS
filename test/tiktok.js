@@ -40,7 +40,8 @@ test('TikTok: Meldungen trennen Format und Antwort von TikTok und verraten keine
   assert.equal(await set(T.key, 'mit-Strich.und~Punkt'), 'bereit', 'ungewohnte Zeichen entscheidet TikTok'); T.leak = true; await login(); let s = await api('');
   assert.equal(s.problem, 'bad_app'); assert.match(s.said, /^invalid_client: Client key or secret is incorrect/); assert.doesNotMatch(s.said, /testschluessel1|mit-Strich/); assert.equal((await api('')).said, '', 'nur einmal melden');
   // „client“ im Text allein heißt nicht, dass die Schlüssel falsch sind
-  assert.equal(await set(`\u200b${T.key}\n`, ` ${T.secret}\u00a0`), 'bereit'); T.reject = { error: 'invalid_grant', error_description: 'Code was issued to another client.' }; await login(); s = await api(''); assert.deepEqual([s.problem, s.said], ['login', 'invalid_grant: Code was issued to another client.']);
+  assert.equal(await set(`\u200b${T.key}\n`, ` ${T.secret}\u00a0`), 'bereit'); T.reject = { error: 'invalid_grant', error_description: 'Code was issued to another client.' }; await login(); s = await api(''); assert.deepEqual([s.problem, s.said], ['exchange', 'invalid_grant: Code was issued to another client.']);
+  T.reject = 'leer'; await login(); assert.equal((await api('')).said, 'Antwort 200 ohne Begründung');
   T.reject = null; assert.match(await login(), /ist verbunden/);
 });
 test('TikTok: Zahlen über mehrere Seiten, Ausweis wird erneuert, abgelaufene Anmeldung wird gemeldet', async t => {
