@@ -202,6 +202,19 @@ test('Kooperationen: Kennzeichnung in Text und Video, Fristen, Geld', () => {
   Deals.mark(p); assert.deepEqual([p.caption, p.caps.tiktok.text, p.caps.x.text, J(p.caps.youtube)], ['Werbung | Neu', 'Werbung | Kurz', 'Anzeige Kurz', { title: 'Nur Titel' }]); assert.deepEqual(J(Deals.missing(p)), []); assert.deepEqual(J(Deals.missing({ caption: 'Neu' })), []);
   assert.deepEqual(J(Deals.open(pr.deals, '2026-06-01')).map(d => d.id), ['a']); assert.deepEqual(J(Deals.order([...pr.deals, { id: 'x', state: 'fertig' }, { id: 'y', state: 'offen' }])).map(d => d.id), ['a', 'c', 'b', 'y', 'x']); assert.deepEqual(J(Deals.money(pr.deals)), { open: 150, soon: 300, paid: 0 });
 });
+test('Wort nach einer Pause löschen: vom Vorlauf bleibt kein einzelnes Bild stehen', async () => {
+  const { Edit } = await import('../src/shared.js'), w = (t, a, b) => ({ w: t, s: 0, a, b });
+  const e = { words: [w('Fertig.', 0, 1), w('Dreh', 2, 2.3), w('dich,', 2.3, 2.6), w('dreh', 2.65, 2.9), w('dich', 2.9, 3.2)], segs: [{ s: 0, a: 0, b: 1.14, on: true }, { s: 0, a: 1.14, b: 1.88, on: false }, { s: 0, a: 1.88, b: 3.4, on: true }], cuts: [] };
+  Edit.setWords(e, 1, 2, false); const on = e.segs.filter(g => g.on); assert.equal(on.length, 2, JSON.stringify(on)); assert.equal(on[0].b, 1.14); assert.ok(on[1].a > 2.55 && on[1].a <= 2.65);
+  Edit.setWords(e, 1, 2, true); assert.ok(e.words.every(x => Edit.kept(e.segs, x)));
+});
+test('Video aus Grafiken: ein Hook aus zwei Sätzen steht nicht doppelt da', async () => {
+  const { Film, GFX } = await import('../src/shared.js'); let n = 0; const id = () => 'h' + n++, hook = 'Dein Video ist zu dunkel. Und das liegt nicht am Handy.', texts = p => [...Film.auto(p, GFX, id).map(s => s.v.text)];
+  assert.deepEqual(texts({ hook, beats: [{ x: hook }, { x: 'Dreh dich zum Fenster.' }] }), ['Dein Video ist zu dunkel.', 'Und das liegt nicht am Handy', 'Dreh dich zum Fenster']);
+  assert.deepEqual(texts({ hook, beats: [{ x: hook + ' Das Licht fehlt.' }] }), ['Dein Video ist zu dunkel.', 'Und das liegt nicht am Handy', 'Das Licht fehlt']);
+  assert.deepEqual(texts({ hook: 'Licht', beats: [{ x: 'Lichter an.' }] }), ['Licht', 'Lichter an']);
+  assert.equal(Film.auto({ hook: 'Test', beats: [{ x: 'Kosten: 5 Euro.' }] }, GFX, id)[1].v.text, 'Kosten');
+});
 test('Video aus Grafiken: aus dem Skript bauen, prüfen, an die Stimme anpassen', async () => {
   const { Film, GFX } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)); let n = 0; const id = () => 's' + n++;
   const p = { hook: 'Drei Fehler beim Filmen', beats: [{ k: 'Hook', x: 'Drei Fehler beim Filmen.' }, { k: 'Erstens', x: 'Zu wenig Licht. Ein Mikrofon für 30 Euro reicht.' }, { k: 'Zweitens', x: 'Schlechter Ton.' }, { k: 'Drittens', x: 'Zu langes Intro. Die meisten entscheiden in den ersten drei Sekunden, ob sie bleiben, und wenn du dann noch erklärst, wer du bist, sind sie weg.' }, { k: 'Frage', x: 'Was machst du? [Name einsetzen]' }] };

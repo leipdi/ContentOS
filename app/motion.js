@@ -28,6 +28,8 @@ function lines(c,text,max){const res=[];for(const para of String(text||"").split
 let memo=new Map;
 function fit(c,text,maxW,maxH,font,wt,start,lh=1.06){const key=[text,maxW|0,maxH|0,font,wt,start|0,lh].join("¦"),m=memo.get(key);if(m){c.font=`${wt} ${m.s}px ${font}`;return m}
  let s=start,ls;for(;s>start*.25;s-=start*.03){c.font=`${wt} ${s}px ${font}`;ls=lines(c,text,maxW);if(ls.length*s*lh<=maxH&&ls.every(l=>c.measureText(l).width<=maxW))break}
+ // Kein einzelnes Wort in der letzten Zeile: so schmal umbrechen, wie es ohne zusätzliche Zeile geht
+ if(ls?.length>1&&!String(text).includes("\n")){let a=maxW*.5,b=maxW;for(let i=0;i<7;i++){const m=(a+b)/2,l=lines(c,text,m);if(l.length<=ls.length&&l.every(x=>c.measureText(x).width<=m))b=m;else a=m}ls=lines(c,text,b)}
  const r={s,ls:ls||[],lh:s*lh,w:Math.max(0,...(ls||[]).map(l=>c.measureText(l).width))};if(memo.size>500)memo=new Map;memo.set(key,r);return r}
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,Math.max(0,w),Math.max(0,h),Math.max(0,Math.min(r,h/2,w/2)));c.fill()}
 

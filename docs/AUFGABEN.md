@@ -58,6 +58,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Schnitt geprüft und berichtigt: keine einzelnen Bilder mehr nach gelöschten Wörtern, alle Clips gleich laut, Untertitel neben den Knöpfen der Apps, kein doppelter Hook im Video aus Grafiken
 - [x] Kleines Paket: Erinnerung zur geplanten Zeit, Papierkorb zum Ansehen und Zurückholen, Suche mit passenden Titeln zuerst, Hinweis auf neue Versionen, vier Schönheitsfehler
 - [x] Aufnahmen und fertige Videos liegen als Dateien im eigenen Ordner, unterbrochene Aufnahmen werden gerettet, jeder Post behält sein fertiges Video
 - [x] Neues Design: dunkle Leiste, nächster Post groß in der Projektfarbe, eigene Schrift. Rot steht nur für Fehler, Warnungen, Löschen und überfällige Posts. Einstellungen in acht Bereichen, alles gilt sofort. Schriften liegen bei und brauchen kein Internet mehr
