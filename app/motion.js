@@ -53,7 +53,7 @@ const T={
  hook(g){const{c,t,u,A,v}=g,text=v.text||"",R=fit(c,text,A.w,A.h*.86,g.f,g.wt,(g.tall?190:165)*u),h=R.ls.length*R.lh,y0=center(g,h)+R.s*.82,mark=String(v.mark||"").toLowerCase().split(/\s+/).filter(Boolean),n=text.split(/\s+/).length,st=Math.min(.11,1.1/Math.max(1,n));F(g,R.s);const sp=c.measureText(" ").width;let i=0;
   R.ls.forEach((l,li)=>{let x=A.x;for(const w of l.split(" ")){F(g,R.s);const ww=c.measureText(w).width,p=spring(prog(t,.05+i*st,.6)),y=y0+li*R.lh,m=mark.includes(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,""));
    if(t>.05+i*st){c.save();c.globalAlpha*=cl((t-.05-i*st)*9);c.translate(x+ww/2,y-R.s*.35+(1-p)*R.s*.55);c.scale(.82+.18*p,.82+.18*p);c.rotate((1-p)*.05);c.translate(-(x+ww/2),-(y-R.s*.35));
-    if(m){const q=io(prog(t,.2+n*st,.4));c.save();c.shadowColor="transparent";c.fillStyle=g.hi;rr(c,x-R.s*.13,y-R.s*.88,(ww+R.s*.26)*q,R.s*1.12,R.s*.14);c.restore();g.txt(w,x,y,R.s,q>.5?g.hiInk:g.ink)}else g.txt(w,x,y,R.s,g.ink);c.restore()}
+    if(m){const q=io(prog(t,.2+n*st,.4));c.save();c.shadowColor="transparent";c.fillStyle=g.hi;rr(c,x-R.s*.13,y-R.s*.88,(ww+R.s*.26)*q,R.s*1.12,R.s*.14);c.restore();if(q>.5)c.shadowColor="transparent";g.txt(w,x,y,R.s,q>.5?g.hiInk:g.ink)}else g.txt(w,x,y,R.s,g.ink);c.restore()}
    x+=ww+sp;i++}})},
  wort(g){const{c,t,D,u,A,v,W,H}=g;let L=split(v.text);if(L.length===1)L=L[0].split(/\s+/);if(!L.length)return;const d=D/L.length,i=Math.min(L.length-1,Math.floor(t/d)),q=t-i*d,p=out(q/.22),flip=i%2===1&&!g.over&&!g.key,ink=flip?g.hiInk:g.ink;
   if(flip){c.fillStyle=g.hi;c.fillRect(-W,-H,W*3,H*3)}const R=fit(c,L[i],A.w,A.h*.8,g.f,g.wt,420*u,1),h=R.ls.length*R.lh;c.save();c.translate(W/2,A.y+A.h/2);const k=i%3;if(k===0)c.scale(1.5-.5*p,1.5-.5*p);if(k===1)c.translate(0,(1-p)*H*.12);if(k===2){c.rotate((1-p)*-.12);c.scale(.7+.3*p,.7+.3*p)}const z=1+.05*q/d;c.scale(z,z);c.globalAlpha*=cl(q*14);c.textAlign="center";F(g,R.s);R.ls.forEach((l,j)=>g.txt(l,0,-h/2+R.s*.84+j*R.lh,R.s,ink));c.restore();c.textAlign="left"},
@@ -150,5 +150,7 @@ async function render(spec,P,onp=()=>{},stop=()=>false){
  await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1e3;if(stop()||t>=spec.dur)return r();draw(c,W,H,t,spec,P);onp(t/spec.dur);requestAnimationFrame(f)};f()});rec.stop();await done;if(stop())return null;return{blob:new Blob(ch,{type:mime.split(";")[0]}),ext:mime.includes("mp4")?"mp4":"webm"};
 }
 async function fonts(P){try{const L=await Promise.all([400,500,600,700,800].map(w=>document.fonts.load(`${w} 40px "${P.font}"`,"Aäß")));if(!fonts.ok?.has(P.font)&&L.some(x=>x.length)){(fonts.ok??=new Set).add(P.font);memo=new Map}}catch{}}
-return{FORMATS,TPL,BACKS,draw,slide,guides,render,fonts,on,con,weight,mixc,rgba};
+// Weitere Vorlagen stehen in szenen.js und benutzen dieselben Bausteine
+const add=o=>Object.assign(T,o),kit={cl,out,io,spring,prog,rgba,mixc,on,split,value,pairs,num,fit,rr,F,rise,card,center,title,tick,cross};
+return{add,kit,FORMATS,TPL,BACKS,draw,slide,guides,render,fonts,on,con,weight,mixc,rgba};
 })();

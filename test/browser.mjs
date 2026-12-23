@@ -151,6 +151,18 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
   assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
 });
 
+test('Grafiken: jede Vorlage zeichnet in jedem Format, mit Beispiel, leer und mit zu viel Text', async () => {
+  const bad = await page.evaluate(async () => {
+    const P = { main: '#1d2b53', accent: '#ffd166', font: 'Schibsted Grotesk', own: true, logo: null, pic: () => null }, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), out = [];
+    for (const [k, G] of Object.entries(GFX)) for (const [W, H] of Object.values(Motion.FORMATS)) for (const kind of ['beispiel', 'leer', 'viel']) {
+      const v = Object.fromEntries(G.fields.map(([f, , ty, d]) => [f, ty.startsWith('select') ? d : kind === 'leer' ? '' : kind === 'viel' ? Array(12).fill('Donaudampfschifffahrt 123.456').join('\n') : d])); c.width = W / 8; c.height = H / 8;
+      try { for (const t of [0, .4, G.dur * .66, G.dur - .01]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); Motion.draw(x, c.width, c.height, t, { ...v, tpl: k, dur: G.dur, bg: 'none' }, P); if (kind === 'beispiel' && t > 1 && t < G.dur - .1 && !x.getImageData(0, 0, c.width, c.height).data.some(a => a)) out.push(`${k}: Bild ist leer`) } } catch (e) { out.push(`${k} (${kind}): ${e.message}`) }
+    }
+    return [...new Set(out)];
+  });
+  assert.deepEqual(bad, []);
+});
+
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
   const add = async () => { await page.click('#switch summary'); await page.click('[data-a="newproj"]') };
   await page.goto('about:blank'); await page.goto(`http://localhost:${port}/#heute`); await add(); await page.fill('#wz-name', 'Doch nicht'); await page.click('[data-a="wzx"]'); await page.waitForSelector('.today-v'); assert.equal(Object.keys(await read('projects')).length, 1);
