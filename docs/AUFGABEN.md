@@ -58,6 +58,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Aufnahmen und fertige Videos liegen als Dateien im eigenen Ordner, unterbrochene Aufnahmen werden gerettet, jeder Post behält sein fertiges Video
 - [x] Neues Design: dunkle Leiste, nächster Post groß in der Projektfarbe, eigene Schrift. Rot steht nur für Fehler, Warnungen, Löschen und überfällige Posts. Einstellungen in acht Bereichen, alles gilt sofort. Schriften liegen bei und brauchen kein Internet mehr
 - [x] Logos der Plattformen neben jedem Kanal und das Claude-Zeichen dort, wo Claude mitarbeitet
 - [x] Dashboards unter „Zahlen“: alle Kanäle im Vergleich, jeder Kanal einzeln, mit wählbarem Zeitraum

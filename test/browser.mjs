@@ -168,6 +168,32 @@ test('Blitz: Karte ziehen und aufnehmen', async () => {
   assert.ok(all > 7.5 && all < 12, `Aufnahme dauert ${all} s`); assert.ok(p.edit.segs.filter(s => !s.on).length >= 3 && kept < all * .8 && kept > all * .4, `Pausen nicht entfernt: ${kept} von ${all} s`);
 });
 
+const folder = id => path.join(data, 'aufnahmen', id), stock = id => { try { return JSON.parse(fs.readFileSync(path.join(folder(id), 'liste.json'), 'utf8')) } catch { return {} } };
+test('Aufnahme liegt als Datei im Ordner. Bricht eine ab, ist sie bis dahin gerettet', async () => {
+  const L = await until('Keine Datei', () => stock(blitz), l => l.takes?.[0]); assert.equal(fs.statSync(path.join(folder(blitz), L.takes[0].file)).size, L.takes[0].size); assert.equal(await page.evaluate(id => box.get(id), blitz), undefined); assert.ok(!L.offen);
+  const { id } = (await claude('create_posts', { posts: [{ title: 'Abgebrochen', beats: [{ name: 'Hook', text: 'Eins' }, { name: 'Ende', text: 'Zwei' }] }] })) && await until('Post fehlt', () => post('Abgebrochen'), Boolean);
+  const film = async () => { await page.click('[data-a="cam"]'); await page.waitForSelector('#camctl:not([hidden])'); await page.click('#recb'); await page.waitForSelector('#cam.on'); await page.waitForTimeout(3500) };
+  let asked = 0; const yes = d => { asked++; d.accept() }; page.on('dialog', yes);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('aufnahme'); await film(); await page.reload(); page.off('dialog', yes); assert.equal(asked, 1, 'Vor dem Schließen wurde nicht gefragt');
+  await stage('aufnahme'); await page.waitForSelector('#toast:has-text("gerettet")'); const a = await until('Nicht gerettet', () => stock(id), l => l.takes?.[0]); assert.ok(a.takes[0].len > 2, JSON.stringify(a)); assert.ok(!a.offen);
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); assert.ok(await page.evaluate(() => X.srcs[0].dur) > 2);
+  // Verwerfen und zurückholen, dann den Post löschen und zurückholen
+  await stage('aufnahme'); await page.click('[data-a="deltakes"]'); await until('Nicht verworfen', () => stock(id), l => !Object.keys(l.takes).length); await page.click('#toast button:has-text("Rückgängig")'); await until('Nicht zurück', () => stock(id), l => l.takes?.[0]?.file === a.takes[0].file);
+  await page.evaluate(id => A.delpost(id), id); await until('Aufnahme bleibt liegen', () => fs.existsSync(folder(id)), x => !x); await page.click('#toast button:has-text("Rückgängig")'); await until('Aufnahme nicht zurück', () => stock(id), l => l.takes?.[0]);
+  await page.evaluate(id => del('posts', id), id); await until('Post noch da', () => post('Abgebrochen'), p => !p);
+  await page.goto(`http://localhost:${port}/#mehr-sicherung`); await page.waitForSelector('#platz:has-text("im Papierkorb")'); await page.click('#platzweg'); await page.click('#platzweg'); await page.waitForSelector('#platz:not(:has-text("Dazu"))'); assert.ok(!fs.readdirSync(path.join(data, 'papierkorb')).some(f => /_medien/.test(f))); assert.ok(stock(blitz).takes[0]);
+});
+
+test('Alte Aufnahmen aus dem Browser ziehen in den Ordner um, unbekannte bleiben liegen', async () => {
+  const id = await page.evaluate(async () => { const p = newPost({ title: 'Von früher' }); save('posts', p); await box.set(p.id, { 1: { blob: new Blob(['alt'], { type: 'video/webm' }), len: 4 } }); await box.set('v-' + p.id, { blob: new Blob(['stimme'], { type: 'audio/webm' }) }); await box.set('out', { id: p.id, blob: new Blob(['fertig'], { type: 'video/mp4' }), name: 'Alt.mp4' }); await box.set('fremd', { 0: { blob: new Blob(['x']) } }); return p.id });
+  await until('Post fehlt', () => post('Von früher'), Boolean); await page.reload(); const l = await until('Nicht umgezogen', () => stock(id), l => l.takes && l.stimme && l.fertig); assert.equal(fs.readFileSync(path.join(folder(id), l.takes[1].file), 'utf8'), 'alt'); assert.equal(l.fertig.name, 'Alt.mp4');
+  await until('Reste im Browser', () => page.evaluate(() => box.keys()), k => !k.includes(id) && !k.includes('out') && !k.includes('v-' + id)); assert.ok(await page.evaluate(() => box.get('fremd'))); assert.equal(await page.evaluate(async id => (await idb.get(id))[1].blob.text(), id), 'alt');
+  // Das fertige Video steht bei jedem Post, nicht nur beim letzten
+  const two = await page.evaluate(async id => { const p = newPost({ title: 'Zweites Video' }); save('posts', p); await Medien.setOut(p.id, new Blob(['zwei'], { type: 'video/mp4' }), 'Zwei.mp4'); return p.id }, id);
+  for (const [x, text] of [[id, 'fertig'], [two, 'zwei'], [id, 'fertig']]) { await page.goto(`http://localhost:${port}/#p-${x}`); await stage('posten'); await page.waitForSelector('#pv', { state: 'attached' }); assert.equal(await page.evaluate(() => OUT.blob.text()), text) }
+  await page.evaluate(L => { box.del('fremd'); L.forEach(id => del('posts', id)) }, [id, two]); await page.goto(`http://localhost:${port}/#p-${blitz}`); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 });
+});
+
 test('Schneiden: Wort löschen, Rückgängig, Schnitt übersteht das Neuladen', async () => {
   const edit = async () => (await read('posts', blitz)).edit, len = e => e.segs.filter(s => s.on).reduce((a, s) => a + s.b - s.a, 0);
   await page.click('[data-a="et"][data-id="text"]'); await page.click('summary:has-text("Text")'); await page.fill('#captext', 'Heute zeige ich dir ganz kurz mein Beispiel aus der Werkstatt'); await page.click('[data-a="realign"]');

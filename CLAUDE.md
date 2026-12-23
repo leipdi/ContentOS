@@ -51,7 +51,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - Rot (`--bad`, `oops()` statt `toast()`, `.note`) steht nur für Fehler, Warnungen, Löschen und Überfälliges. Für alles andere eine andere Farbe nehmen.
 - Schriften liegen in `app/schriften`. Keine Schriften aus dem Netz laden.
 - In der Desktop-App ist `process.execPath` die App selbst. Wer damit ein Skript startet, braucht `asNode()` aus `src/claude.js`.
-- Aufnahmen hängen an der Adresse `http://localhost:4870`. Die Desktop-App darf deshalb nie auf einen anderen Port ausweichen.
+- Gemerkte Videos und Einstellungen des Geräts hängen an der Adresse `http://localhost:4870`. Die Desktop-App darf deshalb nie auf einen anderen Port ausweichen.
 - Oberfläche und MCP-Server sind getrennte Prozesse auf demselben Ordner. Im Server nichts zwischenspeichern. Vorhandene Einträge nur mit `store.change` oder `store.merge` ändern, nie mit `get` und danach `set`, sonst geht verloren, was der andere Prozess gerade schreibt.
 - Die Oberfläche schickt nur geänderte Felder (`Merge.diff` gegen `base` in `core.js`). Jeder Eintrag hat eine Versionsnummer `v`, die nur `store.js` hochzählt.
 - `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
@@ -62,5 +62,5 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - Die Köpfe `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` braucht die Spracherkennung. Fremde Skripte laden damit nur eingeschränkt.
 - Claude-Knöpfe laufen mit `--safe-mode`. Die Claude-Leiste nicht, weil `--safe-mode` MCP abschaltet. Ihre Schutzschalter stehen in `src/claude.js` in `agent()`.
 - Texte gehen an Claude über die Standardeingabe, nie als Argument.
-- Videos und Aufnahmen liegen im Browser (IndexedDB), nicht im Datenordner.
+- Aufnahmen und fertige Videos liegen als Dateien unter `aufnahmen/<Post>/` im Datenordner (`src/medien.js`). Die Oberfläche greift nur über `idb` und `Medien` aus `app/medien.js` darauf zu. Ausgewählte Videos werden nicht kopiert, ihr Platz steht im Browser (IndexedDB, „h-…“). Der Abgleich überträgt keine Videos.
 - `.cmd` braucht CRLF, `.command` LF. Das regelt `.gitattributes`.

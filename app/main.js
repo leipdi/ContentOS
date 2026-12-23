@@ -106,7 +106,7 @@ addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===
  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||$("dialog[open]")||inSetup())return;if(e.key==="n"){e.preventDefault();quick()}else if(e.key==="b"&&S.view!=="post"){BA.blitz()}else if(e.key==="?"){e.preventDefault();keysheet()}else if(/^[1-6]$/.test(e.key)&&nav()[e.key-1])go(nav()[e.key-1][0])});
 CD.addEventListener("click",e=>{if(e.target===CD)CD.close()});
 addEventListener("claude:export",e=>e.detail.setRows("#ideas",posts().filter(p=>p.status==="idee"&&!p.date).map(p=>({Titel:p.title,Hook:p.hook,Thema:p.pillar}))));
-addEventListener("beforeunload",e=>{if(X.busy)e.preventDefault()});
+addEventListener("beforeunload",e=>{if(X.busy||F.busy||F.rec||R.rec?.state==="recording"||Medien.busy())e.preventDefault()});
 
 /* ---------- Start ---------- */
 const typing=()=>{const a=document.activeElement;return a&&$("#view").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
@@ -116,7 +116,7 @@ async function start(hot){if(hot?.pid)S.pid=hot.pid;if(hot?.stage)S.stage=hot.st
  document.body.classList.add("novid","nomic");use("mcp").then(m=>{if(m){mcp=m;document.body.classList.remove("novid");if(quiet())render()}});
  use("dictation").then(d=>{if(!d)return;dict=d;document.body.classList.remove("nomic");const put=t=>{const f=micFor&&$("#"+micFor.dataset.for);if(f)f.value=micBase+t};d.onPartial(({text})=>put(text));d.onFinal(({text})=>{put(text);micBase+=text+" "});d.onState(({state})=>{if(state==="idle"&&micFor){micFor.classList.remove("on");micFor=null}})});
  use("desktop").then(async d=>{if(d?.install&&await d.install.state?.().catch(()=>0)==="available"){desk=d;if(S.view==="mehr"&&quiet())render()}});
- S.blitz=ls.get("blitz",null);db=await use("db");const boot=()=>{S.ready=true;route()};if(!db){boot();note("Du siehst ContentOS ohne Speicher. Melde dich bei Claude an, damit deine Eingaben erhalten bleiben.");return}
+ S.blitz=ls.get("blitz",null);db=await use("db");const boot=()=>{S.ready=true;route();if(Medien.on())setTimeout(()=>Medien.move().then(n=>n&&toast("Deine Aufnahmen liegen jetzt als Dateien in deinem ContentOS-Ordner.")),2500)};if(!db){boot();note("Du siehst ContentOS ohne Speicher. Melde dich bei Claude an, damit deine Eingaben erhalten bleiben.");return}
  await catchUp();
  const got=new Set,T=setTimeout(()=>note("Die Daten sind gerade nicht erreichbar. ContentOS versucht es weiter."),10000);let tick=0;
  for(const col of COLS)db.collection(col).onSnapshot(s=>{const n={};for(const d of s.docs){const id=d.id,k=col+"/"+id,o=S[col][id];

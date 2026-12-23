@@ -48,9 +48,9 @@ const SETV = {
   claude: () => setBox(window.LOCAL ? LOCAL.claudeSet() : setRow('Claude', sample ? 'Verbunden' : 'Hier nicht verfügbar'), `${CL} Claude`)
     + setBox(setRow('Zahlen und Beispiele', 'Von Instagram, TikTok und YouTube, über dein vidIQ-Konto.', '', `<p class="small">${mcp ? 'Über dein Claude-Konto erreichbar.' : window.LOCAL ? 'Frag dafür im Claude-Chat, dort ist vidIQ nutzbar.' : 'Nicht verbunden.'}</p>`), 'vidIQ'),
   konto: () => window.KONTO.panel(),
-  sicherung: () => setBox(setRow('Alles sichern', 'Alle Projekte in einer Datei, ohne Videos.', '<button class="pri" data-a="backup">Herunterladen</button>') + setRow('Nur dieses Projekt', `„${esc(P().name)}“ zum Weitergeben oder Aufheben.`, '<button data-a="backup1">Herunterladen</button>')
+  sicherung: () => setBox(setRow('Alles sichern', 'Alle Projekte in einer Datei, ohne Aufnahmen und Videos.', '<button class="pri" data-a="backup">Herunterladen</button>') + setRow('Nur dieses Projekt', `„${esc(P().name)}“ zum Weitergeben oder Aufheben.`, '<button data-a="backup1">Herunterladen</button>')
     + setRow('Sicherung einspielen', 'Ergänzt, was fehlt. Vorhandenes bleibt, wie es ist.', '<label class="btn">Datei wählen<input type="file" id="restore" accept=".json,application/json"></label>') + setRow('Plan als Kalenderdatei', 'Für den Kalender auf dem Handy oder Computer.', '<button data-a="ics">Herunterladen</button>'))
-    + (window.LOCAL ? setBox(LOCAL.history() + LOCAL.folder()) : ''),
+    + (window.LOCAL ? setBox(LOCAL.space() + LOCAL.history() + LOCAL.folder()) : ''),
   tasten: () => setBox(keysHtml())
 };
 
@@ -59,4 +59,4 @@ V.mehr = () => {
   return `<div class="wrap setw"><div class="setl${S.set ? ' open' : ''}"><nav id="setn" aria-label="Einstellungen"><h1>Einstellungen</h1><h2>${swatch(P())}<span>${esc(P().name)}</span></h2>${L.filter(s => s[3]).map(it).join('')}<h2>ContentOS</h2>${L.filter(s => !s[3]).map(it).join('')}</nav>
     <div class="sets"><div class="seth"><button class="icon quiet setback" data-a="nav" data-id="mehr" aria-label="Alle Einstellungen">${arrow(-1)}</button><h1>${L.find(s => s[0] === at)[1]}</h1></div>${SETV[at]()}</div></div></div>`;
 };
-after.mehr = setDots;
+after.mehr = () => { setDots(); if (setAt() === 'sicherung') window.LOCAL?.showSpace() };
