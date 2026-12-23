@@ -105,7 +105,7 @@ const WA={
   wzai:(_,b)=>wizFill(b),wzsug:(_,b)=>wizIdeas(b)
 };
 function wizSubmit(){const w=wiz();
-  if(!w.p.name.trim()){if(w.i)wizGo(0);toast("Gib deinem Projekt noch einen Namen.");$("#wz-name").focus();return}
+  if(!w.p.name.trim()){if(w.i)wizGo(0);oops("Gib deinem Projekt noch einen Namen.");$("#wz-name").focus();return}
   if(w.i<WZ_STEPS.length-1)return wizGo(w.i+1);
   if(!w.idea.trim()){toast("Schreib eine Idee auf oder nimm einen Vorschlag.");$("#wz-idea").focus();return}
   wizDone(true)}

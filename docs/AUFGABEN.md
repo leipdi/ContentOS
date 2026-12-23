@@ -56,10 +56,9 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Ideen
 
-- Schriften mitliefern: Sie kommen bisher von Google und brauchen beim ersten Mal Internet
-
 ## Erledigt
 
+- [x] Neues Design: dunkle Leiste, nächster Post groß in der Projektfarbe, eigene Schrift. Rot steht nur für Fehler, Warnungen, Löschen und überfällige Posts. Einstellungen in acht Bereichen, alles gilt sofort. Schriften liegen bei und brauchen kein Internet mehr
 - [x] Logos der Plattformen neben jedem Kanal und das Claude-Zeichen dort, wo Claude mitarbeitet
 - [x] Dashboards unter „Zahlen“: alle Kanäle im Vergleich, jeder Kanal einzeln, mit wählbarem Zeitraum
 - [x] Oberfläche verfeinert: Menü zu jedem Post, Ablage „Ohne Termin“ über dem Monat, Wochenziel neben dem nächsten Post, Einstellungen mit Abschnitten, Hell und Dunkel zum Umschalten, Skriptteile verschieben, einklappbare Leiste, Schutz vor versehentlichem Schließen

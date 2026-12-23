@@ -33,7 +33,7 @@ window.KONTO = (() => {
     if (b.dataset.t !== kind + text) { b.dataset.t = kind + text; b.className = kind; b.innerHTML = icon(ICON[kind], 18) + `<span>${esc(text)}</span>`; b.setAttribute('aria-label', 'Konto: ' + text) }
   }
   function got(s) {
-    const old = k; k = s; chip(); const box = $('#kontop'); if (box) box.outerHTML = panel();
+    const old = k; k = s; chip(); const box = $('#kontop'); if (box) box.outerHTML = panel(); setDots();
     if (s.conflicts > (old?.conflicts || 0) && !$('dialog[open]')) toast(s.conflicts === 1 ? 'Dasselbe wurde auf zwei Geräten geändert.' : 'Einiges wurde auf zwei Geräten geändert.', 'Ansehen', disputes);
     if (openSheet === 'first' && s.state === 'aktuell' && DG.open) { DG.close(); toast('Fertig. Ab jetzt gleicht sich alles von selbst ab.') }
   }
@@ -114,33 +114,34 @@ window.KONTO = (() => {
   const safe = (f, v, d) => { try { return text(f, v, d) } catch { return JSON.stringify(v) } };
   let list = [];
   async function disputes() {
-    try { list = await api('/streit') } catch { return toast('Das ließ sich gerade nicht laden. Versuch es noch einmal.') }
+    try { list = await api('/streit') } catch { return oops('Das ließ sich gerade nicht laden. Versuch es noch einmal.') }
     if (!list.length) { if (openSheet === 'streit' && DG.open) { DG.close(); toast('Alles geklärt.') } else status(); return }
     const all = list.reduce((a, c) => a + c.fields.length, 0), KIND = { projects: 'Projekt', posts: 'Post', stats: 'Zahlen', formats: 'Format', inspo: 'Beispiel', config: 'Einstellungen' };
     show('streit', 'Welche Fassung gilt?', `<p class="lead">Das wurde auf zwei Geräten geändert, bevor sie sich abgleichen konnten. Such dir jeweils eine Fassung aus. Die andere liegt danach 30 Tage im Papierkorb.</p>
       ${all > 3 ? `<div class="row"><button data-a="kalle" data-id="hier">Überall die von diesem Gerät</button><button data-a="kalle" data-id="dort">Überall die vom anderen Gerät</button></div>` : ''}
       ${list.map((c, i) => `<section class="kstreit"><h2>${esc(c.title || KIND[c.col])}</h2>${c.fields.map(f => `<div><h3>${esc(NAME[f.field] || 'Weitere Angaben')}</h3><div class="kduo">${[['hier', 'Dieses Gerät', f.here], ['dort', c.by ? 'Anderes Gerät: ' + c.by : 'Anderes Gerät', f.there]].map(([w, t, v]) => `<div><p class="small sub">${esc(t)}</p><p class="kv">${esc(safe(f.field, v, c))}</p><button data-a="kwahl" data-id="${i}|${esc(f.field)}|${w}">Diese nehmen</button></div>`).join('')}</div></div>`).join('')}</section>`).join('')}`);
   }
-  async function choose(c, field, choice) { try { got(await api('/streit', { col: c.col, id: c.id, rev: c.rev, field, choice })); return true } catch (x) { if (x?.code === 'changed') toast('Inzwischen kam eine neuere Fassung an. Sieh sie dir kurz an.'); else toast(why(x?.code)); return false } }
+  async function choose(c, field, choice) { try { got(await api('/streit', { col: c.col, id: c.id, rev: c.rev, field, choice })); return true } catch (x) { if (x?.code === 'changed') toast('Inzwischen kam eine neuere Fassung an. Sieh sie dir kurz an.'); else oops(why(x?.code)); return false } }
 
-  const status = () => { if (!k) return; if (k.state === 'bereit') return first(); if (k.state === 'anmelden') return login(); if (k.conflicts) return disputes(); go('mehr') };
+  const status = () => { if (!k) return; if (k.state === 'bereit') return first(); if (k.state === 'anmelden') return login(); if (k.conflicts) return disputes(); goSet('konto') };
   const lock = (b, t) => { b.disabled = true; if (t) b.textContent = t };
   Object.assign(LOCAL.actions, {
     konto: async () => { await load(); if (!on()) return login(); status() }, ksetup: setup, klogin: login, kstreit: disputes,
-    ksql: async (_, b) => { try { await navigator.clipboard.writeText((await api('/einrichtung')).sql); b.textContent = 'Kopiert. Jetzt bei Supabase einfügen' } catch { toast('Kopieren ging nicht. Die Datei liegt im ContentOS-Ordner unter supabase/schema.sql.') } },
-    kstart: async (_, b) => { lock(b, 'Gleiche ab …'); try { got(await api('/beginnen', {})); if (k.state !== 'aktuell') { DG.close(); toast(why(k.problem)) } } catch (x) { b.disabled = false; b.textContent = 'Starten'; toast(why(x?.code)) } },
-    kjetzt: async (_, b) => { lock(b, 'Gleiche ab …'); try { got(await api('/jetzt', {})); if (k.state === 'aktuell') toast('Alles auf dem neuesten Stand.') } catch (x) { load(); toast(why(x?.code)) } },
-    kaus: async (_, b) => { if (k.state !== 'bereit' && !asking()) { sure = Date.now(); b.textContent = 'Wirklich? Deine Inhalte bleiben hier'; return } sure = 0; lock(b); try { got(await api('/abmelden', {})); if (DG.open) DG.close(); toast('Abgemeldet. Deine Inhalte liegen weiter auf diesem Computer.') } catch (x) { b.disabled = false; toast(why(x?.code)) } },
+    ksql: async (_, b) => { try { await navigator.clipboard.writeText((await api('/einrichtung')).sql); b.textContent = 'Kopiert. Jetzt bei Supabase einfügen' } catch { oops('Kopieren ging nicht. Die Datei liegt im ContentOS-Ordner unter supabase/schema.sql.') } },
+    kstart: async (_, b) => { lock(b, 'Gleiche ab …'); try { got(await api('/beginnen', {})); if (k.state !== 'aktuell') { DG.close(); oops(why(k.problem)) } } catch (x) { b.disabled = false; b.textContent = 'Starten'; oops(why(x?.code)) } },
+    kjetzt: async (_, b) => { lock(b, 'Gleiche ab …'); try { got(await api('/jetzt', {})); if (k.state === 'aktuell') toast('Alles auf dem neuesten Stand.') } catch (x) { load(); oops(why(x?.code)) } },
+    kaus: async (_, b) => { if (k.state !== 'bereit' && !asking()) { sure = Date.now(); b.textContent = 'Wirklich? Deine Inhalte bleiben hier'; return } sure = 0; lock(b); try { got(await api('/abmelden', {})); if (DG.open) DG.close(); toast('Abgemeldet. Deine Inhalte liegen weiter auf diesem Computer.') } catch (x) { b.disabled = false; oops(why(x?.code)) } },
     kcode: async () => {
-      const [{ code }, { url }] = await Promise.all([api('/code').catch(() => ({})), api('/handy').catch(() => ({}))]); if (!code) return toast(why());
+      const [{ code }, { url }] = await Promise.all([api('/code').catch(() => ({})), api('/handy').catch(() => ({}))]); if (!code) return oops(why());
       const phone = url ? `<section class="stack"><h2>Handy</h2><p>Scann das Bild mit der Kamera, öffne die Seite und gib dein Passwort ein. Du siehst deinen Plan, hältst Ideen fest und kopierst fertige Texte.</p>${QR.svg(url + '#' + code, 'QR-Bild mit dem Verbindungscode für dein Handy')}</section>` : '';
       show('code', 'Weiteres Gerät verbinden', `${phone}<section class="stack"><h2>Computer</h2><p>Öffne ContentOS dort und wähl „Mit Konto anmelden“. Beim ersten Start steht es unten, später in den Einstellungen. Füg diesen Code ein und gib dein Passwort ein.</p><div class="cmdbox"><code>${esc(code)}</code><button data-a="lcmd" data-id="${esc(code)}">Kopieren</button></div></section><p class="small sub">Der Code enthält Adresse, öffentlichen Schlüssel und deine E-Mail, aber kein Passwort.</p>`)
     },
-    ksicher: safety, kandere: async (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich alle anderen abmelden?'; return } lock(b); try { got(await api('/andere', {})); b.textContent = 'Erledigt' } catch (x) { delete b.dataset.sure; b.disabled = false; b.textContent = 'Andere Geräte abmelden'; toast(why(x?.code)) } },
+    ksicher: safety, kandere: async (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich alle anderen abmelden?'; return } lock(b); try { got(await api('/andere', {})); b.textContent = 'Erledigt' } catch (x) { delete b.dataset.sure; b.disabled = false; b.textContent = 'Andere Geräte abmelden'; oops(why(x?.code)) } },
     kwahl: async (id, b) => { const [i, field, choice] = id.split('|'); lock(b); await choose(list[+i], field, choice); disputes() },
     kalle: async (choice, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich überall?'; return } $$('button', DG).forEach(x => lock(x)); for (const c of list) if (!await choose(c, null, choice)) break; disputes() }
   });
   DG.addEventListener('close', () => { openSheet = '' });
   load();
-  return { got, load, panel, on, pictures: () => { logos.clear(); if (quiet()) render() } };
+  const alarm = () => on() && brief()[0] === 'warn';
+  return { got, load, panel, on, alarm, pictures: () => { logos.clear(); if (quiet()) render() } };
 })();

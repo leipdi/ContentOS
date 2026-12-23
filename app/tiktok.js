@@ -12,7 +12,7 @@ window.TIKTOK = (() => {
   };
   const why = e => WHY[String(e?.code || e || '').replace('tiktok_', '')] || (e?.code === 'offline' ? 'ContentOS läuft nicht mehr. Starte es neu.' : 'Das hat nicht geklappt. Versuch es noch einmal.');
   const FAIL = { duration_check_failed: 'Das Video ist zu lang oder zu kurz für TikTok.', frame_rate_check_failed: 'TikTok nimmt nur Videos mit 23 bis 60 Bildern pro Sekunde.', picture_size_check_failed: 'Die Bildgröße passt nicht zu TikTok.', file_format_check_failed: 'TikTok kann dieses Videoformat nicht lesen.' };
-  const paint = () => { const b = $('#ttp'); if (b) b.outerHTML = panel(); else if (['zahlen', 'post'].includes(S.view) && quiet()) render() };
+  const paint = () => { const b = $('#ttp'); if (b) { b.outerHTML = panel(); setDots() } else if (['zahlen', 'post'].includes(S.view) && quiet()) render() };
   const load = async (id = pid()) => { if (!id || busy.has('l' + id)) return; busy.add('l' + id); try { T[id] = await api('', null, id); if (id === pid()) paint() } catch {} finally { busy.delete('l' + id) } };
   const known = () => { if (!me()) load(); return me() };
   const ready = () => known()?.state === 'verbunden';
@@ -40,13 +40,13 @@ window.TIKTOK = (() => {
   }
   // Die Adresse zum Anmelden vorher holen: Ein echter Link wird nie als Pop-up blockiert
   async function connect() {
-    try { link = (await api('/beginnen', {})).url } catch (e) { return e?.code === 'tiktok_no_app' ? setup() : toast(why(e)) }
+    try { link = (await api('/beginnen', {})).url } catch (e) { return e?.code === 'tiktok_no_app' ? setup() : oops(why(e)) }
     sheet('Bei TikTok anmelden', `<p class="lead">TikTok öffnet sich im Browser. Melde dich mit dem Konto für „${esc(P().name)}“ an und lass alle Schalter an. Ist dort noch ein anderes Konto angemeldet, melde dich auf tiktok.com zuerst um. Dein Passwort sieht ContentOS nicht.</p><div><a class="btn pri big" id="tt-go" href="${esc(link)}" target="_blank" rel="noopener">TikTok öffnen</a></div><p id="tt-msg" class="sub" role="status">Danach geht es hier von selbst weiter.</p>`); openSheet = true;
   }
   // Der Server meldet, dass der Browser von TikTok zurück ist
   async function back() {
     const id = pid(); busy.delete('l' + id); await load(id); const s = T[id], m = $('#tt-go') && $('#tt-msg');
-    if (s?.problem) { if (m) { m.className = 'note'; m.textContent = why(s.problem) } else toast(why(s.problem)); return }
+    if (s?.problem) { if (m) { m.className = 'note'; m.textContent = why(s.problem) } else oops(why(s.problem)); return }
     if (s?.state !== 'verbunden') return; if (openSheet && $('#tt-go') && DG.open) DG.close(); openSheet = false; if (s.also.length) { paint(); return toast(twice(s) || 'Dasselbe TikTok-Konto ist schon mit einem anderen Projekt verbunden.') } toast(`TikTok ist verbunden${s.name ? ` mit ${s.name}` : ''}`); if (s.numbers) get();
   }
 
@@ -64,7 +64,7 @@ window.TIKTOK = (() => {
       if (still) { if (S.view === 'zahlen' && quiet()) render(); return }
       if (rest.length) { IM = { t: null, map: {}, ch: 'tiktok', from: 'TikTok', pick: [], list: Import.match(rest, mine, 'tiktok') }; IM.pick = IM.list.map(e => e.post || 'neu'); importReview() }
       else { render(); toast(n ? `Zahlen für ${n} ${n === 1 ? 'Video' : 'Videos'} aktualisiert` : 'Auf diesem Konto gibt es noch keine öffentlichen Videos.') }
-    } catch (e) { if (/signed_out/.test(e?.code)) load(id); if (!still) toast(why(e)) } finally { busy.delete(key); if (btn?.isConnected) { btn.disabled = false; btn.textContent = label } }
+    } catch (e) { if (/signed_out/.test(e?.code)) load(id); if (!still) oops(why(e)) } finally { busy.delete(key); if (btn?.isConnected) { btn.disabled = false; btn.textContent = label } }
   }
   const auto = () => { if (ready() && me().numbers && Date.now() - ls.get('tiktok.' + pid(), 0) > 6 * 36e5) { ls.set('tiktok.' + pid(), Date.now()); get(null, true) } };
   const fetchButton = () => ready() && me().numbers ? '<button data-a="ttget">Von TikTok holen</button>' : '';
@@ -85,14 +85,15 @@ window.TIKTOK = (() => {
       for (const wait of [2, 3, 5, 10, 20, 30, 50]) {
         await new Promise(r => setTimeout(r, wait * 1000)); let s; try { s = await api('/stand', { id: pub }, id) } catch { continue }
         if (s.state === 'da') return toast('Der Entwurf ist da. Öffne TikTok am Handy, dort steht er in den Benachrichtigungen. Den Text fügst du dort ein.');
-        if (s.state === 'fehler') return toast(FAIL[s.why] || 'TikTok konnte das Video nicht verarbeiten.');
+        if (s.state === 'fehler') return oops(FAIL[s.why] || 'TikTok konnte das Video nicht verarbeiten.');
       }
       toast('Das Video ist bei TikTok, wird dort aber noch verarbeitet. Schau später in die Benachrichtigungen der TikTok-App.');
-    } catch (e) { if (/signed_out/.test(e?.code)) load(id); toast(why(e)) } finally { over() }
+    } catch (e) { if (/signed_out/.test(e?.code)) load(id); oops(why(e)) } finally { over() }
   }
 
   Object.assign(MORE.click, { ttsetup: setup, ttconnect: connect, ttget: (_, b) => get(b), ttdraft: draft,
-    ttleave: async (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Deine Zahlen bleiben hier'; return } try { T[pid()] = await api('/trennen', {}); paint(); toast('TikTok ist getrennt') } catch (e) { toast(why(e)) } } });
+    ttleave: async (_, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Deine Zahlen bleiben hier'; return } try { T[pid()] = await api('/trennen', {}); paint(); toast('TikTok ist getrennt') } catch (e) { oops(why(e)) } } });
   MORE.submit.ttkeys = async (f, b) => { const m = $('#tt-msg'); b.disabled = true; m.hidden = true; try { T[pid()] = await api('/einrichten', { key: f.key.value, secret: f.secret.value }); paint(); await connect() } catch (e) { m.textContent = why(e); m.hidden = false } finally { b.disabled = false } };
-  return { panel, back, load, auto, fetchButton, note, button };
+  const alarm = () => me()?.state === 'anmelden';
+  return { panel, alarm, back, load, auto, fetchButton, note, button };
 })();
