@@ -319,6 +319,22 @@ test('Rauschen entfernen: wirkt beim Abspielen und im fertigen Ton, Rückgängig
   await page.evaluate(() => { X.srcs[0].audio = WAS; change(() => X.E.clean = 0); Stimme.free(X.srcs[0]); EA.et('text') }); await until('Noch eingeschaltet', () => read('posts', id), p => !p.edit.E.clean);
 });
 
+test('Anfänge testen: Text und Satz wählen, Claude schlägt vor, jede Fassung wird eine Datei, Zahlen zeigen den besseren', async () => {
+  const id = await page.evaluate(() => X.id), keep = await page.evaluate(() => { const old = plain({ words: X.words, segs: X.segs, cuts: X.cuts }), d = Math.min(2, X.srcs[0].dur), t = 'Hallo ihr alle zusammen. Heute geht es endlich los.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); edDraw(); return old });
+  const cut = () => page.evaluate(() => JSON.stringify([X.ord, X.E, X.segs])), was = await cut(), anf = async () => (await read('posts', id)).anf || [];
+  await page.evaluate(() => MORE.click.anfopen()); assert.equal(await page.locator('.anfs canvas').count(), 2);
+  await page.fill('[data-anf="t"] >> nth=0', 'Erster Text'); await page.selectOption('[data-anf="at"] >> nth=1', { index: 2 }); await until('Anfang nicht gespeichert', anf, a => a[0]?.t === 'Erster Text' && a[1]?.at?.a > .5);
+  // Die zweite Fassung beginnt mit dem zweiten Satz, der offene Schnitt bleibt
+  assert.deepEqual(await page.evaluate(() => { const A = S.posts[X.id].anf; return A.map(v => { const E = Anf.envOf(v); return [E.hook && E.hookText, Edit.plan(X.segs, E.ord)[0].a > .5] }) }), [['Erster Text', false], [await page.evaluate(() => { const t = S.posts[X.id].anf[1].t; return !!t && t }), true]]); assert.equal(await cut(), was);
+  // Claude: leere Vorschläge fallen weg, ein unbekannter Satz lässt den Anfang, wie er ist
+  await page.click('[data-a="anfask"]'); await until('Vorschläge fehlen', anf, a => a.length === 3 && a[1].t === 'Kennst du das?' && a[1].at && !a[2].at); await page.click('[data-a="anfdel"] >> nth=2'); await until('Nicht entfernt', anf, a => a.length === 2);
+  const files = [], got = d => files.push(d.suggestedFilename()); page.on('download', got); await page.click('[data-a="anfsave"]'); await page.waitForSelector('#toast:has-text("2 Fassungen gespeichert")', { timeout: 60000 }); page.off('download', got); assert.equal(files.length, 2); assert.match(files[0], /Anfang-A/); assert.match(files[1], /Anfang-B/); assert.equal(await cut(), was);
+  await stage('ergebnis'); for (const [i, n, s] of [[0, 300, 3], [1, 280, 5]]) { await page.fill(`[data-anf="n"] >> nth=${i}`, String(n)); await page.fill(`[data-anf="sec"] >> nth=${i}`, String(s)) }
+  await page.waitForSelector('#anfv:has-text("B liegt vorn")'); await page.click('[data-a="anflearn"]'); await until('Erkenntnis fehlt', async () => Object.values(await read('projects')).flatMap(p => p.learn || []), L => L.some(l => /„Kennst du das\?“ besser als „Erster Text“/.test(l.t))); await page.click('#toast button');
+  await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.evaluate(() => MORE.click.anfopen()); await page.click('[data-a="anfuse"] >> nth=1'); assert.ok(await page.evaluate(() => pl()[0].a > .5 && X.E.hookText === 'Kennst du das?')); await page.click('#toast button');
+  await page.evaluate(o => { Object.assign(X, o); X.ord = null; keepEdit(); const p = S.posts[X.id]; delete p.anf; delete p.anfs; save('posts', p); edDraw() }, keep); await until('Nicht aufgeräumt', anf, a => !a.length);
+});
+
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');

@@ -18,6 +18,7 @@ const Deals = vm.runInNewContext((await fs.readFile(path.join(here, '../app/koop
 const Patterns = vm.runInNewContext((await fs.readFile(path.join(here, '../app/muster.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Patterns');
 const Kit = vm.runInNewContext((await fs.readFile(path.join(here, '../app/mediakit.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Kit', { TextEncoder, Uint8Array });
 const Klar = new Function(await fs.readFile(path.join(here, '../app/stimme.js'), 'utf8').then(t => t.split('/* ---------- Im Schnitt')[0]) + ';return Klar')();
+const Starts = vm.runInNewContext((await fs.readFile(path.join(here, '../app/anfaenge.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Starts');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -380,4 +381,10 @@ test('Rauschen entfernen: Pausen werden leiser, die Stimme bleibt, sauberer Ton 
   assert.deepEqual(Klar.clean(voice, rate, 2).out, voice, 'ohne Rauschen passiert nichts'); assert.equal(Klar.clean(new Float32Array(100), rate, 2).out.length, 100); assert.equal(Klar.clean(new Float32Array(rate * 2), rate, 2).db, 0);
   // Claude stellt es ein, die Schnittregeln prüfen den Wert
   const { GFX, STYLES } = await import('../src/shared.js'), ed = { words: [], segs: [{ s: 0, a: 0, b: 4, on: true }], cuts: [], ov: [], E: {} }, set = v => Edit.direct(ed, { denoise: v }, { GFX, STYLES, id: () => 'n' }); assert.equal(set('stark').edit.E.clean, 2); assert.equal(set('aus').edit.E.clean, 0); assert.equal(set('viel').edit.E.clean, undefined); assert.equal(set('viel').log.length, 1);
+});
+
+test('Anfänge testen: vorn liegt nur, was vergleichbar ist, und sicher erst mit genug Aufrufen', () => {
+  assert.equal(Starts.best([]), null); assert.equal(Starts.best([{ id: 'a', n: 500 }]), null); assert.equal(Starts.best([{ id: 'a', n: 500 }, { id: 'b', sec: 4 }]), null, 'verschiedene Zahlen lassen sich nicht vergleichen');
+  const r = Starts.best([{ id: 'a', n: 900, sec: 3 }, { id: 'b', n: 300, sec: 6 }]); assert.deepEqual([r.id, r.by, r.f, r.sure], ['b', 'sec', 2, true], 'Sehdauer geht vor');
+  assert.equal(Starts.best([{ id: 'a', n: 90, sec: 3 }, { id: 'b', n: 30, sec: 6 }]).sure, false); assert.equal(Starts.best([{ id: 'a', n: 1000 }, { id: 'b', n: 1050 }]).sure, false); assert.equal(Starts.best([{ id: 'a', n: 1000 }, { id: 'b', n: 2000 }]).by, 'n');
 });

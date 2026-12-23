@@ -449,3 +449,4 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 .tx i.sel,.tx i.sel:hover{background:var(--act);color:var(--onact)}.focus h2.long{font-size:clamp(23px,2.3vw,31px)}
 /* Was nicht mehr in die Zeile passt, rutscht ganz weg statt halb abgeschnitten dazustehen */
 .dc .card em:has(.lg){flex-wrap:wrap;height:18px;overflow:hidden}
+.anfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.anfs .panel{padding:14px;grid-template-rows:auto auto auto auto 1fr}.anfs .panel>button{align-self:end}.anfs canvas{width:100%;max-width:200px;justify-self:center;border-radius:10px;background:#000}.anfn{display:grid;grid-template-columns:120px 150px;gap:12px}@media(max-width:760px){.anfn{grid-template-columns:1fr 1fr}}.sheet.wide{width:min(1120px,96vw);max-width:none}
