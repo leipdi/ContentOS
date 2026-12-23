@@ -518,6 +518,8 @@ test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Origi
 
 test('Suche springt zu jeder Funktion im Schnitt und klappt den Bereich auf', async () => {
   await page.keyboard.press('Control+k'); await page.fill('#cmdq', 'endkarte'); await page.keyboard.press('Enter'); await page.waitForSelector('.found [data-e="end"]'); assert.equal(await page.evaluate(() => X.tab), 'grafik');
+  // Auch aus einem anderen Schritt: Der Schnitt geht von selbst auf
+  await stage('posten'); await page.keyboard.press('Control+k'); await page.fill('#cmdq', 'endkarte'); await page.keyboard.press('Enter'); await page.waitForSelector('.found [data-e="end"]', { timeout: 30000 });
   // Kein Ziel darf ins Leere zeigen, sonst findet man etwas, das es nicht gibt
   assert.deepEqual(await page.evaluate(() => edFind().filter(f => { $$('.found').forEach(e => e.classList.remove('found')); f.f(); const ok = $('.found') || DG.open; if (DG.open) DG.close(); return !ok }).map(f => f.t)), []);
   await page.evaluate(() => { for (const k of ['pausen', 'wort', 'rand', 'clips']) X['f_' + k] = false; EA.et('text') });
