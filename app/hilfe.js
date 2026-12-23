@@ -36,9 +36,9 @@ const Hilfe = (() => {
     try { for (let i = 0; i < 8; i++) { const m = await r.at(Math.min(src.dur - .03, at(T * (i + .5) / 8))); if (!m) continue; Cut.pic(g, m, 0, 0, 48, 48); const d = g.getImageData(0, 0, 48, 48).data; for (let k = 0; k < d.length; k += 4) { const R = d[k] / 255, G = d[k + 1] / 255, B = d[k + 2] / 255, hi = Math.max(R, G, B); Y.push(R * .3 + G * .59 + B * .11); sum[0] += R; sum[1] += G; sum[2] += B; sat += hi ? (hi - Math.min(R, G, B)) / hi : 0; n++ } } } finally { r.close() }
     if (!n) return null; Y.sort((a, b) => a - b); return Edit.tune({ lo: Y[n * .03 | 0], hi: Y[n * .97 | 0], mid: Y[n >> 1], sat: sat / n, rgb: sum.map(v => v / n) });
   }
-  async function match() {
+  async function match(quiet) {
     if (busy) return; busy = true; const id = X.id; pause(); edPanel();
-    try { const col = []; for (const [i, s] of X.srcs.entries()) { const L = X.segs.filter(g => g.s === i && g.on); col[i] = await gauge(s, L.length ? L : [{ a: 0, b: s.dur }]) || null } if (X.id !== id) return; change(() => { X.col = col; X.E.tune = true }); toast(col.length > 1 ? 'Helligkeit und Farben aller Clips angeglichen' : 'Helligkeit und Farben angepasst', 'Rückgängig', cutBack()) }
+    try { const col = []; for (const [i, s] of X.srcs.entries()) { const L = X.segs.filter(g => g.s === i && g.on); col[i] = await gauge(s, L.length ? L : [{ a: 0, b: s.dur }]) || null } if (X.id !== id) return; change(() => { X.col = col; X.E.tune = true }); if (!quiet) toast(col.length > 1 ? 'Helligkeit und Farben aller Clips angeglichen' : 'Helligkeit und Farben angepasst', 'Rückgängig', cutBack()) }
     catch (e) { console.warn(e); oops('Die Farben konnten nicht gemessen werden.') } finally { busy = false; X.env = null; if ($('#ev') && X.id === id) edDraw() }
   }
   const colour = () => `<label class="row nowrap ck"><input type="checkbox" data-tune${X.E.tune && X.col ? ' checked' : ''}${busy ? ' disabled' : ''}> ${busy ? 'Messe die Farben …' : 'Farben automatisch anpassen'}</label><p class="small sub">Gleicht Helligkeit, Kontrast und Farbstich aus, bei mehreren Clips passen sie danach zusammen. Darüber liegt die Farbstimmung, die du wählst.</p>`;
@@ -53,5 +53,5 @@ const Hilfe = (() => {
     hiadd: id => { const o = X.idea.find(o => o.id === id); if (o) Covers.pick({ s: o.s, t: o.t, d: o.d, idea: o.id }) },
     hidel: id => { change(() => X.idea = X.idea.filter(o => o.id !== id)); edPanel(); toast('Idee entfernt', 'Rückgängig', cutBack()) },
   });
-  return { placed, sounds, ideas, colour };
+  return { placed, sounds, ideas, colour, match };
 })();

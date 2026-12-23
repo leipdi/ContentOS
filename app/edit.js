@@ -169,6 +169,16 @@ function autoSounds(ed){const L=plan(ed.segs,ed.ord),out=[],busy=(ed.ov||[]).fil
 function tune(m){const l=(v,a,b)=>Math.min(b,Math.max(a,v)),r=v=>Math.round(v*1e3)/1e3,avg=(m.rgb[0]+m.rgb[1]+m.rgb[2])/3||1,g=m.rgb.map(v=>l((avg/Math.max(.02,v))**.35,.9,1.1)),top=Math.max(...g),b=l((.46/Math.max(.05,m.mid))**(m.mid>.46?.35:.6),.88,1.4);
  // Farbstich nur anfassen, wenn er deutlich ist. Haut macht jedes Bild etwas warm
  const cast=Math.max(...m.rgb)-Math.min(...m.rgb)>avg*.22&&m.sat<.6;return{b:r(b*(cast?top**.8:1)),c:r(l((.82/Math.max(.2,(m.hi-m.lo)*b))**.6,.95,1.15)),s:r(l((.34/Math.max(.05,m.sat))**.4,.88,m.sat<.04?1:1.15)),...(cast?{rgb:g.map(v=>r(v/top))}:{})}}
+/* ---------- Neu gedreht ----------
+   Ein Teil wurde neu aufgenommen, dazugedreht oder umsortiert. sizes: Dateigrößen der jetzigen Aufnahmen, daran erkennt man die unveränderten.
+   Deren Schnitt zieht auf die neue Nummer um. fresh: Aufnahmen, für die es noch keinen Schnitt gibt. Ohne Ergebnis, wenn nichts mehr passt */
+function rebase(ed,sizes){const old=(ed.files||[]).map(f=>f[1]),to=new Map,used=new Set,take=(i,j)=>{to.set(i,j);used.add(j)};
+ old.forEach((z,i)=>{if(sizes[i]===z)take(i,i)});old.forEach((z,i)=>{if(to.has(i))return;const j=sizes.findIndex((s,j)=>s===z&&!used.has(j));if(j>=0)take(i,j)});if(!to.size)return null;
+ const mv=L=>(L||[]).filter(o=>to.has(o.s)).map(o=>({...o,s:to.get(o.s)})),sort=(L,k)=>L.sort((a,b)=>a.s-b.s||a[k]-b[k]),per=(o,r)=>{for(const[i,j]of to)if(o[i])r[j]=o[i];return r};
+ const fresh=sizes.map((_,j)=>j).filter(j=>!used.has(j)),out={...ed,segs:sort(mv(ed.segs),"a"),words:sort(mv(ed.words),"a"),cuts:mv(ed.cuts),ov:sort(mv(ed.ov),"t"),br:sort(mv(ed.br),"t"),snd:sort(mv(ed.snd),"t"),idea:sort(mv(ed.idea),"t")};
+ // Eine neue Fassung läuft dort, wo die alte lief
+ if(ed.ord){const seen=new Set;out.ord=ed.ord.flatMap(o=>{if(to.has(o.s))return[{...o,s:to.get(o.s)}];if(!fresh.includes(o.s)||seen.has(o.s))return[];seen.add(o.s);return[{s:o.s,t:0}]})}
+ if(ed.face)out.face=per(ed.face,{});if(ed.col)out.col=fresh.length?null:per(ed.col,[]);return{ed:out,fresh}}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
 /* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
 // Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
@@ -238,5 +248,5 @@ function spell(words, rules) {
 }
 // Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
 const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
-return{addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

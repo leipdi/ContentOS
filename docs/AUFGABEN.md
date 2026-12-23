@@ -35,6 +35,11 @@ Das konnte bisher niemand prüfen:
 ### 3. Desktop-App abrunden
 
 - [ ] Auf einem echten Windows-PC ausprobieren: Kamera, Export, Claude-Knöpfe, Verbindung zu Claude Desktop
+- [x] Aufnahme: Uhr, Leertaste, Ansehen, einzeln Verwerfen, Kamera und Mikrofon wählen, Tonpegel, langer Text läuft mit
+- [x] Musik im Schnitt und im Video ohne Kamera bleibt gespeichert und lässt sich wiederverwenden
+- [x] Nach der letzten Aufnahme gleich das nächste fertige Skript drehen, die Kamera bleibt an
+- [x] Fassungen im Schnitt merken und zurückholen, vor einem Schnitt durch Claude von selbst
+- [x] Teleprompter: Tempo in Wörtern pro Minute, Restzeit, Schriftgröße, Spiegeln, Leertaste
 - [x] Mac-Version zum Herunterladen, eine Datei für Apple-Chips und Intel
 - [ ] Auf einem echten Mac ausprobieren: Freigabe beim ersten Start, Kamera, Export, Claude-Knöpfe
 - [ ] Mac-Version ohne Umweg beim ersten Start öffnen (braucht ein Apple-Entwicklerkonto, 99 Dollar im Jahr)
@@ -60,6 +65,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Einen Teil neu drehen, ohne dass der Schnitt der übrigen Teile verloren geht. „Rückgängig“ auch nach „Überall gepostet“ und nach dem Wechsel des Aufbaus. Leere Folien kommen nicht mehr mit ins fertige Karussell
 - [x] Freie Clips bei Pexels und Pixabay suchen und direkt über die Stimme legen (mit echtem Schlüssel noch nicht geprüft)
 - [x] Claude schlägt Geräusche und Stellen für Clips vor, Farben gleichen sich automatisch an, vier neue Übergänge
 - [x] Schnittvorlage aus einem Beispielvideo, das man hineinzieht

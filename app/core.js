@@ -60,6 +60,9 @@ function saved(col,id){
   const t=dirty.has("posts/"+id)?"Speichert …":"Gespeichert";
   if(el.textContent!==t)el.textContent=t;
 }
+// Felder, die gerade unterwegs sind, aus src nehmen. Stellt man so ein Feld inzwischen zurück, sieht es aus wie nie geändert,
+// und die eigene Änderung käme von der Festplatte wieder herein
+const own=(doc,c,src)=>{const d={...doc};for(const f of[...Object.keys(c.set),...c.drop])if(f in src)d[f]=src[f];else delete d[f];return d};
 async function flush(k,leaving){
   const e=dirty.get(k);
   if(!e||e.busy)return;
@@ -67,12 +70,12 @@ async function flush(k,leaving){
   if(!db){dirty.delete(k);return}
   const[col,id]=keyParts(k),sent=plain(e.v),known=base.get(k),c=Merge.diff(known,sent);
   if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync();return}
-  e.busy=true;
+  e.busy=true;e.c=c;
   try{
     const r=await db.doc(k).merge({...c,create:!known},leaving);
     e.busy=false;
     if(dirty.get(k)!==e)return; // inzwischen gelöscht
-    const got=Merge.adopt(e.v,[sent,base.get(k)||sent],r.doc);
+    const got=Merge.adopt(e.v,[sent,own(base.get(k)||sent,c,sent)],r.doc);
     base.set(k,r.doc);
     if(r.conflicts.length)clash(col,id,r.conflicts);
     if(Merge.empty(Merge.diff(r.doc,e.v))){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync()}else flush(k);
@@ -119,11 +122,13 @@ function fillOpen(){
 /* Ein neuer Stand kommt von der Festplatte, während hier an demselben Eintrag gearbeitet wird:
    nur übernehmen, was hier niemand geändert hat. Bei echten Konflikten bleibt base alt, dann meldet sie der Server beim Speichern */
 function mix(col,id,fresh){
-  const k=col+"/"+id,o=S[col][id],known=base.get(k);
+  const k=col+"/"+id,o=S[col][id],known=base.get(k),e=dirty.get(k);
   if(!known)return;
+  if(e?.busy)fresh=own(fresh,e.c,o);
   const got=Merge.adopt(o,[known],fresh),b={...fresh};
   for(const f of Merge.fields(known,fresh,o))if(!Merge.equal(o,fresh,f)&&!Merge.equal(known,fresh,f))b[f]=known[f];
-  base.set(k,b);
+  // Scheitert das Speichern, muss das Unterwegs weiter als ungespeichert gelten
+  base.set(k,e?.busy?own(b,e.c,known):b);
   if(got.length)setTimeout(()=>refresh(col,id));
 }
 /* Fenster zu, bevor gespeichert ist: den Rest noch abschicken und zusätzlich merken. Beim nächsten Start wird er nachgeholt */
@@ -160,7 +165,9 @@ function unwind(col,id,old,now){
 function backTo(col,old,then){const now=plain(S[col][old.id]);return()=>{const t=unwind(col,old.id,old,now);then?.();return t}}
 // Fehler und Warnungen: rot, mit Zeichen, und sie bleiben länger stehen
 const WARN="M12 4l9 16H3zM12 10v4M12 17v.1",oops=(t,label,fn)=>toast(t,label,fn,true);
-function toast(t,label,fn,bad){if(label==="Rückgängig"){const f=fn,me=UNDO={t,at:Date.now(),fn:()=>{if(UNDO===me)UNDO=null;return f()}};fn=()=>Promise.resolve(me.fn()).then(x=>{if(typeof x==="string"&&x)toast(x)})}const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;if(bad){d.className="bad";d.innerHTML=icon(WARN,19)}d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{d.remove();fn()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);const bye=()=>d.matches(":hover,:focus-within")?setTimeout(bye,1500):d.remove();setTimeout(bye,label||bad?7000:3500)}
+// Fest gemerkt: Wird ein Fenster neu gefüllt, in dem die Meldung gerade steht, wäre sie sonst für immer weg und jede weitere Meldung ein Fehler
+const TOAST=$("#toast");
+function toast(t,label,fn,bad){if(label==="Rückgängig"){const f=fn,me=UNDO={t,at:Date.now(),fn:()=>{if(UNDO===me)UNDO=null;return f()}};fn=()=>Promise.resolve(me.fn()).then(x=>{if(typeof x==="string"&&x)toast(x)})}const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;if(bad){d.className="bad";d.innerHTML=icon(WARN,19)}d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{d.remove();fn()};d.append(b)}($("dialog[open]")||document.body).append(TOAST);TOAST.replaceChildren(d);const bye=()=>d.matches(":hover,:focus-within")?setTimeout(bye,1500):d.remove();setTimeout(bye,Math.max(label||bad?7000:3500,t.length*65))}
 
 /* ---------- Ableitungen ---------- */
 const P=()=>S.projects[S.pid],projs=()=>Object.values(S.projects).sort((a,b)=>(a.order??9)-(b.order??9));
@@ -168,7 +175,7 @@ const posts=(id=S.pid)=>Object.values(S.posts).filter(p=>p.project===id);
 const byDate=(a,b)=>((a.date||"9")+(a.time||"")).localeCompare((b.date||"9")+(b.time||""));
 const formats=()=>[...FMT.filter(f=>!(P()?.fmtOff||[]).includes(f.id)),...Object.values(S.formats).filter(f=>f.project===S.pid).map(f=>({...f,own:true,b:f.b.map(x=>[x.k,x.s,x.h])}))];
 const fmtOf=id=>formats().find(f=>f.id===id)||FMT.find(f=>f.id===id),mkBeats=f=>f.b.map(([k,s,h])=>({k,s,h,x:""})),isKar=p=>!!fmtOf(p.format)?.kar;
-const secs=n=>n>=60?`${Math.floor(n/60)}:${p2(Math.round(n%60))} Min.`:`${Math.round(n)} Sek.`,total=f=>f.b.reduce((a,b)=>a+Number(b[1]||0),0);
+const secs=n=>(n=Math.round(n))>=60?`${Math.floor(n/60)}:${p2(n%60)} Min.`:`${n} Sek.`,total=f=>f.b.reduce((a,b)=>a+Number(b[1]||0),0);
 function nextFree(p=P()){const days=p.days?.length?p.days:[1,3,5],used=new Set(posts(p.id).map(x=>x.date));for(let i=1;i<120;i++){const d=add(new Date,i);if(days.includes(d.getDay())&&!used.has(iso(d)))return iso(d)}return iso(add(new Date,1))}
 function newPost(o={}){const p=S.projects[o.project]||P();return{id:uid(),project:p.id,title:"",status:"idee",pillar:p.pillars?.[0]?.n||"",format:"",channels:[...(p.channels||[])],date:null,time:p.time||"18:00",hook:"",beats:[],shots:[],caption:"",tags:"",metrics:{},created:Date.now(),...o}}
 const live=(id=S.pid)=>posts(id).filter(p=>p.status==="live"&&p.date);
@@ -180,11 +187,12 @@ const factor=p=>{const v=sumM(p,"views"),o=live(p.project).filter(x=>x.id!==p.id
 const asUsual=f=>f>=1.2?`${nf(f,1)}-mal so viele Aufrufe wie dein mittlerer Post`:f>.8?"Etwa so viele Aufrufe wie sonst":"Weniger Aufrufe als sonst";
 const chTxt=p=>(p.channels||[]).map(c=>CH[c]?.n).filter(Boolean).join(", ");
 const nextStage=p=>isKar(p)&&["aufnahme","schnitt"].includes(STAGE[p.status])?"folien":STAGE[p.status]||"posten";
-function setStatus(p,k){const was=p.status;p.status=k;if(k==="live"&&(!p.date||p.date>iso(new Date)))p.date=iso(new Date);save("posts",p);if(k==="live"&&was!=="live"){const g=S.projects[p.project].goal||1,n=weekCount(monday(new Date),p.project);if(n>=g)party();toast(n>=g?"Gepostet. Wochenziel geschafft!":`Gepostet. Noch ${g-n} bis zum Wochenziel.`)}}
+// old: Stand für „Rückgängig“, wenn der Aufrufer davor schon etwas geändert hat
+function setStatus(p,k,old=plain(p)){const was=p.status;p.status=k;if(k==="live"&&(!p.date||p.date>iso(new Date)))p.date=iso(new Date);save("posts",p);if(k==="live"&&was!=="live"){const g=S.projects[p.project].goal||1,n=weekCount(monday(new Date),p.project);if(n>=g)party();toast(n>=g?"Gepostet. Wochenziel geschafft!":`Gepostet. Noch ${g-n} bis zum Wochenziel.`,"Rückgängig",backTo("posts",old,()=>{if(S.view==="post"&&S.id===p.id)S.stage="posten";render()}))}}
 const atLeast=(p,k)=>{if(flow(projOf(p)).some(s=>s[0]===k)&&stI(p.status,projOf(p))<stI(k,projOf(p)))setStatus(p,k)};
 const syncHook=(p,v)=>{const b=p.beats?.[0];if(b&&(!b.x||b.x===p.hook))b.x=v;p.hook=v};
 // Schnellprüfung für den ersten Satz, ohne KI
-function hookCheck(h){const t=(h||"").trim(),w=t.split(/\s+/).filter(Boolean);if(!w.length)return[["","Noch leer. Fang mit dem an, was dich selbst stoppen würde."]];const r=[];r.push(w.length<=12?["ok",`${w.length} Wörter, gut zu sprechen in 3 Sekunden`]:["no",`${w.length} Wörter sind zu lang. Kürze auf höchstens 12.`]);if(/^(hallo|hi|hey|moin|willkommen|heute zeige|heute möchte|in diesem video)/i.test(t))r.push(["no","Lass die Begrüßung weg und fang mitten im Thema an."]);r.push(/\d|\?|du\b|dein|nicht|nie|kein|diese|warum|wenn/i.test(t)?["ok","Macht neugierig: Zahl, Frage, Gegensatz oder direkte Ansprache"]:["no","Bau eine Zahl, eine Frage oder ein klares Nein ein."]);return r}
+function hookCheck(h,slide){const t=(h||"").trim(),w=t.split(/\s+/).filter(Boolean);if(!w.length)return[["","Noch leer. Fang mit dem an, was dich selbst stoppen würde."]];const r=[];r.push(w.length<=12?["ok",`${w.length} ${w.length===1?"Wort":"Wörter"}, ${slide?"passt gut auf die Folie":"gut zu sprechen in 3 Sekunden"}`]:["no",`${w.length} Wörter sind zu lang. Kürze auf höchstens 12.`]);if(/^(hallo|hi|hey|moin|willkommen|heute zeige|heute möchte|in diesem video)/i.test(t))r.push(["no","Lass die Begrüßung weg und fang mitten im Thema an."]);r.push(/\d|\?|(^|[^\p{L}])(zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|hundert|tausend)(?!\p{L})|du\b|dein|nicht|nie|kein|diese|warum|wenn/iu.test(t)?["ok","Macht neugierig: Zahl, Frage, Gegensatz oder direkte Ansprache"]:["no","Bau eine Zahl, eine Frage oder ein klares Nein ein."]);return r}
 
 /* ---------- Thema ---------- */
 // Logos liegen als hochgeladene Datei beim Artifact; Vorschau und Export zeichnen dasselbe Bild
