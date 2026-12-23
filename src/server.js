@@ -15,6 +15,7 @@ import { CloudError } from './cloud.js';
 import { typeOf } from './medien.js';
 import { trashList, takeBack } from './papierkorb.js';
 import { news } from './neues.js';
+import { Kopie } from './kopie.js';
 import { TikTok, TikTokError } from './tiktok.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
@@ -22,9 +23,10 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
-export function createServer({ store = new Store(), port = 0, sync = new Sync(store), tiktok = new TikTok(store.dir) } = {}) {
+export function createServer({ store = new Store(), port = 0, sync = new Sync(store), tiktok = new TikTok(store.dir), kopie = new Kopie(store) } = {}) {
   const clients = new Set(), tell = o => clients.forEach(r => r.write(`data: ${JSON.stringify(o)}\n\n`));
-  const stopWatch = store.watch((c, ids) => { tell({ c, ids }); sync.touch(c, ids) });
+  const stopWatch = store.watch((c, ids) => { tell({ c, ids }); sync.touch(c, ids); kopie.touch() });
+  kopie.on = () => tell({ kopie: true });
   sync.on = o => tell(o.images ? { bilder: true } : { konto: o }); sync.busy = () => clients.size > 0;
   const beat = setInterval(() => clients.forEach(r => r.write(': \n\n')), 25000); beat.unref();
   const send = (res, code, o) => { if (o === undefined) { res.writeHead(code); return res.end() } res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) };
@@ -50,7 +52,8 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
         if (seg[1] === 'agent' && M === 'POST') { const q = JSON.parse((await body(req, 1e6)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); const line = o => res.write(JSON.stringify(o) + '\n');
           try { line({ type: 'done', ...await agent({ prompt: q.prompt, history: q.history, context: q.context, dir: store.dir, signal: ac.signal, on: line }) }) } catch (e) { line({ type: 'error', code: e instanceof ClaudeError ? e.code : 'upstream_error', changes: e.changes || [] }) } return res.end() }
         if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
-        if (seg[1] === 'medien') return await medien(store.medien, req, res, url, seg, send);
+        if (seg[1] === 'medien') { if (M === 'PUT') kopie.touch(true); return await medien(store.medien, req, res, url, seg, send) }
+        if (seg[1] === 'kopie') return send(res, 200, await kopieApi(kopie, M, seg[2], url, M === 'POST' ? JSON.parse((await body(req, 1e4)).toString() || '{}') : null));
         if (seg[1] === 'papierkorb' && M === 'GET') return send(res, 200, await trashList(store));
         if (seg[1] === 'papierkorb' && M === 'POST') { const q = JSON.parse((await body(req, 1e4)).toString()); return send(res, 200, await takeBack(store, q.file, q.into)) }
         if (seg[1] === 'neues' && M === 'GET') return send(res, 200, await news(VERSION));
@@ -78,8 +81,8 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
       console.error(e); send(res, 500, { code: 'unavailable', message: e.message });
     }
   });
-  srv.on('close', () => { stopWatch(); clearInterval(beat); sync.stop() });
-  return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, '127.0.0.1', () => { sync.start(); ok(srv) }) });
+  srv.on('close', () => { stopWatch(); clearInterval(beat); sync.stop(); kopie.end() });
+  return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, '127.0.0.1', () => { sync.start(); kopie.start(); ok(srv) }) });
 }
 
 // Die Handyseite liegt öffentlich im Netz, ohne Inhalte. Nur anbieten, wenn es sie dort wirklich gibt. Eine eigene Kopie: CONTENTOS_HANDY setzen
@@ -102,6 +105,18 @@ async function konto(sync, M, what, q) {
   if (M === 'POST' && what === 'andere') { await sync.cloud.others(); return sync.status() }
   if (M === 'POST' && what === 'passwort') { await sync.alone(() => sync.cloud.password(q.old, q.next)); return sync.status() }
   if (M === 'POST' && what === 'streit') return sync.decide(q);
+  throw new DataError('not_found', 'Unbekannt');
+}
+
+// Zweite Kopie auf einer anderen Festplatte oder in einem Cloud-Ordner
+async function kopieApi(k, M, what, url, q) {
+  if (M === 'GET' && !what) return k.status();
+  if (M === 'GET' && what === 'orte') return k.offer();
+  if (M === 'GET' && what === 'suchen') return k.search(url.searchParams.get('ort') || '');
+  if (M === 'POST' && what === 'waehlen') return k.choose(q.ort);
+  if (M === 'POST' && what === 'jetzt') { k.run().catch(() => {}); return k.status() }
+  if (M === 'POST' && what === 'aus') return k.off();
+  if (M === 'POST' && what === 'zurueck') return k.back(q.ort, q.id);
   throw new DataError('not_found', 'Unbekannt');
 }
 

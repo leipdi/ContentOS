@@ -107,6 +107,8 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Erinnert dich ans Posten.** Zur geplanten Zeit meldet sich ContentOS, solange es offen ist. Der Plan als Kalenderdatei enthält Erinnerungen fürs Handy. Beides steht in den Einstellungen.
 
+**Auch bei kaputter Festplatte.** In den Einstellungen unter „Sicherung“ wählst du eine externe Festplatte oder deinen Ordner von OneDrive, iCloud, Google Drive oder Dropbox. Dorthin kopiert ContentOS von selbst Posts, Bilder, Aufnahmen und fertige Videos. Auf einem neuen Computer holst du alles beim ersten Start mit „Aus Kopie holen“ zurück.
+
 **Nichts ist gleich weg.** Gelöschte Posts und Projekte liegen 30 Tage im Papierkorb, zu finden in den Einstellungen unter „Sicherung“ oder über die Suche. Ein Klick holt sie samt Aufnahmen zurück.
 
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
@@ -154,7 +156,7 @@ Im Ordner `ContentOS-Daten` in deinem Benutzerordner (Mac: `/Users/<du>`, Window
 - `verlauf` enthält einen Stand pro Tag, 30 Tage lang, dazu deine Bilder. Zurückholen geht in den Einstellungen unter „Sicherung“. Ist eine Datei beschädigt, sagt ContentOS dir das.
 - `papierkorb` enthält Gelöschtes, ebenfalls 30 Tage. Ansehen und zurückholen geht in den Einstellungen unter „Sicherung“. Ändern du und Claude gleichzeitig dasselbe Feld, gilt deine Fassung und der Stand davor landet auch dort.
 - `aufnahmen` enthält pro Post, was du in ContentOS aufgenommen hast, und das zuletzt gespeicherte fertige Video. Schon während der Aufnahme wird mitgeschrieben: Bricht etwas ab, fehlt höchstens etwa die letzte Sekunde. Verworfenes liegt 30 Tage im Papierkorb. Wie viel Platz das belegt, steht in den Einstellungen unter „Sicherung“.
-- Der tägliche Stand in `verlauf` enthält keine Videos. Kopierst du den ganzen Ordner auf eine andere Festplatte, ist alles gesichert.
+- Der tägliche Stand in `verlauf` enthält keine Videos. Mit den Videos sichert dich die zweite Kopie: Sie liegt im gewählten Ordner unter `ContentOS-Sicherung`, ein Unterordner pro Computer. Was du hier löschst, bleibt dort noch 30 Tage. Ist die Festplatte abgezogen, geht es beim nächsten Anschließen weiter, nach einer Woche ohne Kopie warnt ContentOS. Videos, die du von deinem Computer ausgewählt hast, bleiben, wo sie sind, und sind nicht dabei.
 - Videos, die du auswählst, werden nicht kopiert. Chrome merkt sich nur, wo sie liegen. Verschiebst du sie, wählst du sie neu aus, der Schnitt bleibt gespeichert.
 
 Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.

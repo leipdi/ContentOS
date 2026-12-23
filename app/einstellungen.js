@@ -51,7 +51,7 @@ const SETV = {
   konto: () => window.KONTO.panel(),
   sicherung: () => setBox(setRow('Alles sichern', 'Alle Projekte in einer Datei, ohne Aufnahmen und Videos.', '<button class="pri" data-a="backup">Herunterladen</button>') + setRow('Nur dieses Projekt', `„${esc(P().name)}“ zum Weitergeben oder Aufheben.`, '<button data-a="backup1">Herunterladen</button>')
     + setRow('Sicherung einspielen', 'Ergänzt, was fehlt. Vorhandenes bleibt, wie es ist.', '<label class="btn">Datei wählen<input type="file" id="restore" accept=".json,application/json"></label>') + setRow('Plan als Kalenderdatei', 'Für den Kalender auf dem Handy oder Computer, mit Erinnerung zur geplanten Zeit.', '<button data-a="ics">Herunterladen</button>'))
-    + (window.LOCAL ? setBox(setRow('Papierkorb', 'Gelöschte Posts und Projekte bleiben 30 Tage erhalten.', '<button data-a="bin">Ansehen</button>') + LOCAL.space() + LOCAL.history() + LOCAL.folder()) : ''),
+    + (window.LOCAL ? setBox(KOPIE.panel()) + setBox(setRow('Papierkorb', 'Gelöschte Posts und Projekte bleiben 30 Tage erhalten.', '<button data-a="bin">Ansehen</button>') + LOCAL.space() + LOCAL.history() + LOCAL.folder()) : ''),
   tasten: () => setBox(keysHtml())
 };
 
@@ -60,4 +60,4 @@ V.mehr = () => {
   return `<div class="wrap setw"><div class="setl${S.set ? ' open' : ''}"><nav id="setn" aria-label="Einstellungen"><h1>Einstellungen</h1><h2>${swatch(P())}<span>${esc(P().name)}</span></h2>${L.filter(s => s[3]).map(it).join('')}<h2>ContentOS</h2>${L.filter(s => !s[3]).map(it).join('')}</nav>
     <div class="sets"><div class="seth"><button class="icon quiet setback" data-a="nav" data-id="mehr" aria-label="Alle Einstellungen">${arrow(-1)}</button><h1>${L.find(s => s[0] === at)[1]}</h1></div>${SETV[at]()}</div></div></div>`;
 };
-after.mehr = () => { setDots(); if (setAt() === 'sicherung') window.LOCAL?.showSpace() };
+after.mehr = () => { setDots(); if (setAt() === 'sicherung' && window.LOCAL) { LOCAL.showSpace(); KOPIE.load() } };
