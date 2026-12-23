@@ -256,11 +256,23 @@ test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speiche
   await page.fill('#fv-text', 'Ganz ohne Kamera'); await until('Text nicht gespeichert', f, x => x.scenes[0].v.text === 'Ganz ohne Kamera');
   await page.click('#fstrip [data-id] >> nth=1'); await page.click('[data-a="fmove"][data-id="1"]'); await until('Szene nicht verschoben', f, x => x.scenes[2].tpl === 'punkt'); await page.click('[data-a="fundo"]'); await until('Rückgängig wirkt nicht', f, x => x.scenes[1].tpl === 'punkt');
   await page.click('.fplus'); await page.click('[data-a="fnew"][data-id="symbol"]'); await until('Szene fehlt', f, x => x.scenes.length === 5 && x.scenes[2].tpl === 'symbol');
+  // Stimme aus drei Tönen mit Pausen: Danach beginnt jede Szene mit ihrem Satz
+  await page.evaluate(() => { const r = 48000, b = new AudioBuffer({ length: r * 9, sampleRate: r }), d = b.getChannelData(0); for (const [a, e] of [[.3, 1.5], [3, 4.2], [6, 7.8]]) for (let i = a * r; i < e * r; i++) d[i] = Math.sin(i * .06) * .3; for (let i = 0; i < d.length; i++) d[i] += (Math.random() - .5) * .001; F.voice = { buf: b } });
+  await page.click('[data-a="ftab"][data-id="ton"]'); await page.click('[data-a="ffit"]'); await until('Szenen folgen der Stimme nicht', f, x => { const at = x.scenes.reduce((a, s) => [...a, a.at(-1) + s.d], [0]); return x.scenes.length === 5 && Math.abs(at[1] - 2.8) < .4 && at[3] > 5 && at[3] < 6.5 });
+  await page.evaluate(() => { F.voice = null }); await page.click('[data-a="ftab"][data-id="szene"]');
   await claude('graphics_video', { id: film, trans: 'wischen', scenes: [{ tpl: 'plakat', v: { text: 'Hallo' }, d: 1.5 }, { tpl: 'liste', v: { text: 'Zwei', items: 'Eins\nZwei' }, d: 1.5, bg: 'accent' }] });
   await until('Änderung von Claude nicht zu sehen', () => page.locator('#fstrip [data-id]').count(), n => n === 2); await page.waitForSelector('#toast:has-text("Claude hat das Video geändert")');
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#frb')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
   const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer)).getChannelData(0).some(x => Math.abs(x) > .02)] }, raw.toString('base64'));
   assert.ok(Math.abs(got[0] - 3) < .15, `${got[0]} s statt 3 s`); assert.deepEqual(got.slice(1), [1080, true]); await until('Stand nicht gesetzt', () => read('posts', film), p => p.saved === 1);
+});
+
+test('Karussell als Video speichern', async () => {
+  await claude('create_posts', { posts: [{ title: 'Zum Wischen', format: 'karussell', beats: [{ name: 'Titelfolie', text: 'Drei Dinge' }, { name: 'Punkt 1', text: 'Erstens Licht' }, { name: 'Ende', text: 'Merk es dir' }] }] });
+  const id = (await until('Post fehlt', () => post('Zum Wischen'), Boolean)).id; await page.goto(`http://localhost:${port}/#p-${id}`); await stage('folien');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#kv')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  const got = await page.evaluate(async b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); return [v.duration, v.videoWidth, v.videoHeight] }, raw.toString('base64'));
+  assert.ok(Math.abs(got[0] - 6.6) < .15, `${got[0]} s statt 6,6 s`); assert.deepEqual(got.slice(1), [1080, 1350]); await page.waitForSelector('#kv:has-text("Als Video speichern")');
 });
 
 test('Weiteres Projekt: abbrechen lässt alles, wie es war, Claude füllt aus und schlägt den ersten Post vor', async () => {
