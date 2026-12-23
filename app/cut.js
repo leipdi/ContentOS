@@ -71,6 +71,18 @@ function pic(c,m,x,y,w,h){if(!m.rot)return c.drawImage(m.src,x,y,w,h);const q=m.
 // Unscharfer Hintergrund: klein weichzeichnen und groß ziehen, das ist um ein Vielfaches schneller als ein Weichzeichner in voller Größe
 const SB=[0,1].map(()=>document.createElement("canvas"));
 function soft_(c,m,W,H,kx,ky){const w=Math.round(W/12),h=Math.round(H/12),[a,b]=SB;for(const q of SB)if(q.width!==w||q.height!==h){q.width=w;q.height=h}const x=a.getContext("2d"),y=b.getContext("2d");x.imageSmoothingQuality="high";pic(x,m,(w-w*kx)/2,(h-h*ky)/2,w*kx,h*ky);y.filter=`blur(${Math.max(2,w*.035)}px)`;y.drawImage(a,-w*.06,-h*.06,w*1.12,h*1.12);c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.drawImage(b,0,0,W,H)}
+/* ---------- Übergänge zwischen Clips ---------- */
+// Beim Export liegt immer nur ein Bild vor. Deshalb besteht jeder Übergang aus zwei Hälften: eine am Ende des alten Clips, eine am Anfang des neuen
+const isTurn=(pl,i)=>i>0&&i<pl.length&&pl[i].s!==pl[i-1].s;
+const half=(pl,i)=>Math.min(.26,pl[i-1].len*.45,pl[i].len*.45);
+const turns=(E,pl)=>TURNS[E.turn]&&E.turn!=="hart"&&E.turn!=="blende"?pl.flatMap((p,i)=>isTurn(pl,i)?[{at:Math.max(0,p.at-(E.turn==="blitz"?.05:.22)),dur:.5,snd:E.turn==="blitz"?"tick":"wusch",spec:{}}]:[]):[];
+// q läuft von -1 über 0 (der Schnitt) bis 1, k ist die Stärke
+function turn(E,t,pl,i){if(!TURNS[E.turn]||E.turn==="hart")return null;for(const j of[i,i+1])if(isTurn(pl,j)){const h=half(pl,j),q=(t-pl[j].at)/h;if(h>.05&&q>-1&&q<1)return{q,k:1-Math.abs(q)}}return null}
+function turnOver(c,W,H,E,{q,k}){const P=E.P;
+ if(E.turn==="blitz"){c.fillStyle=`rgba(255,255,255,${(q<0?k**5:k**1.6).toFixed(3)})`;c.fillRect(0,0,W,H)}
+ else if(E.turn==="blende"){c.fillStyle=`rgba(0,0,0,${(k**1.4).toFixed(3)})`;c.fillRect(0,0,W,H)}
+ else if(E.turn==="kreis"){const R=Math.hypot(W,H)/2,r=R*(1-k)**.8;c.fillStyle=P.main;c.beginPath();c.rect(0,0,W,H);if(r>1){c.moveTo(W/2+r,H/2);c.arc(W/2,H/2,r,0,Math.PI*2,true)}c.fill()}
+ else if(E.turn==="flaeche"){const s=H*.12,x=v=>-s+(W+s*2)*clamp(v,0,1),band=(col,d)=>{const a=x(smooth(q-d)),b=x(smooth(1+q+d));if(b<=a)return;c.fillStyle=col;c.beginPath();c.moveTo(a+s,0);c.lineTo(b+s,0);c.lineTo(b-s,H);c.lineTo(a-s,H);c.closePath();c.fill()};band(P.main,.22);band(P.accent,0)}}
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder ausgelesenes Bild der aktuellen Quelle auf der richtigen Zeit
  const P=E.P,T=total(pl);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";
@@ -78,9 +90,14 @@ function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder a
  const G=E.gfx||[],g=G.find(g=>t>=g.at&&t<g.at+g.dur),gt=g?t-g.at:0,cover=g?.voll?smooth(gt/.28)*(1-smooth((gt-g.dur+.24)/.24)):0,u=Math.min(W,H)/1080;
  if(cover<1){c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
   if(vw&&p){let z=(E.zoom&&i%2?1.12:1)*(E.scale||1);if(E.push)z*=1+.07*(t-p.at)/Math.max(2.5,p.len);if(E.hit&&E.hits)for(const h of E.hits)if(t>h.a-.05&&t<h.b+.7){z*=1+.09*smooth((t-h.a+.05)/.14)*(1-smooth((t-h.b-.3)/.4));break}
-   const gr=GRADES[E.grade]?.[1]||"";
+   const gr=GRADES[E.grade]?.[1]||"",U=turn(E,t,pl,i);if(U&&E.turn==="zoom")z*=1+(U.q<0?.7:.4)*U.k**3;
+   const shot=()=>{
    if(E.fit==="fit"&&Math.abs(vw/vh-W/H)>.02){const s=Math.max(W/vw,H/vh)*1.15;c.save();c.filter=gr||"none";soft_(c,m,W,H,vw*s/W,vh*s/H);c.restore();c.fillStyle="rgba(0,0,0,.42)";c.fillRect(0,0,W,H);const f=Math.min(W/vw,H/vh)*z;c.filter=gr||"none";pic(c,m,(W-vw*f)/2,(H-vh*f)/2,vw*f,vh*f)}
-   else{const s=Math.max(W/vw,H/vh)*z,w=vw*s,h=vh*s;c.filter=gr||"none";pic(c,m,(W-w)*(E.fx??.5),(H-h)*(E.fy??.5),w,h)}c.filter="none";
+   else{const s=Math.max(W/vw,H/vh)*z,w=vw*s,h=vh*s;c.filter=gr||"none";pic(c,m,(W-w)*(E.fx??.5),(H-h)*(E.fy??.5),w,h)}c.filter="none"};
+   // Schwenk: das Bild rast zur Seite, daneben steht es gespiegelt, mehrere Lagen verwischen die Bewegung
+   if(U&&E.turn==="schwenk"){const x=(U.q<0?-1:1)*W*.8*U.k**3,b=W*.16*U.k**2;for(let n=0;n<5;n++){const d=x+(n-2)*b*.4;c.save();c.globalAlpha=1/(n+1);c.translate(d,0);shot();c.translate(d<0?W*2:0,0);c.scale(-1,1);shot();c.restore()}}
+   else shot();
+   if(U)turnOver(c,W,H,E,U);
    if(E.grade==="kino"){const b=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,b);c.fillRect(0,H-b,W,b)}}}
  const f=`"${P.font}","Schibsted Grotesk",sans-serif`,wt=Motion.weight(P.font),tall=H>W*1.3;
  // Ganz bedeckende Grafik schiebt sich von unten ins Bild und nach oben wieder hinaus
@@ -126,7 +143,7 @@ function mix(srcs,pl,E,len,music){
  if(E.level!==false){let s=0,k=0;for(let i=0;i<n;i+=1){const v=L[i]*L[i];if(v>1e-5){s+=v;k++}}if(k){const g=clamp(.13/Math.sqrt(s/k),.3,8);for(let i=0;i<n;i++){L[i]*=g;R[i]*=g}}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
  if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=E.musicVol??.12;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
- if(E.sfx!==false&&E.gfx?.length)Sfx.add(L,R,E.gfx,E.sfxVol??.4,sp);
+ if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...turns(E,pl)],E.sfxVol??.4,sp);
  for(let i=0;i<n;i++){L[i]=soft(L[i]);R[i]=soft(R[i])}return[L,R]}
 const soft=x=>Math.abs(x)<.8?x:Math.sign(x)*(.8+.19*Math.tanh((Math.abs(x)-.8)/.19));
 
@@ -183,5 +200,5 @@ function fcpxml(srcs,segs,name){const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":
  return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n <resources>\n  <format id="r0" frameDuration="${num}/${den}s" width="${srcs[0].w}" height="${srcs[0].h}"/>\n${srcs.map((s,i)=>`  <asset id="a${i}" name="${X(s.name)}" start="0s" duration="${q(s.dur)}" hasVideo="1" hasAudio="${s.audio?1:0}" format="r0" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="file:///${encodeURIComponent(s.name)}"/></asset>`).join("\n")}\n </resources>\n <library><event name="ContentOS"><project name="${X(name)}"><sequence format="r0" duration="${q(total(pl))}" tcStart="0s" tcFormat="NDF"><spine>\n${pl.map(p=>`  <asset-clip ref="a${p.s}" name="${X(srcs[p.s].name)}" offset="${q(p.at)}" start="${q(p.a)}" duration="${q(p.len)}" format="r0"/>`).join("\n")}\n </spine></sequence></project></event></library>\n</fcpxml>\n`}
 async function measureFps(s){const v=s.video;if(!v.requestVideoFrameCallback)return 30;const d=[];let l=null;await new Promise(r=>{const x=setTimeout(r,1500);const f=(_,m)=>{if(l!=null&&m.mediaTime>l)d.push(m.mediaTime-l);l=m.mediaTime;if(d.length>14){clearTimeout(x);r()}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f);v.play().catch(r)});v.pause();v.currentTime=0;if(d.length<4)return 30;const f=1/pct(d,.3);return[23.976,24,25,29.97,30,50,59.94,60].reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a)}
 const sample=(c,W,H,E,t,groups)=>{const g=groups.find(g=>t>=g.a-.02&&t<g.b);if(g){c.save();caption(c,W,H,E,t,g,Math.min(W,H)/1080,`"${E.P.font}","Schibsted Grotesk",sans-serif`,Motion.weight(E.P.font));c.restore()}};
-return{stretch,sample,place,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
+return{stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
 })();

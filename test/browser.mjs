@@ -172,6 +172,17 @@ test('Grafiken: jede Vorlage zeichnet in jedem Format, mit Beispiel, leer und mi
   assert.deepEqual(bad, []);
 });
 
+test('Übergänge: wirken nur am Wechsel zwischen zwei Clips, davor und danach bleibt das Bild unberührt', async () => {
+  const bad = await page.evaluate(() => {
+    const mk = col => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 90, 160); x.fillStyle = '#222'; x.fillRect(30, 40, 20, 60); return { src: c, w: 90, h: 160, rot: 0 } };
+    const V = [mk('#558866'), mk('#aa6644')], L = [{ s: 0, a: 0, b: 1, len: 1, at: 0 }, { s: 0, a: 2, b: 3, len: 1, at: 1 }, { s: 1, a: 0, b: 1, len: 1, at: 2 }], c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), out = []; c.width = 90; c.height = 160;
+    const shot = (turn, t) => { Cut.frame(x, 90, 160, { P: mp(), turn, fit: 'fill' }, t, L, V[t < 2 ? 0 : 1]); return x.getImageData(0, 0, 90, 160).data.join() };
+    for (const k of Object.keys(TURNS)) { for (const t of [.5, .99, 1.01, 1.5, 2.5]) if (shot(k, t) !== shot('hart', t)) out.push(`${k} ändert das Bild bei ${t}`); if (k !== 'hart') for (const t of [1.95, 2.05]) if (shot(k, t) === shot('hart', t)) out.push(`${k} fehlt bei ${t}`); if (Cut.turns({ turn: k }, L).length !== (k === 'hart' || k === 'blende' ? 0 : 1)) out.push(`${k}: falsche Geräusche`) }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+});
+
 test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speichern', async () => {
   const f = async () => (await read('posts', film)).film; let film;
   await claude('create_posts', { posts: [{ title: 'Ohne Kamera', beats: [{ name: 'Hook', text: 'Das geht ohne Kamera' }, { name: 'Erstens', text: 'Kein Licht nötig.' }, { name: 'Ende', text: 'Probierst du es aus?' }] }] });

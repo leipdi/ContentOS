@@ -106,6 +106,7 @@ test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   Edit.setWords(e, 0, 2, true); assert.equal(e.segs.filter(g => g.on).length, 1, 'nach dem Zurückholen wieder ein Stück'); assert.ok([0, 1, 2].every(i => Edit.kept(e.segs, e.words[i])));
   const r = Edit.direct(e, { remove: [[0, 2], [90, 95]], strong: [5], style: 'kino', graphics: [{ at: 5, tpl: 'zahl', v: { num: '30', unit: 'Tage' } }, { at: 6, tpl: 'hook', v: {} }, { at: 1, tpl: 'zahl', v: {} }, { at: 9, tpl: 'bild', v: {} }, { at: 9, tpl: 'gibtsnicht', v: {} }] }, { GFX, STYLES, id });
   assert.equal(r.edit.ov.length, 1); assert.equal(r.log.length, 5); assert.equal(r.edit.E.capStyle, 'fein'); assert.equal(e.ov.length, 0, 'Original bleibt unberührt'); assert.match(Edit.transcript(r.edit), /~Ich\[0\] habe,\[1\] äh,\[2\]~ ich\[3\]/);
+  assert.equal(Edit.direct(e, { turn: 'schwenk' }, { GFX, STYLES, id }).edit.E.turn, 'schwenk'); const bad = Edit.direct(e, { turn: 'salto' }, { GFX, STYLES, id }); assert.ok(!bad.edit.E?.turn); assert.match(bad.log[0], /salto/);
   const all = Edit.direct(e, { remove: [[0, e.words.length - 1]] }, { GFX, STYLES, id }); assert.ok(all.edit.segs.some(g => g.on), 'nie alles löschen');
 });
 test('MCP: Schnitt lesen und ändern', async () => {

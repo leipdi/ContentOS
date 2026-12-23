@@ -64,7 +64,7 @@ function kapitel(g){const{c,t,u,A,v}=g,n=String(v.num||""),R=fit(c,v.text||" ",A
  if(n){c.save();c.beginPath();c.rect(-g.W,y-S*.2,g.W*3,nh+S*.24);c.clip();c.globalAlpha*=cl(t*9);F(g,S);c.fillStyle=g.hi;c.fillText(n,A.x-S*.03,y+nh+(1-p)*S*.8);c.restore();c.fillStyle=g.hi;rr(c,A.x,y+nh+gap*.42,Math.min(A.w,220*u)*q,14*u,7*u)}
  rise(g,R.ls,A.x,y+nh+gap+R.s*.82+(n?16*u:0),R.s,R.lh,g.ink,n?.22:.05)}
 const T={
- hook(g){const{c,t,u,A,v}=g,text=v.text||"",R=fit(c,text,A.w,A.h*.86,g.f,g.wt,(g.tall?190:165)*u),h=R.ls.length*R.lh,y0=center(g,h)+R.s*.82,mark=String(v.mark||"").toLowerCase().split(/\s+/).filter(Boolean),n=text.split(/\s+/).length,st=Math.min(.11,1.1/Math.max(1,n));F(g,R.s);const sp=c.measureText(" ").width;let i=0;
+ hook(g){const{c,t,u,A,v}=g,text=v.text||"",R=fit(c,text,A.w,A.h*.86,g.f,g.wt,(g.tall?190:165)*u),h=R.ls.length*R.lh,y0=center(g,h)+R.s*.82,mark=String(v.mark||"").toLowerCase().split(/\s+/).filter(Boolean),n=text.split(/\s+/).length,st=v.stay?cl((g.D*.55-.3)/n,.06,.34):Math.min(.11,1.1/Math.max(1,n));F(g,R.s);const sp=c.measureText(" ").width;let i=0;
   R.ls.forEach((l,li)=>{let x=A.x;for(const w of l.split(" ")){F(g,R.s);const ww=c.measureText(w).width,p=spring(prog(t,.05+i*st,.6)),y=y0+li*R.lh,m=mark.includes(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,""));
    if(t>.05+i*st){c.save();c.globalAlpha*=cl((t-.05-i*st)*9);c.translate(x+ww/2,y-R.s*.35+(1-p)*R.s*.55);c.scale(.82+.18*p,.82+.18*p);c.rotate((1-p)*.05);c.translate(-(x+ww/2),-(y-R.s*.35));
     if(m){const q=io(prog(t,.2+n*st,.4));c.save();c.shadowColor="transparent";c.fillStyle=g.hi;rr(c,x-R.s*.13,y-R.s*.88,(ww+R.s*.26)*q,R.s*1.12,R.s*.14);c.restore();if(q>.5)c.shadowColor="transparent";g.txt(w,x,y,R.s,q>.5?g.hiInk:g.ink)}else g.txt(w,x,y,R.s,g.ink);c.restore()}
@@ -140,6 +140,8 @@ function draw(c,W,H,t,spec,P){
  c.save();c.textBaseline="alphabetic";c.textAlign="left";c.lineJoin="round";if(over){c.shadowColor="rgba(0,0,0,.5)";c.shadowBlur=26*u;c.shadowOffsetY=5*u}
  const ex=spec.tpl==="ende"||spec.stay?0:io((t-(D-.32))/.32);if(ex>0){c.globalAlpha=1-ex;c.translate(0,-ex*90*u)}
  if(hand){c.translate(Math.sin(step*12.9)*2.5*u,Math.sin(step*7.3)*2.5*u);c.rotate(Math.sin(step*5.7)*.0035)}
+ // Im Film steht nichts ganz still: Der Inhalt kommt langsam näher
+ if(spec.stay&&!hand){const k=1+.035*cl(t0/D),y=A.y+A.h/2;c.translate(W/2,y);c.scale(k,k);c.translate(-W/2,-y)}
  // Eigener Platz und eigene Größe, nur über dem Video. dx und dy sind Anteile der Bildgröße
  if(over&&(spec.dx||spec.dy||spec.gr)){const y=A.y+A.h/2,k=spec.gr||1;c.translate(W/2+(spec.dx||0)*W,y+(spec.dy||0)*H);c.scale(k,k);c.translate(-W/2,-y)}
  T[spec.tpl]?.(g);c.restore();c.globalAlpha=1;

@@ -67,3 +67,5 @@ ruhig:{name:"Ruhig",use:"Lässt Luft, schlichte Untertitel, langsamer Zoom",E:{f
 erklaer:{name:"Erklären",use:"Gut lesbar im Kasten, Fortschritt unten",E:{feel:"federnd",pause:.45,sens:.5,zoom:true,push:false,hit:false,capStyle:"box",capSize:66,capMax:5,capY:.72,capUp:false,grade:"klar",bar:true}},
 kino:{name:"Kino",use:"Schwarze Balken, feine Schrift, gedeckte Farben",E:{feel:"weich",pause:.8,sens:.65,zoom:false,push:true,hit:false,capStyle:"fein",capSize:54,capMax:6,capY:.78,capUp:false,grade:"kino",bar:false}},
 karaoke:{name:"Mitlesen",use:"Die Farbe läuft mit der Stimme durch den Satz",E:{feel:"federnd",pause:.4,sens:.5,zoom:true,push:false,hit:true,capStyle:"karaoke",capSize:78,capMax:4,capY:.68,capUp:false,grade:"natur",bar:false}}};
+// Übergänge zwischen zwei Clips im Schnitt
+const TURNS={hart:"Harter Schnitt",zoom:"Zoom",schwenk:"Schwenk",flaeche:"Farbfläche",kreis:"Kreis",blitz:"Blitz",blende:"Abblenden"};
