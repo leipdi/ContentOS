@@ -404,6 +404,12 @@ test('Anlässe: eigener Termin steht im Plan, wird zum Post, Feiertage lassen si
   await page.click(`[data-a="anlnew"][data-id="${d}|Sommerfest"]`); const q = await until('Post fehlt', () => post('Sommerfest'), Boolean); assert.equal(q.date, d);
   await page.evaluate(id => { del('posts', id); const p = P(); delete p.noDays; go('plan', true); MORE.click.anlass() }, q.id); await page.click('[data-a="anldel"]'); await until('Anlass noch da', () => read('projects', pid), p => !p.events?.length && !p.noDays); await page.keyboard.press('Escape');
 });
+test('Datei kurz gesperrt: eine Änderung von Claude kommt trotzdem an', async () => {
+  const id = await page.evaluate(() => { const p = newPost({ title: 'Kurz gesperrt' }); save('posts', p); return p.id }); await until('Post fehlt', () => read('posts', id).catch(() => null), Boolean); await until('Speichert noch', () => page.evaluate(() => dirty.size), n => !n);
+  const url = `**/api/db/posts/${id}`; let n = 0; await page.route(url, r => r.request().method() === 'GET' && n++ < 2 ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"code":"upstream_error"}' }) : r.continue());
+  await claude('update_post', { id, title: 'Doch angekommen' }); await until('Änderung verloren', () => page.evaluate(id => S.posts[id]?.title, id), t => t === 'Doch angekommen'); assert.ok(n > 2); await page.unroute(url); await page.evaluate(id => del('posts', id), id);
+});
+
 test('Kooperation: anlegen, Post zuordnen, „Werbung“ steht im Text und im Video', async () => {
   const pixel = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 270; c.height = 480; Cut.frame(c.getContext('2d'), 270, 480, env(), 1, pl(), null); return [...c.getContext('2d').getImageData(0, 40, 90, 30).data].filter(v => v > 200).length });
   const ohne = await pixel(); await page.goto(`http://localhost:${port}/#plan`); await page.click('[data-a="deal"]'); await page.fill('#deal-n', 'Leimfabrik'); await page.click('#dealf .pri'); await page.waitForSelector('#dlg .item:has-text("Leimfabrik")'); await page.click('[data-a="closedlg"]');
