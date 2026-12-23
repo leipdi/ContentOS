@@ -33,13 +33,13 @@ const Covers = (() => {
   /* ---------- Hinzufügen ---------- */
   let target = null;
   function pick(to) { target = to; $('#brfile')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.id = 'brfile'; i.accept = 'video/*,image/*'; i.multiple = true; i.hidden = true; document.body.append(i); i.onchange = () => { const f = [...i.files]; i.remove(); add(f) }; i.click() }
-  async function add(files) {
+  async function add(files, src) {
     const home = X.id, made = [], to = target || { ...here() }, map = X.bm; let bad = 0; pause();
     const say = t => { const m = $('#brmsg'); if (m) m.textContent = t };
     for (const [i, f] of files.entries()) {
       say(`Lade ${f.name} (${i + 1} von ${files.length}) …`);
       try {
-        const b = { id: uid(), name: f.name.slice(0, 120), a: 0, how: 'voll', vol: 0 };
+        const b = { id: uid(), name: f.name.slice(0, 120), a: 0, how: 'voll', vol: 0, ...(src ? { q: src } : {}) };
         if (f.type.startsWith('image/')) { const src = await putImage(f); if (!src) return say(''); Object.assign(b, { kind: 'bild', src, move: true }); const m = await fetchOne(b, home), [w, h] = FMX[X.E.format], q = m.w / m.h / (w / h); map.set(src, m); if (q > 1.4 || q < .7) b.how = 'ganz' /* Screenshots sollen lesbar bleiben */ }
         else { const m = await Cut.load(f, f.name, false); if (!m.w) throw { code: 'format' }; Object.assign(b, { kind: 'video', len: +m.dur.toFixed(3), f: await Medien.addClip(home, f, f.name.slice(0, 120), m.dur) }); map.set(b.f, m) }
         made.push(b);
@@ -106,6 +106,7 @@ const Covers = (() => {
   const form = b => {
     const m = media(b), video = b.kind === 'video';
     return `<div class="head"><h3>${esc(b.name)}</h3><button data-a="brsel" data-id="">Fertig</button></div>${m?.fehlt ? `<p class="note">Diese Datei liegt nicht auf diesem Gerät. Nimm den Clip heraus und füg ihn neu hinzu.</p>` : ''}
+    ${b.q?.page ? `<p class="small sub">Von <a href="${esc(b.q.byUrl || b.q.page)}" target="_blank" rel="noopener">${esc(b.q.by || 'unbekannt')}</a> auf <a href="${esc(b.q.page)}" target="_blank" rel="noopener">${esc(b.q.site)}</a></p>` : ''}
     <div class="tpls three">${Object.entries(Edit.HOW).map(([k, n]) => `<button data-a="brhow" data-id="${k}" aria-pressed="${b.how === k}">${n}</button>`).join('')}</div>
     <label class="f">Sekunden<input type="number" data-br="d" min="0.5" max="${nfix(room(b))}" step="0.1" value="${nfix(b.d)}"></label>
     ${video && b.len > 1 ? slider(b, 'a', 'Clip beginnt bei', 0, nfix(Math.max(0, b.len - .5)), .1, 0) : ''}${b.how === 'ganz' || b.how === 'halb' && !video ? '' : slider(b, 'fx', 'Links oder rechts', 0, 1, .01, .5) + slider(b, 'fy', 'Oben oder unten', 0, 1, .01, .5)}
@@ -116,7 +117,7 @@ const Covers = (() => {
   const panel = () => {
     const b = sel(); if (b) return form(b); const P = all();
     return `<p>Zeig, wovon du sprichst: Leg Videos oder Bilder über dein Video. Deine Stimme und die Untertitel laufen weiter.</p>
-    <div class="row"><button class="pri" data-a="bradd">Clip oder Bild wählen</button><span class="sub small">Beginnt bei <span id="gat" class="num">${mm(X.t)}</span></span></div><p id="brmsg" class="small" role="status"></p>
+    <div class="row"><button class="pri" data-a="bradd">Clip oder Bild wählen</button>${window.LOCAL ? '<button data-a="fcopen">Freie Clips suchen</button>' : ''}<span class="sub small">Beginnt bei <span id="gat" class="num">${mm(X.t)}</span></span></div><p id="brmsg" class="small" role="status"></p>
     ${X.br.length ? `<div class="ovl">${X.br.map(b => { const o = P.find(o => o.b === b), m = media(b); return `<div><button data-a="brsel" data-id="${esc(b.id)}"><b>${esc(b.name)}</b><small>${m?.fehlt ? 'Fehlt auf diesem Gerät' : `${secs(o ? o.dur / spd() : b.d)}, ${esc(Edit.HOW[b.how] || '')}`}</small></button><span class="num sub small">${o ? mm(o.at) : 'raus'}</span><button class="icon" data-a="brdel" data-id="${esc(b.id)}" aria-label="Entfernen">${icon('M6 6l12 12M18 6L6 18', 18)}</button></div>` }).join('')}</div>` : `<p class="small sub">Noch genauer geht es im Text: Markier dort Wörter und tipp auf „Clip hier“. Dann liegt der Clip genau über diesen Wörtern.</p>`}
     ${Hilfe.ideas()}
     <p class="small sub">Die Dateien werden in deinen ContentOS-Ordner kopiert und nirgends hochgeladen.</p>`;
@@ -128,7 +129,7 @@ const Covers = (() => {
     const o = t.closest('.rg')?.querySelector('output'); if (o) o.textContent = num(k, b[k]);
     X.env = null; if (k === 'a') show(b); else paint(); return true;
   }
-  return { placed, load, ready, pick, pic, seek, run, stop, lane, grab, panel, input, sel, show };
+  return { placed, load, ready, pick, take: (to, file, src) => { target = to; return add([file], src) }, pic, seek, run, stop, lane, grab, panel, input, sel, show };
 })();
 EP.clips = () => Covers.panel();
 Object.assign(EA, {

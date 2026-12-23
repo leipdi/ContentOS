@@ -324,6 +324,23 @@ test('Geräusche, Ideen für Clips und automatische Farben', async () => {
   const k = Edit.clip({ ...ed, snd: [{ id: 'a', s: 0, t: 1, k: 'ding' }, { id: 'b', s: 0, t: 9, k: 'ding' }] }, 0, 4, { id, from: 'x' }); assert.equal(k.snd.length, 1);
 });
 
+test('Freie Clips: Schlüssel prüfen und verbergen, Suche merken, passende Größe, nur Dateien des Anbieters', async () => {
+  const { Clips } = await import('../src/clips.js'), { fakeClips } = await import('./falsche-clips.js'), T = await fakeClips(Buffer.from('ein Film')), dir = await tmp(), old = [process.env.CONTENTOS_KONTO, process.env.CONTENTOS_CLIPS]; process.env.CONTENTOS_KONTO = path.join(dir, 'konto'); process.env.CONTENTOS_CLIPS = T.url;
+  const code = async p => { try { await p } catch (e) { return e.code } return 'ging' }, text = async r => Buffer.from(await new Response(r.body).arrayBuffer()).toString();
+  try {
+    const c = new Clips(dir); assert.deepEqual(await c.status(), { pexels: false, pixabay: false }); assert.equal(await code(c.search('pexels', { text: 'haus' })), 'clips_schluessel');
+    assert.equal(await code(c.setKey('pexels', 'kurz')), 'clips_schluessel'); assert.equal(await code(c.setKey('pexels', 'B'.repeat(56))), 'clips_schluessel'); assert.equal(await code(c.setKey('constructor', T.pexels)), 'clips_anbieter'); assert.deepEqual(await c.status(), { pexels: false, pixabay: false });
+    assert.deepEqual(await c.setKey('pexels', ` ${T.pexels}\n`), { pexels: true, pixabay: false }); T.log.length = 0;
+    const r = await c.search('pexels', { text: 'Haus', shape: 'portrait', lang: 'de' }); assert.equal(r.list.length, 18); assert.ok(r.more); assert.ok(!JSON.stringify(r).includes(T.url) && !JSON.stringify(r).includes(T.pexels)); assert.deepEqual([T.log[0].q.orientation, T.log[0].q.locale], ['portrait', 'de-DE']);
+    await new Clips(dir).search('pexels', { text: 'haus ', shape: 'portrait', lang: 'de' }); assert.equal(T.log.length, 1, 'dieselbe Suche fragt 24 Stunden lang nicht noch einmal'); assert.equal((await c.search('pexels', { text: 'haus', page: 2, shape: 'portrait' })).more, false);
+    assert.equal(await text(await c.load('pexels', '3', 'datei')), 'ein Film'); assert.equal((await c.load('pexels', '3', 'bild')).type, 'image/png'); assert.equal(await code(c.load('pexels', '999', 'datei')), 'clips_neu'); assert.equal(await code(c.load('pixabay', '3', 'datei')), 'clips_neu');
+    const fremd = await fakeClips(); T.dreh = fremd.url + '/film.mp4'; assert.equal(await code(c.load('pexels', '3', 'datei')), 'clips_fremd'); T.dreh = ''; fremd.close();
+    await c.setKey('pixabay', T.pixabay); const [b] = (await c.search('pixabay', { text: 'see' })).list; assert.deepEqual([b.by, b.w, b.page], ['Ben', 1920, 'https://pixabay.com/videos/id-9/']);
+    T.status = 429; assert.equal(await code(c.search('pexels', { text: 'neu' })), 'clips_zuviel'); T.status = 500; assert.equal(await code(c.search('pexels', { text: 'neu' })), 'clips_netz'); T.close(); assert.equal(await code(c.search('pexels', { text: 'neu' })), 'clips_netz');
+    assert.deepEqual(await c.setKey('pexels', ''), { pexels: false, pixabay: true }); delete process.env.CONTENTOS_CLIPS; assert.equal(await code(new Clips(dir).load('pixabay', '9', 'datei')), 'clips_fremd', 'ohne Test nur https beim Anbieter');
+  } finally { T.close(); for (const [k, v] of [['CONTENTOS_KONTO', old[0]], ['CONTENTOS_CLIPS', old[1]]]) if (v === undefined) delete process.env[k]; else process.env[k] = v }
+});
+
 test('Reihenfolge: Sätze nach vorn, Zeilen tauschen, Clips tauschen, Kürzungen und Untertitel wandern mit', async () => {
   const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), txt = 'Hallo zusammen. Heute geht es los. Der Trick ist einfach. Danke dir.'.split(' ');
   const words = txt.map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), ed = () => ({ words, segs: [{ s: 0, a: 0, b: 12.5, on: true }], cuts: [], ov: [], E: {} });

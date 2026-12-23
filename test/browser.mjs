@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { fakeSupabase } from './falsches-supabase.js';
 import { fakeTikTok } from './falsches-tiktok.js';
+import { fakeClips } from './falsche-clips.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-')), data = path.join(work, 'daten'), tone = path.join(work, 'stimme.wav');
@@ -34,8 +35,8 @@ async function until(what, get, right, ms = 8000) {
 }
 const stage = name => page.click(`[data-a="stage"][data-id="${name}"]:visible >> nth=0`);
 const free = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) });
-let tiktok;
-const start = async () => { tiktok ??= await fakeTikTok(); server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url }) };
+let tiktok, clips;
+const start = async () => { tiktok ??= await fakeTikTok(); clips ??= await fakeClips(); server = await launch(data, port, { CONTENTOS_TIKTOK: tiktok.url, CONTENTOS_CLIPS: clips.url }) };
 const launch = async (data, port, env) => {
   const server = spawn(process.execPath, ['src/server.js'], { cwd: root, env: { ...process.env, CONTENTOS_DATA: data, CONTENTOS_KONTO: path.join(work, 'konto'), CONTENTOS_PORT: String(port), CONTENTOS_NEU: 'aus', CONTENTOS_CLAUDE: path.join(root, 'test', 'falsches-claude.js'), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(Error('Server beendet: ' + c))) });
@@ -74,7 +75,7 @@ before(async () => {
   browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
   page = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', acceptDownloads: true }));
 });
-after(async () => { await browser?.close(); tiktok?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
+after(async () => { await browser?.close(); tiktok?.close(); clips?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
 // Bei einem Fehler hilft ein Bild. GitHub hebt den Ordner auf
 afterEach(async t => { const e = errors; errors = []; if (!t.passed && process.env.CONTENTOS_BILDER) { fs.mkdirSync(process.env.CONTENTOS_BILDER, { recursive: true }); await page?.screenshot({ path: path.join(process.env.CONTENTOS_BILDER, t.name.replace(/[^\p{L}\p{N}]+/gu, '-') + '.png') }).catch(() => {}) } assert.deepEqual(e, [], 'Fehler in der Seite') });
 
@@ -347,6 +348,16 @@ test('Geräusche und Ideen: Claude schlägt vor, Geräusch ist zu hören, Clip a
   await page.click('[data-a="et"][data-id="look"]'); await page.click('[data-tune]'); await until('Farben nicht gemessen', () => read('posts', id), p => p.edit.E.tune && p.edit.col?.[0]?.b > 0, 20000);
   await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length && X.snd.length === 1 && X.col); await page.click('[data-a="et"][data-id="look"]'); assert.ok(await page.isChecked('[data-tune]')); await page.click('[data-tune]'); await until('Farben nicht aus', () => read('posts', id), p => !p.edit.E.tune);
   await page.evaluate(o => { change(() => { Object.assign(X, o); X.snd = []; X.idea = []; X.col = null }); EA.et('text'); edDraw() }, keep); await until('Nicht aufgeräumt', () => read('posts', id), p => !p.edit.snd && !p.edit.br && !p.edit.col);
+});
+
+test('Freie Clips: Schlüssel eintragen, suchen, einen nehmen, Herkunft steht dabei, auch nach dem Neuladen', async () => {
+  const id = await page.evaluate(() => X.id), dir = path.join(data, 'aufnahmen', id); clips.film = fs.readFileSync(path.join(dir, Object.values(JSON.parse(fs.readFileSync(path.join(dir, 'liste.json'), 'utf8')).takes)[0].file));
+  await page.evaluate(() => { pause(); return seekTo(1) }); await page.click('[data-a="et"][data-id="clips"]'); await page.click('[data-a="fcopen"]'); await page.fill('form[data-von="pexels"] [name="key"]', 'falsch'); await page.click('form[data-von="pexels"] .pri'); await page.waitForSelector('#toast:has-text("nicht angenommen")');
+  await page.fill('form[data-von="pexels"] [name="key"]', clips.pexels); await page.click('form[data-von="pexels"] .pri'); await page.fill('#fcq', 'Hände schreiben'); await page.keyboard.press('Enter'); await until('Keine Vorschaubilder', () => page.evaluate(() => [...document.querySelectorAll('.fcg img')].filter(i => i.naturalWidth).length), n => n === 18);
+  assert.equal(await page.textContent('.fcg figcaption >> nth=0'), 'Ana <b>'); assert.ok(!(await page.content()).includes(clips.pexels)); await page.click('[data-a="fcmore"]'); await until('Zweite Seite fehlt', () => page.locator('.fcg figure').count(), n => n === 20);
+  await page.click('[data-a="fctake"][data-id="3"]'); const [b] = (await until('Clip nicht übernommen', () => read('posts', id), p => p.edit.br?.length === 1)).edit.br; assert.deepEqual([b.kind, b.q.site, b.q.by, b.name], ['video', 'Pexels', 'Ana <b>', 'Hände schreiben']); assert.ok(fs.statSync(path.join(dir, b.f)).size === clips.film.length);
+  await page.waitForSelector('.ep a[href="https://www.pexels.com/video/3/"], #ep a[href="https://www.pexels.com/video/3/"]'); await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length && Covers.placed(pl()).length === 1, null, { timeout: 15000 });
+  await page.evaluate(() => { for (const b of [...X.br]) EA.brdel(b.id); EA.et('text') }); await until('Clip nicht entfernt', () => read('posts', id), p => !p.edit.br);
 });
 
 test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {

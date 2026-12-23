@@ -60,6 +60,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Freie Clips bei Pexels und Pixabay suchen und direkt über die Stimme legen (mit echtem Schlüssel noch nicht geprüft)
 - [x] Claude schlägt Geräusche und Stellen für Clips vor, Farben gleichen sich automatisch an, vier neue Übergänge
 - [x] Schnittvorlage aus einem Beispielvideo, das man hineinzieht
 - [x] Sätze und Clips im Schnitt verschieben, Gesicht im Bild halten, wenn aus quer hoch wird

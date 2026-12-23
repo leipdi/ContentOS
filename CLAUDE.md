@@ -44,6 +44,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `app/gesicht.js` sucht das Gesicht mit den Zahlen aus `app/gesicht/merkmale.bin` (pico, MIT) und legt seinen Weg in `edit.face` ab. `Edit.follow` macht daraus eine ruhige Fahrt.
 - `app/vorbild.js` misst ein Beispielvideo und legt die Vorlage in `project.looks` ab. `Edit.styles` mischt sie unter die mitgelieferten Looks, `Edit.lookE` begrenzt die Werte: Neue Einstellungen dort eintragen. `E.beat` setzt über `Edit.beats` zusätzliche Zoomsprünge.
 - `app/hilfe.js` setzt Geräusche (`edit.snd`), Ideen für Clips (`edit.idea`) und automatische Farben (`edit.col`, an über `E.tune`). Die Regeln stehen in `edit.js`, die Liste der Geräusche in `shared.js` (`SOUNDS`), berechnet werden sie in `sfx.js`.
+- `src/clips.js` sucht freie Clips bei Pexels und Pixabay, `app/clipsuche.js` ist die Oberfläche dazu. Die Bedingungen der Anbieter stehen oben in der Datei: Link und Name sichtbar, Suchen 24 Stunden merken, kein massenhaftes Laden. Geprüft gegen `test/falsche-clips.js`.
 - `src/sync.js` gleicht Geräte über das eigene Supabase-Projekt ab, `src/cloud.js` spricht mit Supabase, `app/konto.js` ist die Oberfläche dazu. Wie es funktioniert, steht in `docs/ABGLEICH.md`. `test/konto.mjs` prüft es auf GitHub mit einem echten Supabase („Konto“).
 - `src/tiktok.js` spricht mit TikTok, `app/tiktok.js` ist die Oberfläche dazu, beides pro Projekt. Geprüft gegen `test/falsches-tiktok.js`. Es gibt bewusst kein direktes Veröffentlichen, nur Entwürfe.
 - `app/dashboard.js` ist die Ansicht „Zahlen“. Gerechnet wird im oberen Teil ohne Browser-Funktionen.
@@ -64,7 +65,7 @@ Zum Ausprobieren nie die echten Daten nehmen, sondern einen eigenen Ordner und P
 - `/api/events` meldet geänderte Einträge mit Kennung. Die Oberfläche holt nur diese und zeichnet bei eigenen Änderungen nicht neu.
 - Ein neuer Bereich in `store.js` (`COLS`) muss auch in `supabase/schema.sql` erlaubt werden, sonst weist die Datenbank ihn ab.
 - Neue Listen, an die zwei Geräte etwas anhängen dürfen, gehören in `GROW` in `app/merge.js`. Sonst fragt der Abgleich nach.
-- Die Anmeldungen (Supabase, TikTok samt App-Schlüssel) liegen in `~/.contentos` und dürfen weder in den Datenordner noch in die Oberfläche gelangen.
+- Die Anmeldungen (Supabase, TikTok samt App-Schlüssel, Schlüssel für freie Clips) liegen in `~/.contentos` und dürfen weder in den Datenordner noch in die Oberfläche gelangen.
 - Der Server hört nur auf `127.0.0.1` und prüft Host, Origin und `X-ContentOS: 1`. Das nicht lockern.
 - Die Köpfe `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` braucht die Spracherkennung. Fremde Skripte laden damit nur eingeschränkt.
 - Claude-Knöpfe laufen mit `--safe-mode`. Die Claude-Leiste nicht, weil `--safe-mode` MCP abschaltet. Ihre Schutzschalter stehen in `src/claude.js` in `agent()`.

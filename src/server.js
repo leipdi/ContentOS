@@ -17,13 +17,15 @@ import { trashList, takeBack } from './papierkorb.js';
 import { news } from './neues.js';
 import { Kopie } from './kopie.js';
 import { TikTok, TikTokError } from './tiktok.js';
+import { Clips, ClipError } from './clips.js';
+import { Readable } from 'node:stream';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.bin': 'application/octet-stream' };
 const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
-export function createServer({ store = new Store(), port = 0, sync = new Sync(store), tiktok = new TikTok(store.dir), kopie = new Kopie(store) } = {}) {
+export function createServer({ store = new Store(), port = 0, sync = new Sync(store), tiktok = new TikTok(store.dir), kopie = new Kopie(store), clips = new Clips(store.dir) } = {}) {
   const clients = new Set(), tell = o => clients.forEach(r => r.write(`data: ${JSON.stringify(o)}\n\n`));
   const stopWatch = store.watch((c, ids) => { tell({ c, ids }); sync.touch(c, ids); kopie.touch() });
   kopie.on = () => tell({ kopie: true });
@@ -62,6 +64,7 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
         if (seg[1] === 'konto') return send(res, 200, await konto(sync, M, seg[2], M === 'POST' ? JSON.parse((await body(req, 1e5)).toString() || '{}') : null));
         if (seg[1] === 'tiktok') return send(res, 200, await tiktokApi(tiktok, req, url, p));
+        if (seg[1] === 'clips') return await clipsApi(clips, req, res, url, seg[2], send);
         if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });
         return send(res, 404, { code: 'not_found' });
       }
@@ -72,6 +75,7 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
     } catch (e) {
       if (res.headersSent) return res.end();
       if (e instanceof ClaudeError) return send(res, e.code === 'rate_limited' ? 429 : 502, { code: e.code, message: e.message });
+      if (e instanceof ClipError) return send(res, 400, { code: e.code });
       if (e instanceof TikTokError) return send(res, 400, { code: 'tiktok_' + e.code, said: e.said });
       if (e instanceof CloudError) return send(res, 400, { code: 'konto_' + e.code });
       if (e instanceof DataError || e instanceof SyntaxError || e instanceof URIError) return send(res, e.code === 'not_found' ? 404 : 400, { code: e.code || 'invalid_argument', message: e.message });
@@ -117,6 +121,16 @@ async function kopieApi(k, M, what, url, q) {
   if (M === 'POST' && what === 'jetzt') { k.run().catch(() => {}); return k.status() }
   if (M === 'POST' && what === 'aus') return k.off();
   if (M === 'POST' && what === 'zurueck') return k.back(q.ort, q.id);
+  throw new DataError('not_found', 'Unbekannt');
+}
+
+// Freie Clips: suchen, Vorschaubild und Datei durchreichen. Fremde Bilder lädt die Oberfläche nie selbst, das verbieten ihre Schutzköpfe
+async function clipsApi(c, req, res, url, what, send) {
+  const M = req.method, P = url.searchParams, von = P.get('von');
+  if (M === 'GET' && !what) return send(res, 200, await c.status());
+  if (M === 'POST' && what === 'schluessel') { const q = JSON.parse((await body(req, 1e4)).toString()); return send(res, 200, await c.setKey(q.von, q.schluessel)) }
+  if (M === 'GET' && what === 'suche') return send(res, 200, await c.search(von, { text: P.get('text'), page: P.get('seite'), shape: P.get('form'), lang: P.get('sprache') }));
+  if (M === 'GET' && (what === 'bild' || what === 'datei')) { const f = await c.load(von, P.get('id'), what); res.writeHead(200, { 'Content-Type': f.type, ...(f.size ? { 'Content-Length': f.size } : {}), 'Cache-Control': 'no-store' }); return Readable.fromWeb(f.body).on('error', () => res.destroy()).pipe(res) }
   throw new DataError('not_found', 'Unbekannt');
 }
 
