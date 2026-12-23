@@ -66,6 +66,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 **Posten ohne Abtippen.** Ein Text für alle oder eigene Texte je Kanal, Bausteine für Wiederkehrendes, Titelbild aus dem Video. Ein Klick kopiert den passenden Text und öffnet den Kanal. Auf dem Mac schickst du das fertige Video per AirDrop direkt aufs Handy.
 
 **Zahlen ohne Abtippen.** Instagram, Facebook, TikTok und YouTube geben dir deine Zahlen als Datei. Zieh sie unter „Zahlen“ in „Datei einlesen“: ContentOS erkennt die Spalten, findet die passenden Posts und zeigt dir die Zuordnung, bevor es etwas einträgt. Die Datei bleibt auf deinem Computer.
+**Aus Kommentaren werden Ideen.** Kopier die Kommentare unter einem Post und füg sie in ContentOS ein. Es sucht die Fragen und Wünsche heraus, zählt gleiche zusammen und macht daraus Ideen mit fertiger Gliederung. Im Schnitt steht der Kommentar schon in der Sprechblase.
 
 **Drumherum:** Ideen, Formate, Skripte mit Teleprompter, Plan, Karussells, Zahlen und Erkenntnisse, pro Projekt getrennt.
 
@@ -117,6 +118,7 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app/import.js`, `app/importui.js` | Zahlen aus Dateien der Plattformen einlesen |
 | `app/ears.js` | Spracherkennung |
 | `app/bot.js` | Claude-Leiste in der App |
+| `app/kommentare.js` | Aus Kommentaren werden Ideen |
 | `app/start.js` | Geführter Start und „Erste Schritte“ |
 | `desktop` | Hülle für die Windows-App (Electron) und Bauplan für den Installer |
 | `src/server.js` | Lokaler Server, nur auf diesem Computer erreichbar |
