@@ -13,6 +13,7 @@ const { Store } = await import('../src/store.js'), { Merge } = await import('../
 const Import = vm.runInNewContext(await fs.readFile(path.join(here, '../app/import.js'), 'utf8') + ';Import');
 const Asks = vm.runInNewContext((await fs.readFile(path.join(here, '../app/kommentare.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Asks');
 const Gaps = vm.runInNewContext((await fs.readFile(path.join(here, '../app/luecken.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Gaps');
+const Check = vm.runInNewContext((await fs.readFile(path.join(here, '../app/skriptcheck.js'), 'utf8')).split('/* ---------- Oberfläche')[0] + ';Check');
 const log = async () => (await fs.readFile(LOG, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse);
 const call = async (s, name, args = {}) => { const r = (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s)).result; return r.isError ? { fehler: r.content[0].text } : JSON.parse(r.content[0].text) };
 const raw = (port, o) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port, ...o }, x => { let b = ''; x.on('data', d => b += d); x.on('end', () => ok({ code: x.statusCode, body: b, headers: x.headers })) }); r.on('error', no); r.end(o.data) });
@@ -133,6 +134,15 @@ test('MCP: ganzer Ablauf von Projekt bis Auswertung', async () => {
   await call(s, 'log_results', { post: a.id, channel: 'instagram', views: 900, followers: 120 }); assert.equal((await call(s, 'results')).posts[0].zahlen.instagram.views, 900); assert.equal((await call(s, 'results')).follower[0].follower, 120); await call(s, 'add_learning', { text: 'Zahlen im Hook helfen' }); const g = await call(s, 'get_project'); assert.equal(g.erkenntnisse[0].t, 'Zahlen im Hook helfen'); assert.equal(g.staerkste_posts[0].aufrufe, 900);
   await Promise.all([...Array(20)].map((_, i) => call(s, 'add_learning', { text: 'n' + i }))); assert.equal((await s.list('projects'))[0].learn.length, 21, 'gleichzeitige Änderungen gehen nicht verloren');
   await call(s, 'save_project', { name: 'Zweites' }); assert.match((await call(s, 'results')).fehler, /Welches Projekt/); assert.match((await call(s, 'add_inspiration', { project: 'Zweites', idea: 'x', url: 'javascript:alert(1)' })).fehler, /ungültig/); assert.ok(!TOOLS.some(t => /delete|publish/.test(t.name)));
+});
+test('Skript-Check: Hinweise mit Stelle im Text, eigenes Tempo', () => {
+  const lies = (x, o) => JSON.parse(JSON.stringify(Check.script([{ x, s: 0, ...o }]))).map(f => [x.slice(f.from, f.to), f.t.split(/[.:]/)[0]]);
+  assert.deepEqual(lies('Das ist eigentlich gut. Aufgrund der Übergröße passt es [Maß].'), [['eigentlich', '„eigentlich“ kannst du meistens streichen'], ['Aufgrund', '„Aufgrund“ sagt kaum jemand'], ['[Maß]', 'Hier fehlt noch etwas']]);
+  assert.deepEqual(lies('Kurz. ' + 'wort '.repeat(19).trim() + '. Ende.'), [['wort '.repeat(19).trim(), '19 Wörter in einem Satz']]);
+  assert.deepEqual(lies('Das kostet 1.500 Euro, z. B. im Laden, und hält zehn Jahre. ' + 'Drei kurze Wörter. '.repeat(8)), []); assert.deepEqual(lies('Soweit, sowieso, mannhaft'), [], 'nur ganze Wörter');
+  assert.deepEqual(lies('Man nimmt Leim, dann wartet man.').map(x => x[0]), ['Man']); assert.equal(lies('wort '.repeat(17), { s: 3 })[0][1], 'Dauert etwa 7 statt 3 Sekunden');
+  // 40 Wörter zu 0,2 s mit 0,05 s Abstand und einer langen Pause, die nicht zählt
+  const words = [...Array(40)].map((_, i) => ({ s: 0, a: i * .25 + (i > 20 ? 3 : 0), b: i * .25 + .2 + (i > 20 ? 3 : 0) })); assert.ok(Math.abs(Check.pace([{ words }]).v - 4) < .15); assert.ok(Math.abs(Check.pace([{ words, speed: 1.2 }]).v - 4.9) < .15); assert.equal(Check.pace([{ words: words.slice(0, 9) }]).v, 2.5); assert.equal(Check.pace([]).videos, 0);
 });
 test('Schnitt: Regeln für Wörter, Aussetzer und Grafiken', async () => {
   const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), W = t => { let x = 0; return t.split(' ').map(w => ({ w, s: 0, a: x, b: +((x += .4) - .05).toFixed(2) })) }, id = () => 'g', mk = t => { const words = W(t); return { words, segs: [{ s: 0, a: 0, b: words.at(-1).b + 1, on: true }], cuts: [], ov: [], E: {} } };

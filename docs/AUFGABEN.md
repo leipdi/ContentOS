@@ -61,6 +61,7 @@ Das konnte bisher niemand prüfen:
 - [x] Browsertests für die wichtigsten Wege: Post anlegen, gleichzeitig mit Claude arbeiten, Blitz, Schneiden, Speichern
 - [x] Lücken finden: Themen mal Formate mit Ergebnissen, Frage zu jeder Lücke, gute alte Posts wieder aufgreifen
 - [x] Speichern abgesichert: gleichzeitige Änderungen bleiben erhalten, nichts geht beim schnellen Schließen verloren, Sicherung mit Bildern und Warnung, Claude-Reste werden aufgeräumt
+- [x] Skript-Check beim Schreiben, ohne KI, mit dem eigenen Sprechtempo
 - [x] Version 5: Claude-Leiste mit Rückgängig, Serien, Texte pro Kanal, Titelbild aus dem Video, Tempo-Regler, schnellere Oberfläche
 - [x] Version 4: Schneiden über den Text, Spracherkennung auf dem Computer, 21 Grafiken, Blitz, Claude als Cutter, schneller Export
 - [x] Version 3: lokale App mit MCP-Verbindung zu Claude
