@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fakeSupabase } from './falsches-supabase.js';
@@ -136,4 +139,32 @@ test('Abgleich: Zufallstest mit drei Geräten und schlechter Verbindung', async 
   for (let i = 0; i < 12; i++) { await settle(); let open = 0; for (const x of D) for (const c of await x.sync.disputes()) { open++; await x.sync.decide({ ...c, choice: rnd(2) ? 'hier' : 'dort' }).catch(e => assert.equal(e.code, 'changed')); await settle() } if (!open) break }
   const [a, b, c] = await Promise.all(D.map(async d => Object.fromEntries(Object.entries(await d.store.all('posts')).sort().map(([k, x]) => [k, F.map(f => x[f] || '')])))); assert.deepEqual(a, b, 'Startzahl ' + seed); assert.deepEqual(b, c, 'Startzahl ' + seed);
   assert.deepEqual(Object.fromEntries([...S.data.values()].filter(r => r.doc).map(r => [r.id, F.map(f => JSON.parse(r.doc)[f] || '')]).sort()), a, 'Startzahl ' + seed); for (const d of D) assert.equal(d.sync.conflicts.size, 0);
+});
+
+/* ---------- Handyseite ---------- */
+const lade = (...files) => { const c = vm.createContext({ TextEncoder, TextDecoder, atob, btoa, setTimeout }); for (const f of files) vm.runInContext(readFileSync(new URL(f, import.meta.url), 'utf8'), c); return c };
+test('Handy: ändert nur, was angetippt wurde, verliert nichts bei Störungen und legt Gelöschtes nicht wieder an', async t => {
+  const { Handy } = lade('../app/merge.js', '../handy/daten.js'), S = await fakeSupabase(), id = S.user('h@test.de', 'geheim'); t.after(() => S.close());
+  const M = new Map(), storage = { getItem: k => M.get(k) ?? null, setItem: (k, v) => M.set(k, v), removeItem: k => M.delete(k) }, neu = () => new Handy({ fetch, storage }), H = neu();
+  const rest = (p, method, body) => H.call('/rest/v1/entries' + p, { method, body, headers: { Prefer: 'return=representation' } }), doc = x => JSON.parse(S.entry('h@test.de', 'posts', x).doc), pc = (x, d) => rest(`?col=eq.posts&id=eq.${x}&select=rev`, 'PATCH', { doc: d && JSON.stringify(d), device: 'PC' });
+  await assert.rejects(H.login({ url: S.url, key: S.key, email: 'h@test.de', password: 'falsch' }), e => e.code === 'login'); await H.login({ url: S.url, key: S.key, email: 'h@test.de', password: 'geheim' });
+  assert.deepEqual({ ...Handy.code('x#' + H.code()) }, { url: S.url, key: S.key, email: 'h@test.de' }); assert.equal(Handy.code('contentos-kaputt'), null);
+  await rest('', 'POST', ['a', 'b', 'c'].map(x => ({ col: 'posts', id: x, doc: JSON.stringify({ title: x, caption: 'alt', edit: { segs: [1] } }), device: 'PC' }))); S.max = 2; await H.sync(); S.max = 1000;
+  assert.equal(H.problem, ''); assert.equal(H.all('posts').length, 3); assert.equal(H.get('posts', 'a').edit, undefined);
+  // Der Computer ändert den Text, das Handy kennt noch den alten Stand und setzt nur den Haken. Dabei kommt eine Änderung genau dazwischen
+  await pc('a', { title: 'a', caption: 'neu', edit: { segs: [2] } }); let once = true; S.before = async req => { if (req.method === 'PATCH' && once) { once = false; const r = S.entry('h@test.de', 'posts', 'a'); r.rev++; r.doc = JSON.stringify({ ...JSON.parse(r.doc), tags: '#x' }) } };
+  H.change('posts', 'a', { ...H.get('posts', 'a'), posted: { x: true } }); await H.running; S.before = null; assert.deepEqual(doc('a'), { title: 'a', caption: 'neu', edit: { segs: [2] }, tags: '#x', posted: { x: true } });
+  // Ohne Verbindung sammeln, auch in zwei Tabs, und nach einem Neustart übertragen
+  S.down = 'weg'; H.change('posts', 'n1', { title: 'Idee 1' }); await H.running; const tab = neu(); tab.change('posts', 'n2', { title: 'Idee 2' }); await tab.running; H.change('posts', 'b', { ...H.get('posts', 'b'), status: 'live' }); await H.running;
+  assert.equal(H.problem, 'offline'); assert.equal(H.get('posts', 'n1').title, 'Idee 1'); S.down = null; const spaeter = neu(); assert.equal(spaeter.offen.length, 3); await spaeter.sync(); assert.equal(spaeter.problem, ''); assert.deepEqual([doc('n1').title, doc('n2').title, doc('b').status, doc('b').edit.segs[0]], ['Idee 1', 'Idee 2', 'live', 1]); assert.equal(neu().offen.length, 0);
+  // Am Computer gelöscht: der Haken vom Handy holt den Post nicht zurück
+  await H.sync(); await pc('c', null); H.change('posts', 'c', { ...H.get('posts', 'c'), status: 'live' }); await H.running; assert.equal(S.entry('h@test.de', 'posts', 'c').doc, null); assert.equal(H.get('posts', 'c'), null); assert.equal(H.offen.length, 0);
+  // Ausweis abgelaufen: erneuern und weitermachen. Neu angelegte Datenbank: alles neu holen
+  S.expire(); await H.sync(); assert.equal(H.problem, ''); S.wipe(); await rest('', 'POST', [{ col: 'posts', id: 'z', doc: '{"title":"z"}', device: 'PC' }]); await H.sync(); assert.deepEqual([...H.all('posts')].map(p => p.id), ['z']);
+  await H.logout(); assert.equal(M.size, 0); assert.ok(id);
+});
+test('QR-Bild: bleibt genau so, wie es zwei fremde Lesegeräte erkannt haben', () => {
+  const { QR } = lade('../app/qr.js');
+  for (const [n, size, sum] of [[17, 21, '8061f4a9b52670e0'], [150, 45, '0dfd91dcbcd764e4'], [400, 69, 'e860630cf593c9c5']]) { const m = QR.make('https://a.de/#'.padEnd(n, 'aZ-_9xQ7')); assert.equal(m.length, size); assert.equal(createHash('sha256').update(m.map(r => r.map(Number).join('')).join('\n')).digest('hex').slice(0, 16), sum) }
+  assert.throws(() => QR.make('x'.repeat(859)));
 });

@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 const url = process.env.CONTENTOS_TEST_URL, key = process.env.CONTENTOS_TEST_KEY, tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'cos-'));
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:|$)/.test(url || '')) throw Error('Dieser Test läuft nur mit einem Supabase auf dem eigenen Computer.');
@@ -45,4 +47,20 @@ test('Abgleich mit zwei Geräten: anlegen, ändern, Streit, löschen, Bild, Sond
   const run = d => { d.sync.scan = true; return d.sync.run() }; await Promise.all([run(a), run(b)]); await a.go(); await b.go(); await a.go();
   for (const d of [a, b]) for (let i = 0; i < 20; i++) { const x = await d.store.get('posts', 'm' + (i + 10)); assert.deepEqual([x.f0, x.f1], [i, i]) }
   await a.sync.cloud.save({ ...await a.sync.cloud.account(), until: 0 }); await a.go(); await a.sync.logout(); await b.go();
+});
+
+test('Handyseite: das echte Supabase lässt Anfragen von einer fremden Webseite zu, und Idee und Haken kommen an', async () => {
+  const c = vm.createContext({ TextEncoder, TextDecoder, atob, btoa, setTimeout }); for (const f of ['../app/merge.js', '../handy/daten.js']) vm.runInContext(readFileSync(new URL(f, import.meta.url), 'utf8'), c);
+  // Macht nach, was ein Browser tut: vorher fragen, ob Methode und Köpfe erlaubt sind
+  const Origin = 'https://beispiel.github.io', browser = async (u, o) => {
+    const names = Object.keys(o.headers).map(x => x.toLowerCase()), pre = await fetch(u, { method: 'OPTIONS', headers: { Origin, 'Access-Control-Request-Method': o.method, 'Access-Control-Request-Headers': names.join(',') } }), h = x => (pre.headers.get(x) || '').toLowerCase();
+    assert.ok(pre.ok && ['*', Origin].includes(h('access-control-allow-origin')), `${o.method} ${u}: ${pre.status}`); if (!['GET', 'POST'].includes(o.method)) assert.match(h('access-control-allow-methods'), new RegExp(o.method.toLowerCase()));
+    for (const n of names) assert.ok(n !== 'authorization' && h('access-control-allow-headers') === '*' || h('access-control-allow-headers').split(/, */).includes(n), `Kopf ${n} nicht erlaubt: ${h('access-control-allow-headers')}`);
+    const r = await fetch(u, { ...o, headers: { ...o.headers, Origin } }); assert.ok(['*', Origin].includes(r.headers.get('access-control-allow-origin'))); return r;
+  };
+  const M = new Map(), H = new c.Handy({ fetch: browser, storage: { getItem: k => M.get(k) ?? null, setItem: (k, v) => M.set(k, v), removeItem: k => M.delete(k) } }), a = await device(me);
+  await a.store.set('posts', 'handy1', { title: 'Vom Computer', edit: { segs: [1] } }); a.sync.scan = true; await a.sync.run();
+  await H.login({ url, key, email: me, password }); await H.sync(); assert.equal(H.problem, ''); assert.equal(H.get('posts', 'handy1').title, 'Vom Computer');
+  H.change('posts', 'handy1', { ...H.get('posts', 'handy1'), status: 'live' }); H.change('posts', 'handy2', { title: 'Vom Handy' }); await H.running; assert.equal(H.problem, ''); assert.equal(H.offen.length, 0);
+  await a.sync.run(); const p = await a.store.get('posts', 'handy1'); assert.deepEqual([p.status, p.edit.segs[0], (await a.store.get('posts', 'handy2')).title], ['live', 1, 'Vom Handy']);
 });

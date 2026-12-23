@@ -98,6 +98,8 @@ Andere Programme mit MCP erreichen ContentOS unter `http://localhost:4870/mcp`, 
 
 Freiwillig. In ContentOS: **Einstellungen**, **Konto und Geräte**, **Einrichten**. Die Anleitung führt dich einmal durch die Einrichtung bei [Supabase](https://supabase.com). Auf jedem weiteren Computer fügst du nur den Verbindungscode ein und gibst dein Passwort ein.
 
+**Handy.** Eine kleine Seite fürs Handy zeigt deinen Plan, hält Ideen fest, kopiert fertige Texte und hakt Gepostetes ab, auch ohne Internet. Sie ist gebaut, aber noch nicht veröffentlicht. Sobald sie im Netz steht, erscheint in ContentOS unter **Weiteres Gerät verbinden** ein QR-Bild zum Scannen. Geschnitten und geschrieben wird weiter am Computer.
+
 Jeder verwaltet sein eigenes Supabase-Projekt, es gibt keinen gemeinsamen Dienst. Das kostenlose Projekt schläft nach einer Woche ohne Nutzung ein, ContentOS sagt dir dann, was zu tun ist. Wie der Abgleich arbeitet und wer was sehen kann, steht in [docs/ABGLEICH.md](docs/ABGLEICH.md).
 
 ## Wo liegen meine Inhalte?

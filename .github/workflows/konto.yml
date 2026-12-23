@@ -3,7 +3,7 @@ name: Konto
 on:
   workflow_dispatch:
   push:
-    paths: ['supabase/**', 'src/sync.js', 'src/cloud.js', 'src/store.js', 'app/merge.js', 'test/konto.mjs', '.github/workflows/konto.yml']
+    paths: ['supabase/**', 'src/sync.js', 'src/cloud.js', 'src/store.js', 'app/merge.js', 'handy/daten.js', 'test/konto.mjs', '.github/workflows/konto.yml']
 permissions:
   contents: read
 jobs:

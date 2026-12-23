@@ -36,6 +36,16 @@ Gelöschtes hinterlässt im Konto eine leere Zeile, damit die anderen Geräte da
 
 Videos und Aufnahmen. Den Schnitt siehst du überall, das Video wählst du auf dem anderen Gerät noch einmal aus.
 
+## Das Handy
+
+Die Handyseite ist eine einfache Webseite ohne eigenen Server. Sie besteht nur aus Programmteilen, Inhalte stehen dort keine. Nach der Anmeldung holt dein Handy die Inhalte direkt aus deinem Supabase-Projekt.
+
+- Der QR-Code öffnet die Seite und bringt Adresse, öffentlichen Schlüssel und E-Mail mit. Dieser Teil steht hinter dem `#` und wird vom Browser nie an die Webseite geschickt. Dein Passwort gibst du selbst ein, es wird nicht gespeichert.
+- Das Handy merkt sich den letzten Stand, damit du ihn auch ohne Internet siehst. Was du änderst, wartet dort und wird einzeln auf den neuesten Stand im Konto angewendet. Löschen kann das Handy nichts.
+- Der Ausweis für die Anmeldung und dieser Stand liegen im Speicher des Browsers. Wer dein entsperrtes Handy hat, kommt daran. Abmelden löscht beides.
+- Auf dem iPhone vergisst Safari Webseiten nach etwa einer Woche ohne Besuch. Mit ContentOS auf dem Startbildschirm passiert das nicht.
+- Alle Seiten unter derselben Adresse `….github.io` teilen sich den Speicher des Browsers. Veröffentliche dort also keine fremden Programme.
+
 ## Wo steht was?
 
 | Datei | Aufgabe |
@@ -45,6 +55,8 @@ Videos und Aufnahmen. Den Schnitt siehst du überall, das Video wählst du auf d
 | `src/sync.js` | Der Abgleich: holen, zusammenführen, hochladen |
 | `app/merge.js` | Drei Fassungen vergleichen (`three`) |
 | `app/konto.js` | Einrichten, Anmelden, Fragen bei zwei Fassungen |
+| `handy/` | Die Handyseite, `daten.js` holt und ändert, `handy.js` zeigt an |
+| `app/qr.js` | Zeichnet das QR-Bild |
 | `ContentOS-Daten/.abgleich` | Letzter gemeinsamer Stand, eine Datei pro Eintrag |
 
 Geprüft wird das in `test/abgleich.js` mit nachgestellten Geräten, auch zufällig und mit abbrechender Verbindung, und in `test/konto.mjs` mit einem echten Supabase.

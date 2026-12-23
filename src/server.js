@@ -53,7 +53,7 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
       }
       if (M !== 'GET') return send(res, 405, { code: 'method' });
       const f = path.join(APP, seg.length ? seg.join('/') : 'index.html'); if (!f.startsWith(APP) || !TYPE[path.extname(f)]) return send(res, 404, {});
-      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="konto.js"></script>\n<script src="main.js">').replace('</head>', '<link rel="stylesheet" href="konto.css">\n</head>'));
+      let d = await fs.readFile(f); if (f.endsWith('index.html')) d = Buffer.from(String(d).replace('<script src="main.js">', '<script src="local.js"></script>\n<script src="qr.js"></script>\n<script src="konto.js"></script>\n<script src="main.js">').replace('</head>', '<link rel="stylesheet" href="konto.css">\n</head>'));
       res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)], 'Cache-Control': 'no-cache' }); res.end(d);
     } catch (e) {
       if (res.headersSent) return res.end();
@@ -68,11 +68,18 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
   return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, '127.0.0.1', () => { sync.start(); ok(srv) }) });
 }
 
+// Die Handyseite liegt öffentlich im Netz, ohne Inhalte. Nur anbieten, wenn es sie dort wirklich gibt. Eine eigene Kopie: CONTENTOS_HANDY setzen
+async function handyseite() {
+  const url = process.env.CONTENTOS_HANDY || 'https://leipdi.github.io/ContentOS/';
+  return fetch(url, { signal: AbortSignal.timeout(4000) }).then(async r => r.ok && (await r.text()).includes('<title>ContentOS am Handy') ? url : '').catch(() => '');
+}
+
 // Konto und Abgleich. Ausweise und Schlüssel bleiben im Server, die Oberfläche bekommt nur den Stand
 async function konto(sync, M, what, q) {
   if (M === 'GET' && !what) return sync.status();
   if (M === 'GET' && what === 'streit') return sync.disputes();
   if (M === 'GET' && what === 'code') { const a = await sync.cloud.account(); return { code: a ? 'contentos-' + Buffer.from(JSON.stringify([a.url, a.key, a.email])).toString('base64url') : '' } }
+  if (M === 'GET' && what === 'handy') return { url: await handyseite() };
   if (M === 'GET' && what === 'einrichtung') return { sql: await fs.readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8') };
   if (M === 'POST' && what === 'anmelden') return sync.login(q);
   if (M === 'POST' && what === 'beginnen') return sync.begin();

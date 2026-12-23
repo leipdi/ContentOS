@@ -35,7 +35,7 @@ Das konnte bisher niemand prüfen:
 
 ## Danach
 
-- [ ] Zugriff vom Handy, sobald das Konto steht: ansehen, Ideen festhalten, Texte kopieren
+- [ ] Handyseite veröffentlichen (Daniel entscheidet): auf GitHub unter Settings, Pages als Quelle „GitHub Actions“ wählen, dann den Ablauf „Handyseite“ starten. Danach auf einem echten iPhone und Android-Handy ausprobieren
 
 ## Ideen
 
