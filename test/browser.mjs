@@ -128,6 +128,9 @@ test('Gleichzeitig mit Claude: beide Änderungen bleiben, Konflikte werden gemel
   await page.fill('#p-caption', 'Meine Fassung'); await claude('update_post', { id, caption: 'Andere Fassung' });
   await page.click('#toast button:has-text("Andere nehmen")');
   await until('Andere Fassung nicht übernommen', () => read('posts', id), p => p.caption === 'Andere Fassung');
+  // Claude schreibt dasselbe Feld, während die Antwort auf das eigene Speichern noch unterwegs ist: Das Neuere gilt, auch auf dem Bildschirm
+  let einmal = true; const weg = `**/api/db/posts/${id}`; await page.route(weg, async r => { if (r.request().method() !== 'PATCH' || !einmal) return r.continue(); einmal = false; const a = await r.fetch(); await claude('update_post', { id, caption: 'Danach von Claude' }); await new Promise(k => setTimeout(k, 900)); await r.fulfill({ response: a }) });
+  await page.fill('#p-caption', 'Kurz davor von mir'); await until('Neueres geht verloren', () => page.evaluate(id => S.posts[id].caption, id), v => v === 'Danach von Claude'); assert.equal((await read('posts', id)).caption, 'Danach von Claude'); await page.unroute(weg);
 });
 
 test('Zurückgenommen, während noch gespeichert wird: Das Zurücknehmen gilt', async () => {

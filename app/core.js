@@ -70,7 +70,7 @@ async function flush(k,leaving){
   if(!db){dirty.delete(k);return}
   const[col,id]=keyParts(k),sent=plain(e.v),known=base.get(k),c=Merge.diff(known,sent);
   if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync();return}
-  e.busy=true;e.c=c;
+  e.busy=true;e.c=c;e.late=null;
   try{
     const r=await db.doc(k).merge({...c,create:!known},leaving);
     e.busy=false;
@@ -78,7 +78,9 @@ async function flush(k,leaving){
     const got=Merge.adopt(e.v,[sent,own(base.get(k)||sent,c,sent)],r.doc);
     base.set(k,r.doc);
     if(r.conflicts.length)clash(col,id,r.conflicts);
-    if(Merge.empty(Merge.diff(r.doc,e.v))){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync()}else flush(k);
+    // Kam unterwegs schon etwas Neueres an, gilt es jetzt. Es wird nicht noch einmal gemeldet
+    if(e.late?.v>r.doc.v)mix(col,id,e.late);
+    if(Merge.empty(Merge.diff(base.get(k),e.v))){dirty.delete(k);unstash(k);saved(col,id);if(col==="posts"&&id===X.id)edSync()}else flush(k);
     if(got.length)refresh(col,id);
   }catch(x){
     e.busy=false;
@@ -124,7 +126,7 @@ function fillOpen(){
 function mix(col,id,fresh){
   const k=col+"/"+id,o=S[col][id],known=base.get(k),e=dirty.get(k);
   if(!known)return;
-  if(e?.busy)fresh=own(fresh,e.c,o);
+  if(e?.busy){e.late=fresh;fresh=own(fresh,e.c,o)}
   const got=Merge.adopt(o,[known],fresh),b={...fresh};
   for(const f of Merge.fields(known,fresh,o))if(!Merge.equal(o,fresh,f)&&!Merge.equal(known,fresh,f))b[f]=known[f];
   // Scheitert das Speichern, muss das Unterwegs weiter als ungespeichert gelten
