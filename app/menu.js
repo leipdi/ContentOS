@@ -1,20 +1,20 @@
 // Menü zu einem Post: Rechtsklick, langer Druck am Handy oder der Knopf mit den drei Punkten.
 // Damit geht ohne Ziehen alles, was im Plan sonst Ziehen braucht: Termin und Arbeitsstand ändern.
 const PM_X="M5 12h.01M12 12h.01M19 12h.01";
-const dots=p=>`<button class="dots" data-a="pmenu" data-id="${esc(p.id)}" aria-haspopup="menu" aria-label="Mehr zu ${esc(p.title||"diesem Post")}">${icon(PM_X,18).replace('stroke-width="2"','stroke-width="3"')}</button>`;
+const dots=p=>`<button class="dots" data-a="pmenu" data-id="${esc(p.id)}" aria-haspopup="dialog" aria-label="Mehr zu ${esc(p.title||"diesem Post")}">${icon(PM_X,18).replace('stroke-width="2"','stroke-width="3"')}</button>`;
 const PMENU={id:null,from:null,el:document.createElement("div")};
-PMENU.el.id="pmenu";PMENU.el.setAttribute("role","menu");PMENU.el.hidden=true;document.body.append(PMENU.el);
+PMENU.el.id="pmenu";PMENU.el.setAttribute("role","dialog");PMENU.el.hidden=true;document.body.append(PMENU.el);
 
 function openMenu(id,x,y,from){
   const p=S.posts[id],pr=p&&projOf(p);if(!pr)return;
   const f=flow(pr),at=stI(p.status,pr),el=PMENU.el,free=nextFree(pr);
-  const item=(act,label,note="",cls="")=>`<button role="menuitem" data-m="${act}"${cls?` class="${cls}"`:""}><span>${label}</span>${note?`<small>${note}</small>`:""}</button>`;
+  const item=(act,label,note="",cls="")=>`<button data-m="${act}"${cls?` class="${cls}"`:""}><span>${label}</span>${note?`<small>${note}</small>`:""}</button>`;
   Object.assign(PMENU,{id,from,at:performance.now()});
   el.setAttribute("aria-label",p.title||"Post");
   el.innerHTML=`<p class="mt">${esc(p.title||"Ohne Titel")}</p>${item("open","Öffnen")}<hr>
     <h4>Termin</h4><label class="mdate"><span class="vh">Datum</span><input type="date" value="${esc(p.date||"")}"></label>
     ${p.date!==free?item("free","Nächster freier Tag",fmtD(day(free),{weekday:"short",day:"numeric",month:"short"})):""}${p.date?item("nodate","Termin entfernen"):""}<hr>
-    <h4>Arbeitsstand</h4>${f.map(([k,n],i)=>`<button role="menuitemradio" aria-checked="${i===at}" data-m="st" data-k="${esc(k)}"><span>${esc(n)}</span></button>`).join("")}<hr>
+    <h4>Arbeitsstand</h4>${f.map(([k,n],i)=>`<button aria-pressed="${i===at}" data-m="st" data-k="${esc(k)}"><span>${esc(n)}</span></button>`).join("")}<hr>
     ${item("dup","Duplizieren")}${item("del","Löschen","","danger")}`;
   el.hidden=false;
   const w=el.offsetWidth,h=el.offsetHeight;
