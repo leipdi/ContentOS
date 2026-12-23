@@ -50,7 +50,7 @@ async function flush(k,leaving){
   clearTimeout(e.t);
   if(!db){dirty.delete(k);return}
   const[col,id]=keyParts(k),sent=plain(e.v),known=base.get(k),c=Merge.diff(known,sent);
-  if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);return}
+  if(known&&Merge.empty(c)){dirty.delete(k);unstash(k);if(col==="posts"&&id===X.id)edSync();return}
   e.busy=true;
   try{
     const r=await db.doc(k).merge({...c,create:!known},leaving);
