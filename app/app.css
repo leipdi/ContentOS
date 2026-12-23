@@ -44,7 +44,7 @@ button.pri{background:var(--act);color:var(--onact);border-color:transparent;fon
 button.danger{color:var(--bad)}button:disabled{opacity:.45;cursor:default}button.icon{width:44px;padding:0;display:grid;place-items:center;flex:none}.mic.on{background:var(--bad);color:#fff}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px}
 input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--field);padding:9px 12px}select{width:auto;max-width:100%}label.f select{width:100%}
-textarea{resize:vertical;line-height:1.45;field-sizing:content}input[type=color]{padding:4px;height:44px}input[type=range]{padding:0;accent-color:var(--act);border:0;background:none;min-height:32px}
+textarea{resize:vertical;line-height:1.45;field-sizing:content}input[type=color]{padding:4px;height:44px;min-width:56px}input[type=range]{padding:0;accent-color:var(--act);border:0;background:none;min-height:32px}
 input[type=checkbox]{width:20px;min-height:20px;height:20px;accent-color:var(--act);flex:none;margin:0}input[type=file]{padding:8px}
 label.f{display:grid;gap:5px;font-size:14px;font-weight:500;color:var(--soft)}label.f>*{font-size:16px;font-weight:400;color:var(--ink)}label.rg span{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
 label.ck{cursor:pointer;min-height:44px}
@@ -435,3 +435,9 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 @media(max-width:1000px) and (min-width:761px){.kpis>div:nth-child(3){border-left:0}.kpis>div:nth-child(n+3){border-top:1px solid var(--line)}}
 /* Im Monat ist neben „Überfällig“ kein Platz mehr für Kanäle */
 @media(min-width:761px){.dc .card em:has(.late) abbr{display:none}}.dc .card em .late{flex:none}
+/* Schnitt aufgeräumt: Reiter bleiben beim Scrollen stehen, zugeklappte Bereiche zeigen ihren Stand */
+.folds{display:grid}.folds:empty{display:none}.folds .fold:last-child{border-bottom:1px solid var(--line)}.fold>summary small{margin-left:auto;padding:0 12px;font-size:14px;font-weight:400;color:var(--soft);text-align:right}
+.trans .tl{background:none;display:inline-flex;align-items:center;gap:7px;padding:0 10px}
+@media(max-width:1240px){.trans .tl span{display:none}}
+@media(min-width:761px){.edp{padding-top:0}.edp>.tabs{position:sticky;top:0;z-index:4;margin-top:18px;box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-18px -100vmax -10px)}}
+.found{outline:3px solid var(--act);outline-offset:5px;border-radius:8px}

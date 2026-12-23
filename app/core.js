@@ -172,7 +172,7 @@ const secs=n=>n>=60?`${Math.floor(n/60)}:${p2(Math.round(n%60))} Min.`:`${Math.r
 function nextFree(p=P()){const days=p.days?.length?p.days:[1,3,5],used=new Set(posts(p.id).map(x=>x.date));for(let i=1;i<120;i++){const d=add(new Date,i);if(days.includes(d.getDay())&&!used.has(iso(d)))return iso(d)}return iso(add(new Date,1))}
 function newPost(o={}){const p=S.projects[o.project]||P();return{id:uid(),project:p.id,title:"",status:"idee",pillar:p.pillars?.[0]?.n||"",format:"",channels:[...(p.channels||[])],date:null,time:p.time||"18:00",hook:"",beats:[],shots:[],caption:"",tags:"",metrics:{},created:Date.now(),...o}}
 const live=(id=S.pid)=>posts(id).filter(p=>p.status==="live"&&p.date);
-const weekCount=(m,id)=>live(id).filter(p=>day(p.date)>=m&&day(p.date)<add(m,7)).length;
+const weekCount=(m,id)=>{const a=iso(m),b=iso(add(m,7));return live(id).filter(p=>p.date>=a&&p.date<b).length};
 const sumM=(p,k)=>Object.values(p.metrics||{}).reduce((a,m)=>a+Number(m?.[k]||0),0),inter=p=>["likes","comments","shares","saves"].reduce((a,k)=>a+sumM(p,k),0);
 const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(s[(n-1)>>1]+s[n>>1])/2:0};
 const factor=p=>{const v=sumM(p,"views"),o=live(p.project).filter(x=>x.id!==p.id&&sumM(x,"views")).map(x=>sumM(x,"views"));return v&&o.length>=3?v/median(o):null};

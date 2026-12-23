@@ -8,7 +8,7 @@ const Hilfe = (() => {
 
   function sounds() {
     const P = placed(pl());
-    return `<h3>Geräusche</h3>${X.snd.length ? `<div class="ovl">${X.snd.map(o => { const q = P.find(p => p.o === o); return `<div><button data-a="hgo" data-id="${esc(o.id)}"><b>${esc(Sfx.NAMES[o.k] || o.k)}</b><small>${esc(near(o))}</small></button><span class="num sub small">${q ? mm(q.at) : 'raus'}</span><button class="icon" data-a="hsdel" data-id="${esc(o.id)}" aria-label="Geräusch entfernen">${x}</button></div>` }).join('')}</div>` : `<p class="small sub">Kleine Geräusche halten die Aufmerksamkeit. Weniger ist mehr: etwa eins alle vier Sekunden.</p>`}
+    return `${X.snd.length ? `<div class="ovl">${X.snd.map(o => { const q = P.find(p => p.o === o); return `<div><button data-a="hgo" data-id="${esc(o.id)}"><b>${esc(Sfx.NAMES[o.k] || o.k)}</b><small>${esc(near(o))}</small></button><span class="num sub small">${q ? mm(q.at) : 'raus'}</span><button class="icon" data-a="hsdel" data-id="${esc(o.id)}" aria-label="Geräusch entfernen">${x}</button></div>` }).join('')}</div>` : `<p class="small sub">Kleine Geräusche halten die Aufmerksamkeit. Weniger ist mehr: etwa eins alle vier Sekunden.</p>`}
     <div class="row">${X.words.length ? ask0 : ''}${X.words.length && !X.snd.length ? '<button data-a="hauto">Automatisch</button>' : ''}</div>
     <p class="small">Einfügen bei <span id="gat" class="num">${mm(X.t)}</span></p><div class="tpls three">${Object.entries(SOUNDS).map(([k, [n]]) => `<button data-a="hsadd" data-id="${k}">${n}</button>`).join('')}</div>`;
   }

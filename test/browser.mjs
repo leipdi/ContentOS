@@ -223,8 +223,8 @@ test('Alte Aufnahmen aus dem Browser ziehen in den Ordner um, unbekannte bleiben
 
 test('Schneiden: Wort löschen, Rückgängig, Schnitt übersteht das Neuladen', async () => {
   const edit = async () => (await read('posts', blitz)).edit, len = e => e.segs.filter(s => s.on).reduce((a, s) => a + s.b - s.a, 0);
-  await page.click('[data-a="et"][data-id="text"]'); await page.click('summary:has-text("Text")'); await page.fill('#captext', 'Heute zeige ich dir ganz kurz mein Beispiel aus der Werkstatt'); await page.click('[data-a="realign"]');
-  const a = await until('Text nicht ausgerichtet', edit, e => e.words.length === 11), full = len(a);
+  await page.click('[data-a="et"][data-id="unter"]'); await page.click('summary:has-text("Text")'); await page.fill('#captext', 'Heute zeige ich dir ganz kurz mein Beispiel aus der Werkstatt'); await page.click('[data-a="realign"]');
+  const a = await until('Text nicht ausgerichtet', edit, e => e.words.length === 11), full = len(a); await page.click('[data-a="et"][data-id="text"]');
   await page.click('#tx [data-w="4"]'); await page.keyboard.press('Backspace');
   await until('Wort nicht entfernt', edit, e => len(e) < full - .05); assert.match(await page.getAttribute('#tx [data-w="4"]', 'class'), /off/);
   await page.keyboard.press('Control+z'); await until('Rückgängig wirkt nicht', edit, e => Math.abs(len(e) - full) < .01);
@@ -345,8 +345,8 @@ test('Geräusche und Ideen: Claude schlägt vor, Geräusch ist zu hören, Clip a
   const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; c.getContext('2d').fillRect(0, 0, 90, 160); return c.toDataURL('image/png').split(',')[1] }), 'base64'), [f] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-a="hiadd"]')]); await f.setFiles([{ name: 'Trick.png', mimeType: 'image/png', buffer: png }]);
   e = (await until('Clip aus der Idee fehlt', () => read('posts', id), p => p.edit.br?.length === 1 && !p.edit.idea)).edit; assert.ok(Math.abs(e.br[0].t - e.words[6].a) < .1 && e.br[0].d > 1.5);
   await page.click('[data-a="brsel"][data-id=""]').catch(() => {}); await page.click('[data-a="et"][data-id="ton"]'); await page.click('[data-a="hsadd"][data-id="ding"]'); await page.click(`[data-a="hsdel"][data-id="${e.snd[0].id}"]`); await until('Geräusche stimmen nicht', () => read('posts', id), p => p.edit.snd?.map(o => o.k).join() === 'ding');
-  await page.click('[data-a="et"][data-id="look"]'); await page.click('[data-tune]'); await until('Farben nicht gemessen', () => read('posts', id), p => p.edit.E.tune && p.edit.col?.[0]?.b > 0, 20000);
-  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length && X.snd.length === 1 && X.col); await page.click('[data-a="et"][data-id="look"]'); assert.ok(await page.isChecked('[data-tune]')); await page.click('[data-tune]'); await until('Farben nicht aus', () => read('posts', id), p => !p.edit.E.tune);
+  await page.click('[data-a="et"][data-id="bild"]'); await page.click('[data-tune]'); await until('Farben nicht gemessen', () => read('posts', id), p => p.edit.E.tune && p.edit.col?.[0]?.b > 0, 20000);
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length && X.snd.length === 1 && X.col); await page.click('[data-a="et"][data-id="bild"]'); assert.ok(await page.isChecked('[data-tune]')); await page.click('[data-tune]'); await until('Farben nicht aus', () => read('posts', id), p => !p.edit.E.tune);
   await page.evaluate(o => { change(() => { Object.assign(X, o); X.snd = []; X.idea = []; X.col = null }); EA.et('text'); edDraw() }, keep); await until('Nicht aufgeräumt', () => read('posts', id), p => !p.edit.snd && !p.edit.br && !p.edit.col);
 });
 
@@ -374,12 +374,19 @@ test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Origi
   assert.deepEqual(alt, [1, true]); await until('Kurzes Video hängt noch am Original', () => read('posts', p.id), q => !q.edit.from);
 });
 
+test('Suche springt zu jeder Funktion im Schnitt und klappt den Bereich auf', async () => {
+  await page.keyboard.press('Control+k'); await page.fill('#cmdq', 'endkarte'); await page.keyboard.press('Enter'); await page.waitForSelector('.found [data-e="end"]'); assert.equal(await page.evaluate(() => X.tab), 'grafik');
+  // Kein Ziel darf ins Leere zeigen, sonst findet man etwas, das es nicht gibt
+  assert.deepEqual(await page.evaluate(() => edFind().filter(f => { $$('.found').forEach(e => e.classList.remove('found')); f.f(); return !$('.found') }).map(f => f.t)), []);
+  await page.evaluate(() => { for (const k of ['pausen', 'wort', 'rand', 'clips']) X['f_' + k] = false; EA.et('text') });
+});
+
 test('Schreibweise merken: ein Wort berichtigen, überall übernehmen, wieder entfernen', async () => {
   await page.evaluate(() => { change(() => { X.words[1].w = 'Leimkraft,'; X.words[4].w = 'leimkraft.' }); edDraw() });
   await page.dblclick('#tx [data-w="1"]'); await page.fill('.wed', 'LeimKraft,'); await page.keyboard.press('Enter'); await page.click('#toast button:has-text("Immer so schreiben")');
   assert.deepEqual(await page.evaluate(() => [X.words[1].w, X.words[4].w]), ['LeimKraft,', 'LeimKraft.']);
   const pid = await page.evaluate(() => S.posts[X.id].project); await until('Schreibweise nicht gespeichert', () => read('projects', pid), p => p.spell?.length === 1 && p.spell[0][1] === 'LeimKraft');
-  await page.click('summary:has-text("Schreibweisen (1)")'); await page.click('[data-a="spelldel"]'); await until('Schreibweise noch da', () => read('projects', pid), p => !p.spell.length);
+  await page.click('[data-a="et"][data-id="unter"]'); await page.click('summary:has-text("Schreibweisen (1)")'); await page.click('[data-a="spelldel"]'); await until('Schreibweise noch da', () => read('projects', pid), p => !p.spell.length); await page.click('[data-a="et"][data-id="text"]');
 });
 
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
@@ -387,13 +394,18 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);
   assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
   // Das fertige Video mit frischen Augen ansehen: Länge, Größe, ist das Bild nicht schwarz, ist etwas zu hören?
-  const got = await page.evaluate(async b64 => {
+  const got = await page.evaluate(async ([b64, want]) => {
     const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' }));
     await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); const s = new Promise(r => v.onseeked = r); v.currentTime = 1; await s;
     const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 90, 160); const px = x.getImageData(0, 0, 90, 160).data; let light = 0; for (let i = 0; i < px.length; i += 4) light += px[i] + px[i + 1] + px[i + 2];
     const a = (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer.slice(0))).getChannelData(0); let loud = 0; for (const y of a) loud = Math.max(loud, Math.abs(y));
-    return { dur: v.duration, w: v.videoWidth, h: v.videoHeight, light: light / (px.length / 4 * 3), loud };
-  }, raw.toString('base64'));
+    // Beim Öffnen wird nur die Tonspur gelesen. Es muss genau dasselbe herauskommen wie aus der ganzen Datei
+    const f = new File([u], 'x.mp4'), only = await Demux.sound(f), b = (await Cut.sound(f)).getChannelData(0), same = !!only && only.size < f.size && b.length === a.length && b.every((y, i) => y === a[i]);
+    // Nach dem Springen steht sofort das richtige Bild da, nicht noch das alte
+    const look = () => { x.drawImage(v, 0, 0, 90, 160); return x.getImageData(0, 0, 90, 160).data }; let old = 0; for (const t of [.3, want * .7, .6, want * .4]) { await Cut.seek(v, t); const p = look(); await new Promise(r => setTimeout(r, 250)); const q = look(); let d = 0; for (let i = 0; i < p.length; i++) d += Math.abs(p[i] - q[i]); if (d / p.length > 1) old++ }
+    return { dur: v.duration, w: v.videoWidth, h: v.videoHeight, light: light / (px.length / 4 * 3), loud, same, fps: await Demux.fps(f), old };
+  }, [raw.toString('base64'), want]);
+  assert.ok(got.same, 'Tonspur allein klingt anders'); assert.equal(Math.round(got.fps), 30); assert.equal(got.old, 0, 'Altes Bild nach dem Springen');
   assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
 });
 
