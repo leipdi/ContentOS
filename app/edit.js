@@ -57,7 +57,7 @@ function graphic(o,words,GFX,id){const t=GFX[o.tpl];if(!t)throw Error(`Grafik "$
  return{id:o.id||id(),tpl:o.tpl,s:w?w.s:o.s||0,t:r3(Math.max(0,w?w.a-.1:o.t||0)),d:Math.min(15,Math.max(1,o.tpl==="countdown"?0:readMin(t,v),Number(o.d)||(o.tpl==="countdown"?Number(v.num)||3:t.dur))),mode:["voll","ueber"].includes(o.mode)?o.mode:t.mode,v}}
 /* Anweisungen von Claude (Knopf oder MCP) auf einen Schnitt anwenden. Fehlerhafte Teile werden übersprungen und gemeldet */
 function direct(ed,d,{GFX,STYLES,id}){
- const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
+ const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],br:(ed.br||[]).map(b=>({...b})),cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
  const span=(x,f)=>{const[i,j=i]=Array.isArray(x)?x:[x];if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=n){log.push(`Wörter ${JSON.stringify(x)} übersprungen: es gibt 0 bis ${n-1}`);return}f(i,j)};
  if(d.style){const s=STYLES[d.style];if(s){const{pause,sens,...rest}=s.E;Object.assign(e.E,rest);e.E.style=d.style}else log.push(`Stil "${d.style}" gibt es nicht. Möglich: ${Object.keys(STYLES).join(", ")}`)}
  for(const x of d.remove||[])span(x,(i,j)=>setWords(e,i,j,false));
@@ -72,6 +72,7 @@ function direct(ed,d,{GFX,STYLES,id}){
   while((hit=near())&&fresh.has(hit)&&Math.abs(hit.t-o.t)>=1.6){const a=hit.t<o.t?hit:o,b=a===o?hit:o;a.d=r3(b.t-a.t-.1)}
   if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o);fresh.add(o)}catch(x){log.push(x.message)}
  e.ov.sort((a,b)=>a.s-b.s||a.t-b.t);
+ moveCovers(e,d.clips,log);
  if(d.turn)TURNS[d.turn]?e.E.turn=d.turn:log.push(`Übergang "${d.turn}" gibt es nicht. Möglich: ${Object.keys(TURNS).join(", ")}`);
  if(Number(d.speed))e.E.speed=Math.min(1.5,Math.max(.8,Number(d.speed)));
  if(typeof d.hook==="string"){e.E.hookText=d.hook.slice(0,200);e.E.hook=!!d.hook.trim()}
@@ -81,6 +82,28 @@ function direct(ed,d,{GFX,STYLES,id}){
 const help=GFX=>Object.entries(GFX).filter(([,t])=>!needsPic(t)).map(([k,t])=>`${k}: ${t.use}. Felder: ${t.fields.map(([f,l])=>`${f} (${l})`).join(", ")}`).join("\n");
 /* Transkript mit Wortnummern, wie Claude es liest. Rausgeschnittenes steht in ~Tilden~ */
 function transcript(ed){return lines(ed.words).map(l=>{let o="",off=false;for(let i=l.i;i<=l.j;i++){const w=ed.words[i],k=kept(ed.segs,w);if(!k&&!off){o+=" ~";off=true}else if(k&&off){o+="~ ";off=false}else o+=" ";o+=`${w.w}[${i}]`}return`${l.a.toFixed(1)}s${l.s?` (Clip ${l.s+1})`:""}:${o}${off?"~":""}`}).join("\n")}
+/* Eigene Clips und Bilder über der Stimme. Sie hängen wie Grafiken an einer Stelle im Original, der Ton darunter läuft weiter.
+   {id,kind:"video"|"bild",f: Datei oder src: Bild,name,s,t,d (Sekunden im Video),a (Beginn im Clip),len,how,vol,move,fx,fy,p?: Post, bei dem die Datei liegt} */
+const HOW={voll:"Ganzes Bild füllen",ganz:"Vollständig zeigen",halb:"Oben, du darunter"};
+const plan=segs=>{let t=0;return segs.filter(g=>g.on&&g.b>g.a).map(g=>{const r={...g,at:t,len:g.b-g.a};t+=r.len;return r})};
+// Wo im geschnittenen Video liegt eine Stelle? Ist sie weggeschnitten, gilt der nächste behaltene Moment kurz danach
+function spot(o,pl){const p=pl.find(p=>p.s===o.s&&o.t>=p.a-.001&&o.t<p.b);if(p)return p.at+Math.max(0,o.t-p.a);return pl.filter(p=>p.s===o.s&&p.a>=o.t&&p.a-o.t<2.5).sort((a,b)=>a.a-b.a)[0]?.at??null}
+// Clips auf die geschnittene Zeit legen, ohne Überlappung. Endet oder beginnt einer knapp neben einem Schnitt, rückt er genau darauf, sonst blitzt das Bild darunter auf
+function cover(list,pl){const T=pl.length?pl.at(-1).at+pl.at(-1).len:0,cuts=[...pl.map(p=>p.at),T],SNAP=.2,room=o=>o.b.kind==="video"&&o.b.len?o.b.len-(o.b.a||0):1e9;
+ const out=(list||[]).map(b=>{let at=spot(b,pl);if(at==null)return null;let end=at+b.d;const c=cuts.find(c=>at-c>0&&at-c<SNAP);if(c!==undefined)at=c;return{b,at,end}}).filter(Boolean).sort((x,y)=>x.at-y.at);
+ out.forEach((o,i)=>{const n=out[i+1],c=cuts.find(c=>Math.abs(c-o.end)<SNAP&&c>o.at);if(n&&o.end>n.at-SNAP)o.end=n.at;else if(c!==undefined)o.end=c;o.dur=r3(Math.min(o.end,T)-o.at);o.dur=Math.min(o.dur,room(o))});
+ return out.filter(o=>o.dur>=.25).map(({b,at,dur})=>({b,at,dur}))}
+const BMAX=60;
+// Anweisungen für vorhandene Clips. Neue Dateien wählt immer die Person aus
+function moveCovers(e,list,log){for(const x of list||[]){const b=e.br.find(b=>b.id===x.id);if(!b){log.push(`Clip "${x.id}" gibt es nicht`);continue}
+  if(x.remove){e.br=e.br.filter(o=>o!==b);continue}
+  if(x.at!=null){const w=e.words[x.at];if(!w||!kept(e.segs,w)){log.push(`Clip ${b.name} nicht verschoben: Wort ${x.at} gibt es nicht oder es ist rausgeschnitten`);continue}b.s=w.s;b.t=r3(Math.max(0,w.a-.05))}
+  if(x.start!=null&&b.kind==="video")b.a=r3(Math.min(Math.max(0,Number(x.start)||0),Math.max(0,(b.len||0)-.5)));
+  if(x.to!=null){const w=e.words[x.to],pl=plan(e.segs),a=spot(b,pl),z=w&&kept(e.segs,w)?spot({s:w.s,t:Math.max(w.a,w.b-.02)},pl):null;if(a==null||z==null||z<=a)log.push(`Ende von Clip ${b.name} übersprungen: Wort ${x.to} passt nicht`);else b.d=r3(Math.max(.5,z-a+.1))}
+  else if(Number(x.d))b.d=Number(x.d);
+  b.d=Math.min(BMAX,Math.max(.5,b.d),b.kind==="video"&&b.len?Math.max(.5,b.len-(b.a||0)):BMAX);
+  if(x.how){if(HOW[x.how])b.how=x.how;else log.push(`Darstellung "${x.how}" gibt es nicht. Möglich: ${Object.keys(HOW).join(", ")}`)}}
+ e.br.sort((a,b)=>a.s-b.s||a.t-b.t)}
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
 /* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
 // Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
@@ -136,7 +159,7 @@ function clip(ed, i, j, { id, from, hook }) {
   if (a > 0) cuts.push({ s, a: 0, b: a, on: false }); cuts.push({ s, a: b, b: END, on: false });
   // Ein paar Wörter davor und danach bleiben im Text, damit sich die Ränder noch verschieben lassen
   const near = W.slice(Math.max(0, i - 60), j + 61).filter(w => w.s === s).map(w => ({ ...w }));
-  return { ...ed, from: ed.from || from, cuts: cuts.slice(-600), segs: applyCuts(ed.segs, cuts.slice(-ends - 2)), words: near, ov: (ed.ov || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, v: { ...o.v }, id: id() })), E: { ...ed.E, hook: false, hookText: hook || '' }, text: W.slice(i, j + 1).map(w => w.w).join(' '), heard: true, rev: id() };
+  return { ...ed, from: ed.from || from, cuts: cuts.slice(-600), segs: applyCuts(ed.segs, cuts.slice(-ends - 2)), words: near, ov: (ed.ov || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, v: { ...o.v }, id: id() })), br: (ed.br || []).filter(o => o.s === s && o.t >= a - .2 && o.t < b).map(o => ({ ...o, p: o.p || from, id: id() })), E: { ...ed.E, hook: false, hookText: hook || '' }, text: W.slice(i, j + 1).map(w => w.w).join(' '), heard: true, rev: id() };
 }
 // Der erste Satz einer Stelle, gekürzt auf eine Zeile
 const firstLine = t => { const s = (t.match(/^.*?[.!?…](?=\s|$)/)?.[0] || t).replace(/[.…]+$/, ''); return s.length > 80 ? s.slice(0, 78).replace(/\s+\S*$/, '') + ' …' : s };
@@ -149,5 +172,5 @@ function spell(words, rules) {
 }
 // Neue Regel aus einer Berichtigung. Ohne Ergebnis, wenn sich nur Satzzeichen geändert haben
 const spellRule = (from, to) => { const a = bare(from), b = bare(to); return a && b && a !== b ? [a, b] : null };
-return{units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{HOW,BMAX,plan,spot,cover,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

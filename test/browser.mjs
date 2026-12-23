@@ -263,6 +263,26 @@ test('Ton: ein leiser und ein lauter Clip kommen gleich laut heraus, ohne zu üb
   assert.ok(Math.abs(r.a - r.b) < 1 && Math.abs(r.a + 14) < 1.5 && r.top < .95, JSON.stringify(r));
 });
 
+test('Eigene Clips: Bild und Video über die Stimme legen, sehen, speichern, nach dem Neuladen wieder da', async () => {
+  const id = await page.evaluate(() => X.id), T = await page.evaluate(() => Cut.total(pl())), was = (await read('posts', id)).edit.br; assert.equal(was, undefined);
+  const dir = path.join(data, 'aufnahmen', id), film = path.join(dir, Object.values(JSON.parse(fs.readFileSync(path.join(dir, 'liste.json'), 'utf8')).takes)[0].file), rot = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#ff0000'; x.fillRect(0, 0, 90, 160); return c.toDataURL('image/png').split(',')[1] }), 'base64');
+  const pick = async files => { const [f] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-a="bradd"]')]); await f.setFiles(files) };
+  await page.click('[data-a="et"][data-id="clips"]'); await page.evaluate(() => { pause(); return seekTo(0) }); await pick([{ name: 'Rot.png', mimeType: 'image/png', buffer: rot }]); await page.waitForSelector('[data-br="d"]'); await page.fill('[data-br="d"]', '1');
+  let e = (await until('Bild nicht gespeichert', () => read('posts', id), p => p.edit.br?.[0]?.d === 1)).edit; assert.deepEqual([e.br[0].kind, e.br[0].how, e.br[0].name], ['bild', 'voll', 'Rot.png']);
+  // Rot im Bild, solange es läuft, danach wieder die Aufnahme
+  const red = t => page.evaluate(async t => { await seekTo(t); const c = document.querySelector('#ev'), [r, g] = c.getContext('2d').getImageData(c.width / 2, c.height * .3, 1, 1).data; return r > 180 && g < 60 }, t); assert.ok(await red(.5), 'Bild ist nicht zu sehen'); assert.ok(!await red(1.4), 'Bild bleibt stehen');
+  await page.click('[data-a="brsel"][data-id=""]'); await page.evaluate(() => seekTo(1.2)); await pick(film); await page.waitForSelector('[data-a="brhow"][data-id="halb"]'); await page.click('[data-a="brhow"][data-id="halb"]');
+  e = (await until('Video nicht gespeichert', () => read('posts', id), p => p.edit.br?.length === 2 && p.edit.br[1].how === 'halb')).edit; assert.ok(fs.existsSync(path.join(dir, e.br[1].f)));
+  // Claude darf Vorhandenes anpassen, sofort sichtbar
+  if (e.words.length) { await claude('edit_video', { id, clips: [{ id: e.br[1].id, start: .5 }] }); await until('Claude hat den Clip nicht geändert', () => page.evaluate(() => X.br[1]?.a), a => a === .5) }
+  // Beide Wege des Speicherns zeigen das Bild
+  for (const slow of [false, true]) { const r = await page.evaluate(async slow => { await Covers.ready(); const r = await Cut.render(X.srcs, X.segs, env(), { W: 270, H: 480, slow }), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(r.blob); await new Promise(k => v.onloadeddata = k); const at = async t => { await Cut.seek(v, t); const c = document.createElement('canvas'); c.width = 270; c.height = 480; const x = c.getContext('2d'); x.drawImage(v, 0, 0); const [q, g] = x.getImageData(135, 144, 1, 1).data; return q > 180 && g < 70 }; return { dur: r.dur, an: await at(.5), aus: await at(1.1) } }, slow); assert.ok(r.an && !r.aus && Math.abs(r.dur - T) < 1.2, JSON.stringify({ slow, T, ...r })) }
+  await page.reload(); await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(() => X.srcs.length && X.br.length === 2 && Covers.placed(pl()).length === 2, null, { timeout: 15000 });
+  // Herausnehmen und zurückholen
+  await page.click('[data-a="et"][data-id="clips"]'); await page.click(`[data-a="brdel"][data-id="${e.br[0].id}"]`); assert.equal(await page.evaluate(() => X.br.length), 1); await page.click('#toast button'); assert.equal(await page.evaluate(() => X.br.length), 2);
+  await page.evaluate(() => { for (const b of [...X.br]) EA.brdel(b.id); EA.et('text') }); await until('Clips nicht entfernt', () => read('posts', id), p => !p.edit.br);
+});
+
 test('Aus lang wird kurz: Stellen vorschlagen, anlegen, Aufnahme kommt vom Original, auch nach dem Neuladen', async () => {
   // Acht Sekunden Testaufnahme sind kein langes Video. Deshalb hier mit kleineren Grenzen und eigenem Text
   await page.evaluate(() => { X.heard = true; const d = X.srcs[0].dur, t = 'Warum hält das nicht? Weil es trocken ist. Der Trick ist ganz einfach. Nimm weniger davon.'.split(' '); X.words = t.map((w, i) => ({ w, s: 0, a: d * i / t.length, b: d * (i + .9) / t.length })); X.segs = [{ s: 0, a: 0, b: d, on: true }]; X.cuts = []; keepEdit(); MORE.click.clips(); X.clips.list = withTitles([{ i: 0, j: 7 }, { i: 8, j: 12 }]); clipSheet() });

@@ -5,15 +5,16 @@ const RATE=48000,HOP=.01;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
 /* ---------- Quelle laden und Ton messen ---------- */
-async function load(file,name){
+async function load(file,name,listen=true){
  const url=URL.createObjectURL(file),v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src=url;
  await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j({code:"format"})});
  // Aufnahmen aus dem Browser melden oft keine Länge, bis man ans Ende springt
  if(!isFinite(v.duration)){v.currentTime=1e7;await new Promise(r=>{v.ondurationchange=()=>isFinite(v.duration)&&r();setTimeout(r,3000)});v.currentTime=0}
- let audio=null;try{const c=new OfflineAudioContext(1,1,RATE);audio=await c.decodeAudioData(await file.arrayBuffer())}catch{}
+ let audio=null;if(listen)try{const c=new OfflineAudioContext(1,1,RATE);audio=await c.decodeAudioData(await file.arrayBuffer())}catch{}
  const dur=Math.min(isFinite(v.duration)?v.duration:1e9,audio&&!isFinite(v.duration)?audio.duration:1e9);
  return{name:name||file.name||"Aufnahme",file,size:file.size,url,video:v,w:v.videoWidth,h:v.videoHeight,dur,audio,db:audio?loud(audio):null,fps:30};
 }
+const sound=async file=>{try{return await new OfflineAudioContext(1,1,RATE).decodeAudioData(await file.arrayBuffer())}catch{return null}};
 function loud(buf){
  const n=Math.floor(buf.duration/HOP),step=Math.round(buf.sampleRate*HOP),out=new Float32Array(n),ch=[...Array(Math.min(2,buf.numberOfChannels))].map((_,i)=>buf.getChannelData(i));
  let px=0,py=0;const a=.984;                       // Hochpass gegen Brummen und Trittschall
@@ -32,7 +33,7 @@ function speech(src,o={}){
 function segments(srcs,o){const out=[];srcs.forEach((s,i)=>{const sp=o.cut===false?[[0,s.dur]]:speech(s,o);let t=0;for(const[a,b]of sp){if(a-t>.02)out.push({s:i,a:t,b:a,on:false});out.push({s:i,a:a-t>.02?a:t,b,on:true});t=b}if(s.dur-t>.02)out.push({s:i,a:t,b:s.dur,on:false})});return out}
 
 /* ---------- Zeitleiste ---------- */
-function plan(segs){let t=0;return segs.filter(g=>g.on&&g.b>g.a).map(g=>{const r={...g,at:t,len:g.b-g.a};t+=r.len;return r})}
+const plan=Edit.plan;
 const total=pl=>pl.length?pl.at(-1).at+pl.at(-1).len:0;
 const at=(pl,t)=>{for(let i=pl.length-1;i>=0;i--)if(t>=pl[i].at-1e-6)return i;return 0};
 
@@ -61,8 +62,15 @@ function groups(words,pl,max=3){const o=[];for(const w of words){const mid=(w.a+
 
 /* ---------- Grafiken auf die geschnittene Zeit legen ---------- */
 // Eine Grafik hängt an einer Stelle im Original. Ist die Stelle weggeschnitten, rutscht sie auf den nächsten behaltenen Moment
-function place(ov,pl,P){const T=total(pl);return(ov||[]).map(o=>{const G=GFX[o.tpl];if(!G)return null;let p=pl.find(p=>p.s===o.s&&o.t>=p.a-.001&&o.t<p.b),at=p?p.at+Math.max(0,o.t-p.a):null;if(at==null){p=pl.filter(p=>p.s===o.s&&p.a>=o.t&&p.a-o.t<2.5).sort((a,b)=>a.a-b.a)[0];if(!p)return null;at=p.at}
+function place(ov,pl,P){const T=total(pl);return(ov||[]).map(o=>{const G=GFX[o.tpl];if(!G)return null;const at=Edit.spot(o,pl);if(at==null)return null;
  const dur=Math.min(o.d,T-at);if(dur<.5)return null;const voll=o.mode==="voll",spec={...o.v,tpl:o.tpl,dur,bg:voll?o.bg||"main":"none",back:o.back,stay:voll,...(voll?{}:{dx:o.x,dy:o.y,gr:o.gr})};return{o,at,dur,voll,scrim:voll?0:G.scrim??.5,snd:o.snd??G.snd,spec}}).filter(Boolean).sort((a,b)=>a.at-b.at)}
+
+/* ---------- Eigene Clips über der Stimme ---------- */
+const over=(E,t)=>E.bro?.find(o=>t>=o.at-1e-4&&t<o.at+o.dur-1e-4)||null,hides=o=>!!o&&o.b.how!=="halb";
+// Ein Bild so in einen Bereich legen, dass er gefüllt ist (fit: ganz zu sehen, dahinter unscharf)
+function lay(c,m,x,y,w,h,{fit,fx=.5,fy=.5,z=1,gr}){c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);
+ if(fit&&Math.abs(m.w/m.h-w/h)>.02){const s=Math.max(w/m.w,h/m.h)*1.15;c.save();c.filter=gr||"none";soft_(c,m,w,h,m.w*s/w,m.h*s/h);c.restore();c.fillStyle="rgba(0,0,0,.42)";c.fillRect(0,0,w,h)}
+ const s=(fit?Math.min:Math.max)(w/m.w,h/m.h)*z,W=m.w*s,H=m.h*s;c.filter=gr||"none";pic(c,m,(w-W)*(fit?.5:fx),(h-H)*(fit?.5:fy),W,H);c.restore()}
 
 /* ---------- Bild ---------- */
 const GRADES={natur:["Natürlich",""],klar:["Klar","contrast(1.07) saturate(1.14)"],warm:["Warm","sepia(.16) saturate(1.18) contrast(1.03)"],kino:["Kino","contrast(1.13) saturate(.8) brightness(.95)"],sw:["Schwarzweiß","grayscale(1) contrast(1.12)"]};
@@ -76,7 +84,7 @@ function soft_(c,m,W,H,kx,ky){const w=Math.round(W/12),h=Math.round(H/12),[a,b]=
 // Beim Export liegt immer nur ein Bild vor. Deshalb besteht jeder Übergang aus zwei Hälften: eine am Ende des alten Clips, eine am Anfang des neuen
 const isTurn=(pl,i)=>i>0&&i<pl.length&&pl[i].s!==pl[i-1].s;
 const half=(pl,i)=>Math.min(.26,pl[i-1].len*.45,pl[i].len*.45);
-const turns=(E,pl)=>TURNS[E.turn]&&E.turn!=="hart"&&E.turn!=="blende"?pl.flatMap((p,i)=>isTurn(pl,i)?[{at:Math.max(0,p.at-(E.turn==="blitz"?.05:.22)),dur:.5,snd:E.turn==="blitz"?"tick":"wusch",spec:{}}]:[]):[];
+const turns=(E,pl)=>TURNS[E.turn]&&E.turn!=="hart"&&E.turn!=="blende"?pl.flatMap((p,i)=>isTurn(pl,i)&&!hides(over(E,p.at))?[{at:Math.max(0,p.at-(E.turn==="blitz"?.05:.22)),dur:.5,snd:E.turn==="blitz"?"tick":"wusch",spec:{}}]:[]):[];
 // q läuft von -1 über 0 (der Schnitt) bis 1, k ist die Stärke
 function turn(E,t,pl,i){if(!TURNS[E.turn]||E.turn==="hart")return null;for(const j of[i,i+1])if(isTurn(pl,j)){const h=half(pl,j),q=(t-pl[j].at)/h;if(h>.05&&q>-1&&q<1)return{q,k:1-Math.abs(q)}}return null}
 function turnOver(c,W,H,E,{q,k}){const P=E.P;
@@ -85,11 +93,16 @@ function turnOver(c,W,H,E,{q,k}){const P=E.P;
  else if(E.turn==="kreis"){const R=Math.hypot(W,H)/2,r=R*(1-k)**.8;c.fillStyle=P.main;c.beginPath();c.rect(0,0,W,H);if(r>1){c.moveTo(W/2+r,H/2);c.arc(W/2,H/2,r,0,Math.PI*2,true)}c.fill()}
  else if(E.turn==="flaeche"){const s=H*.12,x=v=>-s+(W+s*2)*clamp(v,0,1),band=(col,d)=>{const a=x(smooth(q-d)),b=x(smooth(1+q+d));if(b<=a)return;c.fillStyle=col;c.beginPath();c.moveTo(a+s,0);c.lineTo(b+s,0);c.lineTo(b-s,H);c.lineTo(a-s,H);c.closePath();c.fill()};band(P.main,.22);band(P.accent,0)}}
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
-function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder ausgelesenes Bild der aktuellen Quelle auf der richtigen Zeit
+function frame(c,W,H,E,t,pl,vid,top){ // E: Einstellungen, vid: Video-Element oder ausgelesenes Bild der aktuellen Quelle auf der richtigen Zeit, top: dasselbe für den Clip darüber
  const P=E.P,T=total(pl);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";
  if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);badge(c,W,H,E,t);return}
  const G=E.gfx||[],g=G.find(g=>t>=g.at&&t<g.at+g.dur),gt=g?t-g.at:0,cover=g?.voll?smooth(gt/.28)*(1-smooth((gt-g.dur+.24)/.24)):0,u=Math.min(W,H)/1080;
- if(cover<1){c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
+ const o=over(E,t),om=o&&asPic(top),on=om?.w?o:null,tall_=H>=W;
+ if(cover<1&&on){const b=on.b,q=(t-on.at)/Math.max(.1,on.dur),gr=GRADES[E.grade]?.[1]||"",half=b.how==="halb",fit=b.how==="ganz"||half&&b.kind==="bild",z=b.move?(fit?.92+.08*q:1+.09*q):1,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
+  const w=half&&!tall_?W/2:W,h=half&&tall_?H/2:H;lay(c,om,0,0,w,h,{fit,fx:b.fx,fy:b.fy,z,gr});
+  if(half&&m?.w)lay(c,m,W-w,H-h,w,h,{fx:E.fx,fy:E.fy,z:E.scale||1,gr})
+  if(E.grade==="kino"){const k=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,k);c.fillRect(0,H-k,W,k)}}
+ else if(cover<1){c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
   if(vw&&p){let z=(E.zoom&&i%2?1.12:1)*(E.scale||1);if(E.push)z*=1+.07*(t-p.at)/Math.max(2.5,p.len);if(E.hit&&E.hits)for(const h of E.hits)if(t>h.a-.05&&t<h.b+.7){z*=1+.09*smooth((t-h.a+.05)/.14)*(1-smooth((t-h.b-.3)/.4));break}
    const gr=GRADES[E.grade]?.[1]||"",U=turn(E,t,pl,i);if(U&&E.turn==="zoom")z*=1+(U.q<0?.7:.4)*U.k**3;
    const shot=()=>{
@@ -106,7 +119,7 @@ function frame(c,W,H,E,t,pl,vid){ // E: Einstellungen, vid: Video-Element oder a
  else if(g){const e=smooth(gt/.25)*(1-smooth((gt-g.dur+.3)/.3));if(g.scrim){c.fillStyle=`rgba(8,7,12,${(g.scrim*e).toFixed(3)})`;c.fillRect(0,0,W,H)}Motion.draw(c,W,H,gt,g.spec,P)}
  if(E.hook&&E.hookText&&t<E.hookDur&&!g){const q=clamp(t/.25,0,1),o=clamp((E.hookDur-t)/.2,0,1),e=1-(1-q)**3;let S=74*u;c.font=`${wt} ${S}px ${f}`;const L=[];let l="";for(const w of E.hookText.split(/\s+/)){const n=l?l+" "+w:w;if(c.measureText(n).width>W*.74&&l){L.push(l);l=w}else l=n}if(l)L.push(l);
   const lh=S*1.42,y0=(tall?H*.16:H*.08);c.save();c.globalAlpha=e*o;c.translate(0,(1-e)*-60*u);c.textAlign="center";c.textBaseline="alphabetic";L.forEach((s,k)=>{const w=c.measureText(s).width+S*.8;c.fillStyle=P.accent;c.beginPath();c.roundRect((W-w)/2,y0+k*lh,w,lh+1,S*.2);c.fill()});c.fillStyle=Motion.con(P.accent,P.main)>=4.5?P.main:Motion.on(P.accent);L.forEach((s,k)=>c.fillText(s,W/2,y0+k*lh+S*1.05));c.restore()}
- if(E.cap&&E.groups&&cover<.5){const g=E.groups.find(g=>t>=g.a-.02&&t<g.b);if(g)caption(c,W,H,E,t,g,u,f,wt)}
+ if(E.cap&&E.groups&&cover<.5){const g=E.groups.find(g=>t>=g.a-.02&&t<g.b);if(g)caption(c,W,H,on?.b.how==="halb"&&tall_?{...E,capY:.5}:E,t,g,u,f,wt)}
  if(E.bar&&T){c.fillStyle="rgba(255,255,255,.35)";c.fillRect(0,H-10*u,W,10*u);c.fillStyle=capColor(E);c.fillRect(0,H-10*u,W*clamp(t/T,0,1),10*u)}
  badge(c,W,H,E,t);
 }
@@ -165,6 +178,8 @@ function limit(L,R,top=.84){const H=48,m=Math.ceil(L.length/H)+1,need=new Float3
 function mix(srcs,pl,E,len,music){
  const sp=E.speed||1;let n=Math.ceil(len*RATE),vol=E.level!==false?levels(srcs,pl):null,k=vol?1.4:1,L=new Float32Array(n),R=new Float32Array(n),fade=Math.round(.006*RATE);
  for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const v=vol?.[p.s]??1,c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);for(let i=0;i<m;i++){const g=v*Math.min(1,i/fade,(m-i)/fade);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
+ // Ton der eingeblendeten Clips, wenn er gewünscht ist
+ for(const o of E.bro||[]){const a=o.m?.audio;if(!a||!o.b.vol)continue;const A=[0,1].map(j=>a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(Math.round((o.b.a||0)*a.sampleRate),Math.round(((o.b.a||0)+o.dur)*a.sampleRate))),l=vol?lufs(A):-Infinity,v=o.b.vol*(isFinite(l)?clamp(10**((LOUD-l)/20),.2,4):1),o0=Math.round(o.at*RATE),m=Math.min(A[0].length,n-o0),fd=RATE*.03;for(let i=0;i<m;i++){const g=v*Math.min(1,i/fd,(m-i)/fd);L[o0+i]+=A[0][i]*g;R[o0+i]+=A[1][i]*g}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
  if(music){const a=music.getChannelData(0),b=music.numberOfChannels>1?music.getChannelData(1):a,M=a.length,v=(E.musicVol??.12)*k;let env=0;for(let i=0;i<n;i++){env+=((Math.abs(L[i])>.03?1:0)-env)*(Math.abs(L[i])>.03?.002:.00004);const g=v*(1.7-.7*env)*Math.min(1,(n-i)/(RATE*.8));L[i]+=a[i%M]*g;R[i]+=b[i%M]*g}}
  if(E.sfx!==false)Sfx.add(L,R,[...(E.gfx||[]),...turns(E,pl)],(E.sfxVol??.4)*k,sp);
@@ -198,25 +213,31 @@ const seek=(v,t)=>new Promise(r=>{let d=0;const ok=()=>{if(d)return;d=1;v.remove
 const bytes=d=>new Uint8Array(ArrayBuffer.isView(d)?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d.slice(0));
 async function videoConfig(W,H,fps,bitrate){for(const codec of["avc1.640028","avc1.4d0028","avc1.42e028"])for(const hw of["prefer-hardware","no-preference"]){const k={codec,width:W,height:H,bitrate,framerate:fps,hardwareAcceleration:hw,avc:{format:"avc"}};const s=await VideoEncoder.isConfigSupported(k).catch(()=>null);if(s?.supported)return k}return null}
 // Erst der schnelle Weg: Bilder direkt aus der Datei lesen. Klappt das nicht, wird das Video einmal in Echtzeit abgespielt
-async function render(srcs,segs,E,o){let fast=null;if(!o.slow&&window.Demux&&window.VideoDecoder)try{fast=[];for(const s of srcs)fast.push(s.file&&segs.some(g=>g.on&&srcs[g.s]===s)?await Demux.open(s.file):null)}catch(e){console.info("Export in Echtzeit:",e.message);fast?.forEach(r=>r?.close());fast=null}
- try{const r=await render1(srcs,segs,E,o,fast);return r&&{...r,fast:!!fast}}catch(e){if(!fast||e?.code==="browser")throw e;console.info("Export noch einmal in Echtzeit:",e.message);return await render1(srcs,segs,E,o,null)}finally{fast?.forEach(r=>r?.close())}}
-async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast){
+async function render(srcs,segs,E,o){let fast=null;const tops=new Map;if(!o.slow&&window.Demux&&window.VideoDecoder)try{fast=[];for(const s of srcs)fast.push(s.file&&segs.some(g=>g.on&&srcs[g.s]===s)?await Demux.open(s.file):null)}catch(e){console.info("Export in Echtzeit:",e.message);fast?.forEach(r=>r?.close());fast=null}
+ try{const r=await render1(srcs,segs,E,o,fast,tops);return r&&{...r,fast:!!fast}}catch(e){if(!fast||e?.code==="browser")throw e;console.info("Export noch einmal in Echtzeit:",e.message);return await render1(srcs,segs,E,o,null,tops)}finally{for(const r of tops.values())r.close();fast?.forEach(r=>r?.close())}}
+// Bilder eines eingeblendeten Clips: direkt aus der Datei, sonst durch Springen im Video
+async function reader(m){const v=m.video,el={async at(t){await seek(v,t);return asPic(v)},close(){}};if(!window.Demux||!window.VideoDecoder)return el;let r=null;try{r=await Demux.open(m.file)}catch{return el}return{async at(t){if(r)try{return await r.at(t)}catch(e){console.info("Clip über das Video-Element:",e.message);r.close();r=null}return el.at(t)},close(){r?.close()}}}
+async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast,tops){
  if(!window.VideoEncoder)throw{code:"browser"};await Motion.fonts(E.P);
  const pl=plan(segs),T=total(pl),len=T+(E.end?E.endDur:0),sp=E.speed||1,fps=30/sp,FPS=30,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d",{alpha:false});
  const cfg=await videoConfig(W,H,FPS,10e6);if(!cfg)throw{code:"browser"};
  const V={samples:[],desc:null};let err=null;const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description){V.desc=bytes(m.decoderConfig.description)}const b=new Uint8Array(ch.byteLength);ch.copyTo(b);V.samples.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
  let n=0;const N=Math.round(len*fps);
  // from: Beginn des Stücks. Das erste Bild danach liegt durchs Runden manchmal knapp davor und bekäme sonst noch Untertitel und Zoom des alten Stücks
- const put=(v,from=0)=>{frame(c,W,H,E,Math.max(from,n/fps),pl,v);const f=new VideoFrame(cv,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:n%60===0});f.close();n++;if(n%6===0)onp(n/N*.96)};
+ const topAt=async t=>{const o=t<T?over(E,t):null;if(!o)return null;if(o.m.img)return o.m.img;let r=tops.get(o.m);if(!r)tops.set(o.m,r=await reader(o.m));return r.at(Math.min(o.m.dur-.02,(o.b.a||0)+Math.max(0,t-o.at)))};
+ const put=async(v,from=0)=>{const t=Math.max(from,n/fps),top=E.bro?.length?await topAt(t):null;frame(c,W,H,E,t,pl,v,top);const f=new VideoFrame(cv,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:n%60===0});f.close();n++;if(n%6===0)onp(n/N*.96)};
  const drain=async m=>{while(enc.encodeQueueSize>m)await new Promise(r=>setTimeout(r,5))};
- if(fast)for(const p of pl){const e=Math.round((p.at+p.len)*fps);while(n<e){put(await fast[p.s].at(Math.min(p.b-.004,p.a+n/fps-p.at)),p.at);if(enc.encodeQueueSize>6)await drain(3);if(n%12===0)await new Promise(r=>setTimeout(r));if(stop()){enc.close();return null}if(err)throw err}}
- else for(const p of pl){const v=srcs[p.s].video;v.muted=true;v.playbackRate=1;await seek(v,p.a);const endN=()=>Math.round((p.at+p.len)*fps);if(n<endN())put(v,p.at);
+ if(fast)for(const p of pl){const e=Math.round((p.at+p.len)*fps);while(n<e){await put(await fast[p.s].at(Math.min(p.b-.004,p.a+n/fps-p.at)),p.at);if(enc.encodeQueueSize>6)await drain(3);if(n%12===0)await new Promise(r=>setTimeout(r));if(stop()){enc.close();return null}if(err)throw err}}
+ else for(const p of pl){const v=srcs[p.s].video;v.muted=true;v.playbackRate=1;await seek(v,p.a);const endN=()=>Math.round((p.at+p.len)*fps);if(n<endN())await put(v,p.at);
   await new Promise((res,rej)=>{let done=false,idle=0,lastN=n;const fin=()=>{if(done)return;done=true;clearInterval(w);v.pause();res()};
-   const step=async(_,m)=>{if(done)return;if(stop()||err)return fin();const upto=Math.min(endN(),Math.floor((p.at+m.mediaTime-p.a+.5/fps)*fps)+1);while(n<upto)put(v,p.at);if(m.mediaTime>=p.b-.5/fps||n>=endN())return fin();if(enc.encodeQueueSize>10){v.pause();await drain(3);if(!done)v.play().catch(()=>{})}v.requestVideoFrameCallback(step)};
+   const step=async(_,m)=>{if(done)return;if(stop()||err)return fin();const upto=Math.min(endN(),Math.floor((p.at+m.mediaTime-p.a+.5/fps)*fps)+1);while(n<upto){
+    // Solange ein eigener Clip geholt wird, wartet die Aufnahme darunter
+    const hold=over(E,n/fps);if(hold)v.pause();await put(v,p.at);if(done)return;if(hold&&n>=upto&&n<endN()&&m.mediaTime<p.b-.5/fps)v.play().catch(()=>{})}
+   if(m.mediaTime>=p.b-.5/fps||n>=endN())return fin();if(enc.encodeQueueSize>10){v.pause();await drain(3);if(!done)v.play().catch(()=>{})}v.requestVideoFrameCallback(step)};
    const w=setInterval(()=>{if(n===lastN){if(++idle>6||v.ended)fin()}else{idle=0;lastN=n}},500);v.requestVideoFrameCallback(step);v.play().catch(rej)});
-  if(stop()){enc.close();return null}if(err)throw err;while(n<endN()){put(v,p.at);if(n%10===0)await drain(8)}}
- while(n<N){put(null);await drain(8);if(stop()){enc.close();return null}}
- await enc.flush();enc.close();if(err)throw err;const A=srcs.some(s=>s.audio)||music?await audioTrack(mix(srcs,pl,E,len,music),len/sp):null;onp(1);
+  if(stop()){enc.close();return null}if(err)throw err;while(n<endN()){await put(v,p.at);if(n%10===0)await drain(8)}}
+ while(n<N){await put(null);await drain(8);if(stop()){enc.close();return null}}
+ await enc.flush();enc.close();if(err)throw err;const A=srcs.some(s=>s.audio)||music||E.bro?.some(o=>o.b.vol&&o.m?.audio)?await audioTrack(mix(srcs,pl,E,len,music),len/sp):null;onp(1);
  return{blob:mux(V,A,W,H,FPS),dur:len/sp,audio:!!A,opus:!!A?.opus}}
 
 /* ---------- Übergabe an andere Programme ---------- */
@@ -226,5 +247,5 @@ function fcpxml(srcs,segs,name){const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":
  return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n <resources>\n  <format id="r0" frameDuration="${num}/${den}s" width="${srcs[0].w}" height="${srcs[0].h}"/>\n${srcs.map((s,i)=>`  <asset id="a${i}" name="${X(s.name)}" start="0s" duration="${q(s.dur)}" hasVideo="1" hasAudio="${s.audio?1:0}" format="r0" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="file:///${encodeURIComponent(s.name)}"/></asset>`).join("\n")}\n </resources>\n <library><event name="ContentOS"><project name="${X(name)}"><sequence format="r0" duration="${q(total(pl))}" tcStart="0s" tcFormat="NDF"><spine>\n${pl.map(p=>`  <asset-clip ref="a${p.s}" name="${X(srcs[p.s].name)}" offset="${q(p.at)}" start="${q(p.a)}" duration="${q(p.len)}" format="r0"/>`).join("\n")}\n </spine></sequence></project></event></library>\n</fcpxml>\n`}
 async function measureFps(s){const v=s.video;if(!v.requestVideoFrameCallback)return 30;const d=[];let l=null;await new Promise(r=>{const x=setTimeout(r,1500);const f=(_,m)=>{if(l!=null&&m.mediaTime>l)d.push(m.mediaTime-l);l=m.mediaTime;if(d.length>14){clearTimeout(x);r()}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f);v.play().catch(r)});v.pause();v.currentTime=0;if(d.length<4)return 30;const f=1/pct(d,.3);return[23.976,24,25,29.97,30,50,59.94,60].reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a)}
 const sample=(c,W,H,E,t,groups)=>{const g=groups.find(g=>t>=g.a-.02&&t<g.b);if(g){c.save();caption(c,W,H,E,t,g,Math.min(W,H)/1080,`"${E.P.font}","Schibsted Grotesk",sans-serif`,Motion.weight(E.P.font));c.restore()}};
-return{lufs,stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
+return{over,sound,lufs,stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
 })();

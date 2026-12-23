@@ -32,7 +32,7 @@ function clipGo() {
   const src = S.posts[X.id], C = X.clips.list.filter(c => c.on); if (!C.length) return;
   const made = C.map((c, k) => {
     const text = clipText(c), title = c.title.trim() || clipTitle(text), p = newPost({ project: src.project, title, pillar: src.pillar, hook: clipTitle(text), channels: [...src.channels], ...(src.deal ? { deal: src.deal } : {}), created: Date.now() + k, beats: [{ k: 'Gesprochen', s: Math.round(Edit.clipInfo(X.words, X.segs, c).sec), h: '', x: text }] });
-    p.edit = Edit.clip({ ...plain(src.edit), segs: X.segs, cuts: X.cuts, words: X.words, ov: X.ov, E: X.E }, c.i, c.j, { id: uid, from: src.id, hook: title }); atLeast(p, 'dreh'); save('posts', p); return p;
+    p.edit = Edit.clip({ ...plain(src.edit), segs: X.segs, cuts: X.cuts, words: X.words, ov: X.ov, br: X.br, E: X.E }, c.i, c.j, { id: uid, from: src.id, hook: title }); atLeast(p, 'dreh'); save('posts', p); return p;
   });
   sheet(made.length === 1 ? 'Ein kurzes Video angelegt' : `${made.length} kurze Videos angelegt`, `<p class="lead">Sie liegen unter „Ideen“ und „Plan“. Schau jedes kurz an, bevor du es speicherst.</p><div class="list">${made.map(p => `<div class="item"><div><b>${esc(p.title)}</b><p class="meta">${secs(Edit.length(p.edit.segs) / (p.edit.E.speed || 1))}</p></div><button data-a="clipopen" data-id="${esc(p.id)}">Ansehen</button></div>`).join('')}</div><div><button data-a="clipundo" data-id="${made.map(p => esc(p.id)).join(',')}">Alle wieder entfernen</button></div>`);
   DG._r = true;

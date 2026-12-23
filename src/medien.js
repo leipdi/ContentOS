@@ -7,11 +7,16 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { DataError, okId, retry, write } from './store.js';
 
-const EXT = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' }, TYPE = { mp4: 'video/mp4', webm: 'video/webm', m4a: 'audio/mp4', ogg: 'audio/ogg', bin: 'application/octet-stream' };
-const FILE = /^[a-z0-9]+\.(mp4|webm|m4a|ogg|bin)$/, DAY = 864e5;
+const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/x-m4v': 'mp4', 'video/webm': 'webm', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' }, TYPE = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4a: 'audio/mp4', ogg: 'audio/ogg', bin: 'application/octet-stream' };
+const FILE = /^[a-z0-9]+\.(mp4|mov|webm|m4a|ogg|bin)$/, DAY = 864e5;
 const bad = m => { throw new DataError('invalid_argument', m) };
 const plainType = t => String(t || '').split(';')[0].trim();
 export const typeOf = f => TYPE[f.split('.').at(-1)];
+
+// Alle Dateien einer Liste. zusatz sind eigene Clips, die im Schnitt über der Stimme liegen
+const files = l => [...Object.values(l.takes || {}), ...Object.values(l.zusatz || {}), l.stimme, l.fertig, l.offen].filter(Boolean).map(x => x.file);
+// Aus welchen anderen Posts ein Schnitt Dateien benutzt
+export const usesOf = e => [e?.from, ...(e?.br || []).map(b => b.p)].filter(Boolean);
 
 export class Medien {
   constructor(dir) { this.dir = path.join(dir, 'aufnahmen'); this.bin = path.join(dir, 'papierkorb'); this.posts = path.join(dir, 'posts'); this.turns = new Map(); mkdirSync(this.dir, { recursive: true }) }
@@ -39,13 +44,15 @@ export class Medien {
     const f = this.at(id, file), st = await fs.stat(f); if (st.size !== at) bad('Falsche Stelle');
     await pipeline(req, createWriteStream(f, { flags: 'a' })); return { size: (await fs.stat(f)).size };
   }
-  // Setzt, was zu einem Post gehört: takes, stimme, fertig. Nur die genannten Angaben ändern sich
+  // Setzt, was zu einem Post gehört: takes, stimme, fertig, zusatz. Nur die genannten Angaben ändern sich
   async set(id, q) {
     const one = async x => { if (!x || typeof x !== 'object') bad('Ungültige Angabe'); await this.back(id, x.file); const st = await fs.stat(this.at(id, x.file)).catch(() => null); if (!st) throw new DataError('fehlt', x.file); return { file: x.file, size: st.size, ...(x.len > 0 ? { len: Number(x.len) } : {}), ...(x.name ? { name: String(x.name).slice(0, 200) } : {}) } };
     return this.turn(id, async () => {
-      const L = await this.read(id), next = { ...L }, files = l => [...Object.values(l.takes || {}), l.stimme, l.fertig, l.offen].filter(Boolean).map(x => x.file);
+      const L = await this.read(id), next = { ...L };
       if ('takes' in q) { next.takes = {}; for (const [k, x] of Object.entries(q.takes || {})) { if (!/^\d{1,3}$/.test(k)) bad('Ungültiger Teil'); next.takes[k] = await one(x) } delete next.offen }
       for (const k of ['stimme', 'fertig']) if (k in q) { if (q[k]) next[k] = await one(q[k]); else delete next[k] }
+      // Zusätzliche Clips kommen einzeln dazu oder gehen einzeln weg
+      if ('zusatz' in q) { next.zusatz = { ...L.zusatz }; for (const [k, x] of Object.entries(q.zusatz || {})) { if (!FILE.test(k)) bad('Ungültiger Dateiname'); if (x) next.zusatz[k] = await one({ ...x, file: k }); else delete next.zusatz[k] } }
       const keep = new Set(files(next)); if (!keep.size && !files(L).length) return next;
       await this.save(id, next);
       // Ein ersetztes fertiges Video liegt noch in den Downloads und lässt sich neu speichern. Alles andere kommt in den Papierkorb
@@ -58,16 +65,16 @@ export class Medien {
   async back(id, file) { const to = this.at(id, file); if (existsSync(to)) return; const f = await this.found(`medien-datei_${id}_${file}`); if (f) { await fs.mkdir(this.at(id), { recursive: true }); await retry(() => fs.rename(path.join(this.bin, f), to)) } }
 
   /* ---- Der Post wurde gelöscht oder ist wieder da ---- */
-  // Kurze Videos nutzen die Aufnahme ihres Originals (edit.from). Sie bleibt, bis auch das letzte davon gelöscht ist
-  async dropped(id, from) {
-    for (const x of new Set([id, from])) {
+  // Kurze Videos nutzen die Aufnahme ihres Originals (edit.from) und dessen Clips (edit.br). Beides bleibt, bis auch das letzte davon gelöscht ist
+  async dropped(id, uses = []) {
+    for (const x of new Set([id, ...uses])) {
       if (!x || !okId(x) || !existsSync(this.at(x)) || existsSync(path.join(this.posts, x + '.json')) || await this.used(x)) continue;
       await retry(() => fs.rename(this.at(x), path.join(this.bin, `${Date.now()}_medien_${x}`))).catch(e => { if (e.code !== 'ENOENT') console.error(`Aufnahmen bleiben liegen: ${x} (${e.code})`) });
     }
   }
-  async restored(id, from) { for (const x of new Set([id, from])) { if (!x || !okId(x) || existsSync(this.at(x))) continue; const f = await this.found('medien_' + x); if (f) await retry(() => fs.rename(path.join(this.bin, f), this.at(x))).catch(e => console.error(`Aufnahmen nicht zurückgeholt: ${x} (${e.code})`)) } }
+  async restored(id, uses = []) { for (const x of new Set([id, ...uses])) { if (!x || !okId(x) || existsSync(this.at(x))) continue; const f = await this.found('medien_' + x); if (f) await retry(() => fs.rename(path.join(this.bin, f), this.at(x))).catch(e => console.error(`Aufnahmen nicht zurückgeholt: ${x} (${e.code})`)) } }
   // Im Zweifel gilt eine Aufnahme als gebraucht
-  async used(id) { for (const f of await fs.readdir(this.posts)) if (f.endsWith('.json')) try { const t = await fs.readFile(path.join(this.posts, f), 'utf8'); if (t.includes('"from"') && JSON.parse(t).edit?.from === id) return true } catch (e) { if (e.code !== 'ENOENT') return true } return false }
+  async used(id) { for (const f of await fs.readdir(this.posts)) if (f.endsWith('.json')) try { const t = await fs.readFile(path.join(this.posts, f), 'utf8'); if (t.includes(`"${id}"`) && usesOf(JSON.parse(t).edit).includes(id)) return true } catch (e) { if (e.code !== 'ENOENT') return true } return false }
 
   /* ---- Platz ---- */
   async sizes(dir) { let n = 0; for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) n += e.isDirectory() ? await this.sizes(path.join(dir, e.name)) : (await fs.stat(path.join(dir, e.name)).catch(() => null))?.size || 0; return n }
@@ -80,7 +87,7 @@ export class Medien {
   async empty() { for (const f of await this.trashed()) await retry(() => fs.rm(path.join(this.bin, f), { recursive: true, force: true })) }
   // Reste abgebrochener Übertragungen, die in keiner Liste stehen
   async tidy() {
-    for (const id of await fs.readdir(this.dir)) { if (!okId(id)) continue; const L = await this.read(id).catch(() => null); if (!L) continue; const keep = new Set([...Object.values(L.takes || {}), L.stimme, L.fertig, L.offen].filter(Boolean).map(x => x.file));
+    for (const id of await fs.readdir(this.dir)) { if (!okId(id)) continue; const L = await this.read(id).catch(() => null); if (!L) continue; const keep = new Set(files(L));
       for (const f of await fs.readdir(this.at(id)).catch(() => [])) if (FILE.test(f) && !keep.has(f) && Date.now() - ((await fs.stat(this.at(id, f)).catch(() => null))?.mtimeMs ?? Date.now()) > 2 * DAY) await this.away(id, f) }
   }
 }

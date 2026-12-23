@@ -275,3 +275,15 @@ test('Windows: Claude Code als .cmd, Sonderzeichen kommen heil an', { skip: proc
   const d = await tmp(), f = path.join(d, 'mit leer zeichen.cmd'); await fs.writeFile(f, `@echo off\r\n"${process.execPath}" "${path.join(here, 'falsches-claude.js')}" %*\r\n`); const p = spawn(process.execPath, ['--input-type=module', '-e', `import { ask } from ${JSON.stringify(new URL('../src/claude.js', import.meta.url).href)}; console.log((await ask({ prompt: 'äöü " & %PATH% ^' })).text)`], { env: { ...process.env, CONTENTOS_CLAUDE: f } }); let o = ''; p.stdout.on('data', x => o += x); p.stderr.on('data', x => o += x); await new Promise(r => p.on('close', r));
   assert.match(o, /äöüß/); const l = (await log()).at(-1); assert.equal(l.t, 'äöü " & %PATH% ^'); assert.equal(l.a[l.a.indexOf('--tools') + 1], ''); assert.match(l.a[l.a.indexOf('--system-prompt') + 1], /^Du bist .*an dich\.$/);
 });
+
+test('Eigene Clips: liegen über der Stimme, rücken auf Schnitte, überlappen nicht, Claude verschiebt nur vorhandene', async () => {
+  const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x));
+  const W = 'eins zwei drei vier fünf sechs sieben acht'.split(' ').map((w, i) => ({ w, s: 0, a: i, b: i + .8 })), segs = [{ s: 0, a: 0, b: 3, on: true }, { s: 0, a: 3, b: 5, on: false }, { s: 0, a: 5, b: 8, on: true }], pl = Edit.plan(segs);
+  const v = { id: 'a', kind: 'video', f: 'x.mp4', name: 'Hof', s: 0, t: 1, d: 2.9, a: 0, len: 10, how: 'voll' }, at = L => J(Edit.cover(L, pl).map(o => [o.b.id, +o.at.toFixed(2), +o.dur.toFixed(2)]));
+  assert.deepEqual(at([v]), [['a', 1, 2.9]], 'läuft über den Schnitt hinweg'); assert.deepEqual(at([{ ...v, d: 1.9 }]), [['a', 1, 2]], 'endet genau auf dem Schnitt'); assert.deepEqual(at([{ ...v, t: 5.1, d: 1 }]), [['a', 3, 1.1]]);
+  assert.deepEqual(at([v, { ...v, id: 'b', t: 2, d: 2 }]), [['a', 1, 1], ['b', 2, 2]]); assert.deepEqual(at([{ ...v, a: 9 }]), [['a', 1, 1]], 'nie länger als die Datei'); assert.deepEqual(at([{ ...v, t: 3.5 }]), [['a', 3, 3]], 'weggeschnitten: nächster Moment');
+  const e = { segs, cuts: [], words: W, ov: [], br: [v], E: {} }, go = clips => Edit.direct(e, { clips }, { GFX, STYLES, id: () => 'n' });
+  let r = go([{ id: 'a', at: 5, to: 6, start: 2, how: 'halb' }]).edit.br[0]; assert.ok(Math.abs(r.t - 4.95) < .01 && Math.abs(r.d - 1.88) < .15 && r.a === 2 && r.how === 'halb', JSON.stringify(r)); assert.equal(e.br[0].t, 1, 'Original bleibt unberührt');
+  assert.equal(go([{ id: 'a', remove: true }]).edit.br.length, 0); assert.equal(go([{ id: 'fremd' }, { id: 'a', at: 3 }, { id: 'a', how: 'quer' }]).log.length, 3);
+  const k = Edit.clip(e, 0, 2, { id: () => 'n', from: 'lang', hook: '' }); assert.deepEqual([k.br.length, k.br[0].p], [1, 'lang']);
+});

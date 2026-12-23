@@ -60,6 +60,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Eigene Clips und Bilder über die Stimme legen, auf Wunsch genau über markierte Wörter
 - [x] Schnitt geprüft und berichtigt: keine einzelnen Bilder mehr nach gelöschten Wörtern, alle Clips gleich laut, Untertitel neben den Knöpfen der Apps, kein doppelter Hook im Video aus Grafiken
 - [x] Kleines Paket: Erinnerung zur geplanten Zeit, Papierkorb zum Ansehen und Zurückholen, Suche mit passenden Titeln zuerst, Hinweis auf neue Versionen, vier Schönheitsfehler
 - [x] Zweite Kopie mit allen Aufnahmen auf einer externen Festplatte oder in einem Cloud-Ordner, Zurückholen auf einem neuen Computer
