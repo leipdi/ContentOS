@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Store, uid } from './store.js';
 import { CATALOG, FMT, ST, FONTS, GFX, STYLES, TURNS, SOUNDS, needsPic, Edit, Film } from './shared.js';
 
-export const VERSION = '5.1.0';
+export const VERSION = '5.2.0';
 const MODERN = '2026-07-28', LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const KEY = 'io.modelcontextprotocol/', INFO = { name: 'contentos', title: 'ContentOS', version: VERSION };
 const INSTR = `ContentOS verwaltet Social-Media-Projekte einer Person: Themen, Ideen, Skripte, Plan und Ergebnisse.
