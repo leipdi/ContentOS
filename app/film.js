@@ -21,6 +21,16 @@ const at=(L,t)=>{for(let i=L.length-1;i>=0;i--)if(t>=L[i].at-1e-6)return i;retur
 function fit(scenes,len){let k=len/Math.max(.1,total(scenes)),out=scenes;for(let i=0;i<4;i++){out=scenes.map(s=>({...s,d:clamp(s.d*k,1,15)}));const d=total(out);if(Math.abs(d-len)<.05)break;k*=len/d}return out.map(s=>({...s,d:Math.round(s.d*100)/100}))}
 // Karussell als Video: jede Folie steht so lange, wie man zum Lesen braucht
 const slides=texts=>plan(texts.map(t=>({d:reading(t,2.2)})));
+// Was zu einer Szene gesprochen wird. Zusammenfassung und Schlusskarte laufen ohne Stimme
+const SILENT=["liste","ende"],spoken=s=>SILENT.includes(s.tpl)?"":String(s.v?.text||"").replace(/\[[^\]]*\]/g," ").split(/\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x)).join(" ");
+/* Jede Szene beginnt, wenn ihr Satz gesprochen wird. times: [{a,b}] je Wort, in der Reihenfolge der Szenentexte */
+function sync(scenes,times){
+ const n=scenes.map(s=>words(spoken(s)).length);if(!times.length||times.length!==n.reduce((a,b)=>a+b,0))return null;
+ // Gruppen: eine gesprochene Szene und die stummen danach. Stumme am Anfang gehören zur ersten Gruppe
+ const G=[];let k=0;scenes.forEach((s,i)=>{if(n[i]&&(!G.length||G.at(-1).hit)){G.push({at:G.length?Math.max(0,times[k].a-.12):0,ids:[],hit:true})}else if(!G.length)G.push({at:0,ids:[],hit:false});else if(n[i])G.at(-1).hit=true;G.at(-1).ids.push(i);k+=n[i]});
+ const end=times.at(-1).b+.35,out=scenes.map(s=>({...s}));let t=0;
+ G.forEach((g,j)=>{const last=j===G.length-1,to=last?end:G[j+1].at,L=last?g.ids.filter((i,x)=>n[i]||x<g.ids.findIndex(i=>n[i])):g.ids,room=Math.max(0,to-t),part=(I,r)=>{const sum=I.reduce((a,i)=>a+scenes[i].d,0);return i=>r*scenes[i].d/sum},p0=part(L,room),wide=L.filter(i=>p0(i)>=1),p1=part(wide,Math.max(0,room-L.length+wide.length));for(const i of L){const d=Math.round(clamp(wide.includes(i)?p1(i):1,1,15)*100)/100;out[i].d=d;t+=d}});
+ return out}
 /* Das wichtigste Wort: Zahl oder längstes Hauptwort, nie das erste */
 function mark(text){const W=words(text).map(w=>w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,""));return W.find(w=>/^\d/.test(w))||W.slice(1).filter(w=>/^\p{Lu}/u.test(w)&&w.length>4).sort((a,b)=>b.length-a.length)[0]||""}
 // Lange Sätze an einem Komma teilen, damit jede Szene einen Gedanken zeigt
@@ -58,5 +68,5 @@ function direct(film,d,{GFX,id}){
  if(d.trans)TRANS[d.trans]?f.trans=d.trans:log.push(`Übergang "${d.trans}" gibt es nicht. Möglich: ${Object.keys(TRANS).join(", ")}`);
  if(Array.isArray(d.scenes)){const S=[];for(const x of d.scenes.slice(0,MAX))try{if(x.tpl==="bild"&&!x.v?.src){log.push("Bild übersprungen: das Bild muss die Person selbst auswählen");continue}S.push(scene(x,GFX,id))}catch(e){log.push(e.message)}if(d.scenes.length>MAX)log.push(`Nur die ersten ${MAX} Szenen übernommen`);if(S.length)f.scenes=S;else log.push("Keine gültige Szene, der Film bleibt, wie er war")}
  return{film:f,log}}
-return{FORMATS,BGS,TRANS,FEELS,TR,MAX,scene,plan,total,at,fit,slides,mark,sentences,reading,auto,direct};
+return{FORMATS,BGS,TRANS,FEELS,TR,MAX,scene,plan,total,at,fit,slides,spoken,sync,mark,sentences,reading,auto,direct};
 })();

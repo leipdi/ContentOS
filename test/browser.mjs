@@ -192,6 +192,10 @@ test('Video aus Grafiken: aus dem Skript bauen, ändern, Claude baut um, speiche
   await page.fill('#fv-text', 'Ganz ohne Kamera'); await until('Text nicht gespeichert', f, x => x.scenes[0].v.text === 'Ganz ohne Kamera');
   await page.click('#fstrip [data-id] >> nth=1'); await page.click('[data-a="fmove"][data-id="1"]'); await until('Szene nicht verschoben', f, x => x.scenes[2].tpl === 'punkt'); await page.click('[data-a="fundo"]'); await until('Rückgängig wirkt nicht', f, x => x.scenes[1].tpl === 'punkt');
   await page.click('.fplus'); await page.click('[data-a="fnew"][data-id="symbol"]'); await until('Szene fehlt', f, x => x.scenes.length === 5 && x.scenes[2].tpl === 'symbol');
+  // Stimme aus drei Tönen mit Pausen: Danach beginnt jede Szene mit ihrem Satz
+  await page.evaluate(() => { const r = 48000, b = new AudioBuffer({ length: r * 9, sampleRate: r }), d = b.getChannelData(0); for (const [a, e] of [[.3, 1.5], [3, 4.2], [6, 7.8]]) for (let i = a * r; i < e * r; i++) d[i] = Math.sin(i * .06) * .3; for (let i = 0; i < d.length; i++) d[i] += (Math.random() - .5) * .001; F.voice = { buf: b } });
+  await page.click('[data-a="ftab"][data-id="ton"]'); await page.click('[data-a="ffit"]'); await until('Szenen folgen der Stimme nicht', f, x => { const at = x.scenes.reduce((a, s) => [...a, a.at(-1) + s.d], [0]); return x.scenes.length === 5 && Math.abs(at[1] - 2.8) < .4 && at[3] > 5 && at[3] < 6.5 });
+  await page.evaluate(() => { F.voice = null }); await page.click('[data-a="ftab"][data-id="szene"]');
   await claude('graphics_video', { id: film, trans: 'wischen', scenes: [{ tpl: 'plakat', v: { text: 'Hallo' }, d: 1.5 }, { tpl: 'liste', v: { text: 'Zwei', items: 'Eins\nZwei' }, d: 1.5, bg: 'accent' }] });
   await until('Änderung von Claude nicht zu sehen', () => page.locator('#fstrip [data-id]').count(), n => n === 2); await page.waitForSelector('#toast:has-text("Claude hat das Video geändert")');
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#frb')]); assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
