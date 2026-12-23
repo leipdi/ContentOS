@@ -73,7 +73,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Skript-Check.** Beim Schreiben zeigt ContentOS, was sich schlecht sprechen lässt: lange Sätze, Füllwörter, Schriftdeutsch, Werbesprache und Teile, die länger dauern als geplant. Ein Klick markiert die Stelle. Das Tempo misst es an deinen geschnittenen Videos.
 
-**Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen. Die Reiter folgen der Arbeit: Text, Look, Untertitel, Bild, Grafik, Clips, Ton. Findest du etwas nicht, tipp es in die Suche (Strg K), zum Beispiel „Endkarte“, und ContentOS springt hin.
+**Schneiden wie in einem Textdokument.** ContentOS hört zu und schreibt mit. Du markierst Wörter und drückst die Löschtaste, dann sind sie auch aus dem Video weg. „Claude schneiden lassen“ kürzt, betont und setzt Grafiken. Alles lässt sich rückgängig machen. Drehst du einen Teil neu, bleibt der Schnitt der anderen Teile erhalten. Die Reiter folgen der Arbeit: Text, Look, Untertitel, Bild, Grafik, Clips, Ton. Findest du etwas nicht, tipp es in die Suche (Strg K), zum Beispiel „Endkarte“, und ContentOS springt hin.
 
 **Kooperationen.** Unter „Plan“ hältst du fest, was mit wem vereinbart ist, bis wann und für wie viel. Zugehörige Posts bekommen „Werbung“ in den Text und sichtbar ins Video, nach dem Leitfaden der Medienanstalten. Das ersetzt keine Rechtsberatung.
 

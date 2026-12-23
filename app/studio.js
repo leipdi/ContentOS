@@ -78,10 +78,13 @@ async function recToggle(){const b=$("#recb"),p=cur();if(R.rec?.state==="recordi
 
 /* Folien */
 SV.folien=p=>{const n=p.beats?.length||0;return`<div class="wrap"><div class="head"><h2>${n} Folien</h2><div class="row"><button data-a="stage" data-id="skript">Text ändern</button><button data-a="karvid" id="kv">Als Video speichern</button><button class="pri" data-a="savekar">Alle Folien speichern</button></div></div><div class="slides">${(p.beats||[]).map((b,i)=>`<figure><canvas data-sl="${i}" width="432" height="540" role="img" aria-label="Folie ${i+1}: ${esc(b.x||b.h)}"></canvas><textarea data-b="${i}" id="k-${i}" rows="3" aria-label="Text Folie ${i+1}" placeholder="${esc(b.h||"")}">${esc(b.x)}</textarea></figure>`).join("")}</div></div>`};
-const slideOf=(p,i)=>({x:p.beats[i].x||(i?p.beats[i].h:p.hook||p.title)||" ",k:i&&i<p.beats.length-1?String(i):"",i,n:p.beats.length,name:P().handle||P().name});
+const slideText=(p,i)=>p.beats[i].x?.trim()||(i?"":p.hook||p.title||"");
+// Leere Folien zeigen in der Vorschau den Hinweis, kommen aber nicht mit in die Dateien. Sonst stünde „Ein Gedanke pro Folie“ im fertigen Karussell
+const slidesOf=p=>{const L=p.beats.map((_,i)=>i).filter(i=>slideText(p,i));return L.map((i,k)=>({...slideOf(p,i),x:slideText(p,i),k:i&&i<p.beats.length-1?String(k):"",i:k,n:L.length}))};
+const slideOf=(p,i)=>({x:slideText(p,i)||p.beats[i].h||" ",k:i&&i<p.beats.length-1?String(i):"",i,n:p.beats.length,name:P().handle||P().name});
 const drawSlide=(p,i)=>{const c=$(`[data-sl="${i}"]`);if(c)Motion.slide(c.getContext("2d"),432,540,slideOf(p,i),mp())};
 sAfter.folien=p=>Motion.fonts(mp()).then(()=>p.beats?.forEach((_,i)=>drawSlide(p,i)));
-async function saveKar(){const p=cur();await Motion.fonts(mp());const f=[];for(let i=0;i<p.beats.length;i++){const c=document.createElement("canvas");c.width=1080;c.height=1350;Motion.slide(c.getContext("2d"),1080,1350,slideOf(p,i),mp());const b=await new Promise(r=>c.toBlob(r,"image/png"));f.push({name:`Folie-${p2(i+1)}.png`,data:new Uint8Array(await b.arrayBuffer())})}if(await saveFile(fileN(P().name,p.title,"Karussell")+".zip",zip(f))){atLeast(p,"schnitt");toast("Folien gespeichert")}}
+async function saveKar(){const p=cur();await Motion.fonts(mp());const f=[];const L=slidesOf(p);if(!L.length)return toast("Schreib zuerst etwas auf die Folien.");for(let i=0;i<L.length;i++){const c=document.createElement("canvas");c.width=1080;c.height=1350;Motion.slide(c.getContext("2d"),1080,1350,L[i],mp());const b=await new Promise(r=>c.toBlob(r,"image/png"));f.push({name:`Folie-${p2(i+1)}.png`,data:new Uint8Array(await b.arrayBuffer())})}if(await saveFile(fileN(P().name,p.title,"Karussell")+".zip",zip(f))){atLeast(p,"schnitt");const no=p.beats.length-L.length;toast(no?`${L.length} Folien gespeichert, ${no===1?"eine leere":no+" leere"} weggelassen`:"Folien gespeichert")}}
 
 /* Posten: ein Text für alle, auf Wunsch eigene Texte je Kanal */
 const CAPL={instagram:2200,tiktok:2200,youtube:5000,linkedin:3000,facebook:63206,threads:500,x:280,pinterest:500};

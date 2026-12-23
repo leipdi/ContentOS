@@ -356,3 +356,15 @@ test('Reihenfolge: Sätze nach vorn, Zeilen tauschen, Clips tauschen, Kürzungen
   // Zwei Clips
   const z = { words: [], segs: [{ s: 0, a: 0, b: 4, on: true }, { s: 1, a: 0, b: 3, on: true }, { s: 2, a: 0, b: 2, on: true }] }; assert.ok(Edit.shiftSource(z, 2, -1)); assert.deepEqual(J(Edit.sources(z)), [0, 2, 1]); assert.ok(Edit.shiftSource(z, 0, 1)); assert.deepEqual(J(Edit.sources(z)), [2, 0, 1]); assert.equal(Edit.shiftSource(z, 1, 1), false); assert.deepEqual(J(Edit.plan(z.segs, z.ord).map(p => [p.s, p.at])), [[2, 0], [0, 2], [1, 6]]);
 });
+
+test('Teil neu gedreht: der übrige Schnitt bleibt, auch wenn Aufnahmen dazukommen oder die Plätze tauschen', async () => {
+  const { Edit } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), w = (s, t) => ({ w: t, s, a: 1, b: 2 }), g = (s, on = true) => ({ s, a: 0, b: 4, on });
+  const ed = { files: [['Teil 1', 100], ['Teil 2', 200], ['Teil 3', 300]], segs: [g(0), g(1), g(2, false)], words: [w(0, 'eins'), w(1, 'zwei'), w(2, 'drei')], cuts: [{ s: 2, a: 0, b: 4, on: false }], ov: [{ id: 'a', s: 1, t: 1 }, { id: 'b', s: 2, t: 1 }], br: [{ id: 'c', s: 0, t: 1 }], ord: [{ s: 1, t: 0 }, { s: 0, t: 0 }, { s: 1, t: 2 }, { s: 2, t: 0 }], face: { 0: [0, .5, .5], 1: [0, .1, .1] }, col: [{ b: 1 }, { b: 2 }, { b: 3 }], E: { style: 'kino' } };
+  // Teil 2 noch einmal aufgenommen: nur dort ist etwas neu, sein Platz in der Reihenfolge bleibt
+  let r = J(Edit.rebase(ed, [100, 999, 300])); assert.deepEqual(r.fresh, [1]); assert.deepEqual(r.ed.words.map(x => x.w), ['eins', 'drei']); assert.deepEqual(r.ed.ov.map(o => o.id), ['b']); assert.equal(r.ed.br.length, 1); assert.deepEqual(r.ed.cuts, ed.cuts); assert.deepEqual(r.ed.ord, [{ s: 1, t: 0 }, { s: 0, t: 0 }, { s: 2, t: 0 }]); assert.deepEqual(r.ed.face, { 0: [0, .5, .5] }); assert.equal(r.ed.col, null); assert.equal(r.ed.E.style, 'kino');
+  // Ein Teil kommt vorn dazu, die anderen rücken weiter
+  r = J(Edit.rebase({ ...ed, ord: undefined }, [50, 100, 200, 300])); assert.deepEqual(r.fresh, [0]); assert.deepEqual(r.ed.words.map(x => [x.w, x.s]), [['eins', 1], ['zwei', 2], ['drei', 3]]); assert.equal(r.ed.ov.length, 2);
+  // Skriptteile getauscht
+  r = J(Edit.rebase({ ...ed, ord: undefined }, [100, 300, 200])); assert.deepEqual(r.fresh, []); assert.deepEqual(r.ed.words.map(x => x.w), ['eins', 'drei', 'zwei']); assert.deepEqual(r.ed.col, [{ b: 1 }, { b: 3 }, { b: 2 }]);
+  assert.equal(Edit.rebase(ed, [1, 2]), null, 'ganz andere Videos'); assert.equal(ed.words.length, 3, 'Original bleibt unberührt');
+});

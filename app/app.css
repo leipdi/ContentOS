@@ -441,3 +441,6 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 @media(max-width:1240px){.trans .tl span{display:none}}
 @media(min-width:761px){.edp{padding-top:0}.edp>.tabs{position:sticky;top:0;z-index:4;margin-top:18px;box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-18px -100vmax -10px)}}
 .found{outline:3px solid var(--act);outline-offset:5px;border-radius:8px}
+.tx i.sel,.tx i.sel:hover{background:var(--act);color:var(--onact)}.focus h2.long{font-size:clamp(23px,2.3vw,31px)}
+/* Was nicht mehr in die Zeile passt, rutscht ganz weg statt halb abgeschnitten dazustehen */
+.dc .card em:has(.lg){flex-wrap:wrap;height:18px;overflow:hidden}

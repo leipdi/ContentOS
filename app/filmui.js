@@ -123,8 +123,8 @@ function karFrame(c,W,H,t,L,S,P){
  one(A.getContext("2d"),i-1,L[i-1].len);one(B.getContext("2d"),i,Math.max(0,lt-.2));const e=1-(1-q)**4;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(A,-W*e,0);c.drawImage(B,W*(1-e),0);
 }
 async function karVideo(){
- if(F.busy){F.busy.stop=true;return}const p=cur(),job=F.busy={stop:false},say=t=>{const b=$("#kv");if(b)b.textContent=t};say("0 % · Abbrechen");
- try{const S=p.beats.map((_,i)=>slideOf(p,i)),L=Film.slides(S.map(s=>s.x)),T=Film.total(L.map(x=>x.s)),P_=mp(),sound=Cut.mix([],[],{gfx:L.slice(1).map(x=>({at:x.at,dur:.45,snd:"wusch",spec:{}})),sfxVol:.35},T);
+ if(F.busy){F.busy.stop=true;return}const p=cur();if(!slidesOf(p).length)return toast("Schreib zuerst etwas auf die Folien.");const job=F.busy={stop:false},say=t=>{const b=$("#kv");if(b)b.textContent=t};say("0 % · Abbrechen");
+ try{const S=slidesOf(p),L=Film.slides(S.map(s=>s.x)),T=Film.total(L.map(x=>x.s)),P_=mp(),sound=Cut.mix([],[],{gfx:L.slice(1).map(x=>({at:x.at,dur:.45,snd:"wusch",spec:{}})),sfxVol:.35},T);
   const r=await Motion.encode({W:1080,H:1350,dur:T,P:P_,draw:(c,t)=>karFrame(c,1080,1350,t,L,S,P_),audio:sound,onp:v=>say(`${Math.round(v*100)} % · Abbrechen`),stop:()=>job.stop}),fn=r&&fileN(P().name,p.title,"Karussell")+"."+r.ext;
   if(r&&await saveFile(fn,r.blob)){const q=S.posts[p.id]||p;setOut(p.id,r.blob,fn);atLeast(q,"schnitt");save("posts",q);toast(`Video gespeichert, ${Math.round(T)} Sekunden.`)}}
  catch(e){console.warn(e);oops("Das Video konnte nicht erzeugt werden. Probier es in Chrome oder Edge am Computer.")}
