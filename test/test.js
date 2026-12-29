@@ -319,6 +319,41 @@ test('Schnittvorlage: Tempo, Zoom, Untertitel und Rand werden richtig gemessen, 
   const all = Edit.styles(STYLES, [{ id: 'v-1', name: 'Schnell', rules: 'Kurz.', E: { beat: 2, zoom: true } }]), r = Edit.direct({ words, segs: [{ s: 0, a: 0, b: 12, on: true }], E: { bar: true } }, { style: 'v-1' }, { GFX, STYLES: all, id: () => 'n' }); assert.deepEqual([r.log.length, r.edit.E.beat, r.edit.E.style], [0, 2, 'v-1']); assert.equal(Edit.direct(r.edit, { style: 'ruhig' }, { GFX, STYLES: all, id: () => 'n' }).edit.E.beat, 0);
 });
 
+test('Keyframes, Kürzen am Zeiger und Farbregler', async () => {
+  const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), seg = (a, b, on = true, s = 0) => ({ s, a, b, on });
+  const segs = [seg(0, 4), seg(4, 6, false), seg(6, 10), seg(0, 5, true, 1)], kf = [{ s: 0, t: 8, z: 2, x: 1, y: .5 }, { s: 0, t: 2, z: 1, x: 0, y: .5 }], K = Edit.keys(kf, Edit.plan(segs));
+  assert.deepEqual(J(K).map(k => k.at), [2, 6], 'Zeiten im geschnittenen Video'); const z = (t, s = 0) => Edit.keyAt(K, s, t)?.z;
+  assert.deepEqual([z(0), z(2), z(4), z(6), z(7)], [1, 1, 1.5, 2, 2]); assert.ok(z(3) > 1 && z(3) < 1.5); assert.equal(Edit.keyAt(K, 1, 9), null, 'andere Aufnahme bleibt unberührt'); assert.equal(Edit.keyAt([], 0, 1), null);
+  assert.equal(Edit.keys([{ s: 0, t: 9.5, z: 2 }], Edit.plan([seg(0, 9), seg(9, 10, false)])).length, 0, 'rausgeschnitten');
+  // Kürzen: davor und danach, jeweils nur bis zum nächsten Schnitt
+  const len = e => Edit.length(e.segs), a = { segs, cuts: [] }, b = { segs, cuts: [] }; assert.equal(Edit.trim(a, 5, -1), 4); assert.equal(len(a), 12); assert.deepEqual(J(a.cuts), [{ s: 0, a: 6, b: 7, on: false }]);
+  assert.equal(Edit.trim(b, 5, 1), 5); assert.equal(len(b), 10); assert.equal(Edit.trim({ segs, cuts: [] }, 4, -1), false, 'direkt am Schnitt'); assert.equal(Edit.trim({ segs: [], cuts: [] }, 0, 1), false);
+  // Dasselbe über Claude, Unsinniges wird begrenzt oder übersprungen
+  const words = [0, 1, 2].map(i => ({ w: 'w', s: 0, a: i, b: i + .8 })), r = Edit.direct({ words, segs: [seg(0, 2), seg(2, 3, false)], E: {} }, { keys: [{ at: 1, z: 9 }, { at: 0, z: 1, x: 0 }, { at: 2, z: 2 }], color: { hell: 10, warm: -99 } }, { GFX, STYLES, id: () => 'n' });
+  assert.deepEqual(J(r.edit.kf), [{ s: 0, t: 0, z: 1, x: 0, y: .5 }, { s: 0, t: 1, z: 3, x: .5, y: .5 }]); assert.equal(r.log.length, 1); assert.deepEqual([r.edit.E.hell, r.edit.E.warm], [.1, -.5]); assert.equal(Edit.direct(r.edit, { clearKeys: true }, { GFX, STYLES }).edit.kf, undefined);
+  assert.deepEqual(J(Edit.rebase({ files: [['a', 1], ['b', 2]], segs: [], words: [], kf: [{ s: 1, t: 1, z: 2, x: .5, y: .5 }] }, [2]).ed.kf).map(k => k.s), [0], 'zieht mit der Aufnahme um');
+});
+
+test('Keyframes an Grafiken und Clips, Stücke umsortieren, Farbräder, Kurven und Farbdatei', async () => {
+  const { Edit } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), seg = (a, b, on = true, s = 0) => ({ s, a, b, on });
+  const g = { tpl: 'zahl', x: .2, d: 4 }; assert.deepEqual(J(Edit.itemAt(g, 1)), { x: .2, y: 0, gr: 1, o: 1 }); Edit.setKey(g, 0, { o: 0 }); Edit.setKey(g, 2, { o: 1, x: 0 }); Edit.setKey(g, 2.01, { gr: 2 });
+  assert.equal(g.kf.length, 2, 'dieselbe Stelle ergibt keinen zweiten'); const m = Edit.itemAt(g, 1); assert.ok(Math.abs(m.o - .5) < 1e-9 && Math.abs(m.x - .1) < 1e-9 && Math.abs(m.gr - 1.5) < 1e-9);
+  // Ein mitgelaufener Clip behält seine Fahrt, auch wenn er geteilt oder die Aufnahme geschnitten wird
+  const b = { mit: true, t: 1, d: 8, a: 2 }; Edit.setKey(b, 0, { z: 1 }); Edit.setKey(b, 8, { z: 3 }); const p = Edit.part(b, 5, 9); assert.equal(Edit.itemAt(p, 0).z, Edit.itemAt(b, 4).z); assert.equal(Edit.since({ b, at: 3, a: 6 }, 4), 5);
+  const k = Edit.keyAt([{ s: 0, at: 0, z: 1, x: .5, y: .5 }, { s: 0, at: 2, z: 1, x: .5, y: .5, v: 0, o: .5 }], 0, 1); assert.deepEqual([k.v, k.o], [.5, .75]);
+  const order = e => J(Edit.plan(e.segs, e.ord)).map(p => [p.s, p.a]), e = { segs: [seg(0, 2), seg(2, 3, false), seg(3, 6), seg(6, 9), seg(0, 4, true, 1)] };
+  assert.ok(Edit.reorder(e, 3, 0)); assert.deepEqual(order(e), [[0, 6], [0, 0], [0, 3], [1, 0]]); assert.equal(Edit.length(e.segs), 12, 'nichts geht verloren');
+  assert.ok(Edit.reorder(e, 0, Edit.pieces(e.segs, e.ord).length)); assert.deepEqual(order(e), [[0, 0], [0, 3], [1, 0], [0, 6]]); const f = { segs: e.segs }; assert.equal(Edit.reorder(f, 0, 1), false); assert.equal(Edit.reorder(f, 1, 0), false, 'Rausgeschnittenes bleibt liegen'); assert.equal(f.ord, undefined);
+  // Farben: ohne Einstellung bleibt alles, wie es ist
+  const at = (px, N, r, g, b) => [...px.slice(4 * (r + N * (g + N * b)), 4 * (r + N * (g + N * b)) + 3)]; assert.equal(Edit.graded({}), false); assert.deepEqual(at(Edit.bake({}, null, 3), 3, 1, 2, 0), [128, 255, 0]);
+  const c = Edit.curve([[0, 0], [.5, .8], [1, 1]]); assert.equal(c(.5), .8); let last = -1; for (let x = 0; x <= 1; x += .01) { assert.ok(c(x) >= last && c(x) <= 1); last = c(x) }
+  const w = at(Edit.bake({ rad: { t: { x: 1, y: 0, l: 0 } } }, null, 5), 5, 1, 1, 1), h = at(Edit.bake({ rad: { t: { x: 1, y: 0, l: 0 } } }, null, 5), 5, 4, 4, 4); assert.ok(w[0] > 64 && w[2] < 64, 'Tiefen werden rot'); assert.deepEqual(h, [255, 255, 255], 'Weiß bleibt');
+  const swap = Edit.cube('# Test\nTITLE "x"\nLUT_3D_SIZE 2\n' + [0, 1].flatMap(b => [0, 1].flatMap(g => [0, 1].map(r => `${b} ${g} ${r}`))).join('\r\n')); assert.ok(Edit.graded({}, swap)); assert.deepEqual(at(Edit.bake({}, swap, 3), 3, 2, 1, 0), [0, 128, 255]); assert.deepEqual(at(Edit.bake({ lutk: 0 }, swap, 3), 3, 2, 1, 0), [255, 128, 0]);
+  const px = Edit.bake({}, swap, 9), back = Edit.cube(Edit.cubeText(px, 9, 'a"b')); assert.deepEqual(J(Edit.bake({}, back, 9)), J(px), 'geschrieben und wieder gelesen');
+  for (const t of ['', 'LUT_3D_SIZE 2\n0 0 0', 'LUT_3D_SIZE 999', '<html>']) assert.throws(() => Edit.cube(t)); assert.throws(() => Edit.cube('LUT_1D_SIZE 2\n0 0 0\n1 1 1'), x => x.code === '1d');
+  const { usesOf } = await import('../src/medien.js'); assert.deepEqual(usesOf({ edit: { E: { lut: { f: 'a.bin', p: 'p-1' } } } }), ['p-1'], 'Farbdatei eines anderen Posts bleibt liegen');
+});
+
 test('Geräusche, Ideen für Clips und automatische Farben', async () => {
   const { Edit, GFX, STYLES, SOUNDS } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)); let n = 0; const id = () => 'n' + n++, words = Array.from({ length: 20 }, (_, i) => ({ w: i % 5 === 4 ? 'Ende.' : 'wort', s: 0, a: i, b: i + .8, ...(i % 4 === 1 ? { k: 1 } : {}) }));
   const ed = { words, segs: [{ s: 0, a: 0, b: 15, on: true }, { s: 0, a: 15, b: 20, on: false }], E: {} }, go = (e, d) => Edit.direct(e, d, { GFX, STYLES, id });

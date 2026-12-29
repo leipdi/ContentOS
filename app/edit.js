@@ -57,7 +57,7 @@ function graphic(o,words,GFX,id){const t=GFX[o.tpl];if(!t)throw Error(`Grafik "$
  return{id:o.id||id(),tpl:o.tpl,s:w?w.s:o.s||0,t:r3(Math.max(0,w?w.a-.1:o.t||0)),d:Math.min(15,Math.max(1,o.tpl==="countdown"?0:readMin(t,v),Number(o.d)||(o.tpl==="countdown"?Number(v.num)||3:t.dur))),mode:["voll","ueber"].includes(o.mode)?o.mode:t.mode,v}}
 /* Anweisungen von Claude (Knopf oder MCP) auf einen Schnitt anwenden. Fehlerhafte Teile werden übersprungen und gemeldet */
 function direct(ed,d,{GFX,STYLES,id}){
- const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],br:(ed.br||[]).map(b=>({...b})),snd:[...(ed.snd||[])],idea:[...(ed.idea||[])],cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
+ const e={...ed,words:ed.words.map(w=>({...w})),segs:ed.segs.map(g=>({...g})),ov:[...(ed.ov||[])],br:(ed.br||[]).map(b=>({...b})),snd:[...(ed.snd||[])],idea:[...(ed.idea||[])],kf:[...(ed.kf||[])],cuts:[...(ed.cuts||[])],E:{...ed.E}},log=[],n=e.words.length;
  const span=(x,f)=>{const[i,j=i]=Array.isArray(x)?x:[x];if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=n){log.push(`Wörter ${JSON.stringify(x)} übersprungen: es gibt 0 bis ${n-1}`);return}f(i,j)};
  if(d.style){const s=STYLES[d.style];if(s){const{pause,sens,...rest}=s.E;Object.assign(e.E,{beat:0},rest);e.E.style=d.style}else log.push(`Stil "${d.style}" gibt es nicht. Möglich: ${Object.keys(STYLES).join(", ")}`)}
  for(const x of d.remove||[])span(x,(i,j)=>setWords(e,i,j,false));
@@ -74,7 +74,8 @@ function direct(ed,d,{GFX,STYLES,id}){
   if(hit){log.push(`Grafik ${o.tpl} bei ${o.t} s übersprungen: dort liegt schon ${hit.tpl}`);continue}e.ov.push(o);fresh.add(o)}catch(x){log.push(x.message)}
  e.ov.sort((a,b)=>a.s-b.s||a.t-b.t);
  moveCovers(e,d.clips,log);
- if(d.clearSounds)e.snd=[];addSounds(e,d.sounds,log,SOUNDS,id);if(d.ideas)e.idea=[];addIdeas(e,d.ideas,log,id);for(const k of["snd","idea"])if(!e[k].length)delete e[k];
+ if(d.clearSounds)e.snd=[];addSounds(e,d.sounds,log,SOUNDS,id);if(d.ideas)e.idea=[];addIdeas(e,d.ideas,log,id);if(d.clearKeys)e.kf=[];addKeys(e,d.keys,log);for(const k of["snd","idea","kf"])if(!e[k].length)delete e[k];
+ for(const k of Object.keys(COLOR))if(Number.isFinite(d.color?.[k]))e.E[k]=Math.min(CMAX,Math.max(-CMAX,d.color[k]/100));
  if(d.turn)TURNS[d.turn]?e.E.turn=d.turn:log.push(`Übergang "${d.turn}" gibt es nicht. Möglich: ${Object.keys(TURNS).join(", ")}`);
  if(d.denoise){const k={aus:0,leicht:1,stark:2}[d.denoise];k==null?log.push(`Rauschen "${d.denoise}" gibt es nicht. Möglich: aus, leicht, stark`):e.E.clean=k}
  if(Number(d.speed))e.E.speed=Math.min(1.5,Math.max(.8,Number(d.speed)));
@@ -105,6 +106,8 @@ const split=(s,t)=>{if(!isFinite(t)||B.some(k=>k.s===s&&k.a===t))return;const i=
  const at=to?R.findIndex(k=>k.s===to.s&&k.a===to.t):R.length;R.splice(at,0,...M);
  const out=R.reduce((L,k)=>{const l=L.at(-1);if(l&&l.s===k.s&&l.b===k.a)l.b=k.b;else L.push({...k});return L},[]),old=JSON.stringify(ed.ord||null),natural=out.every((k,i)=>!i||out[i-1].s<k.s||out[i-1].s===k.s&&out[i-1].a<k.a);
  if(natural)delete ed.ord;else ed.ord=out.map(k=>({s:k.s,t:k.a}));return JSON.stringify(ed.ord||null)!==old}
+// Stück i aus pieces vor Stück j setzen, j = Anzahl heißt ans Ende
+function reorder(ed,i,j){const L=pieces(ed.segs,ed.ord),g=L[i],n=L[j];if(!g?.on||i===j||i+1===j)return false;const last=!ed.segs.some(x=>x.s===g.s&&x.a>=g.b-.001);return arrange(ed,{s:g.s,a:g.a,b:last?Infinity:g.b},n?{s:n.s,t:n.a}:null)}
 // Grenze vor einem Wort: mitten in der Lücke zum Wort davor
 const edge=(W,i)=>{const w=W[i],p=W[i-1];return !p||p.s!==w.s?0:r3((p.b+w.a)/2)};
 const rangeOf=(W,i,j)=>({s:W[i].s,a:edge(W,i),b:W[j+1]?.s===W[i].s?edge(W,j+1):Infinity});
@@ -134,7 +137,7 @@ function along(live,top,pl){const L=[];
    for(const[m,n]of free){const a=(b.a||0)+p.a+m-p.at-b.t,q=L.at(-1);if(q?.b===b&&Math.abs(q.at+q.dur-m)<.002&&Math.abs(q.a+q.dur-a)<.002)q.dur=r3(n-q.at);else L.push({b,at:r3(m),dur:r3(n-m),a:r3(a)})}}}
  return[...top,...L].sort((x,y)=>x.at-y.at)}
 // Nur einen Teil davon zeigen: Bereich in Sekunden der Aufnahme. Liefert den Clip, der dort liegt
-const part=(b,t,z)=>({...b,t:r3(t),d:r3(z-t),a:r3((b.a||0)+t-b.t)});
+const part=(b,t,z)=>({...b,t:r3(t),d:r3(z-t),a:r3((b.a||0)+t-b.t),...(b.kf?{kf:b.kf.map(k=>({...k,t:r3(k.t-t+b.t)}))}:{})});
 const BMAX=60;
 // Anweisungen für vorhandene Clips. Neue Dateien wählt immer die Person aus
 function moveCovers(e,list,log){for(const x of list||[]){const b=e.br.find(b=>b.id===x.id);if(!b){log.push(`Clip "${x.id}" gibt es nicht`);continue}
@@ -188,10 +191,49 @@ function tune(m){const l=(v,a,b)=>Math.min(b,Math.max(a,v)),r=v=>Math.round(v*1e
 function rebase(ed,sizes){const old=(ed.files||[]).map(f=>f[1]),to=new Map,used=new Set,take=(i,j)=>{to.set(i,j);used.add(j)};
  old.forEach((z,i)=>{if(sizes[i]===z)take(i,i)});old.forEach((z,i)=>{if(to.has(i))return;const j=sizes.findIndex((s,j)=>s===z&&!used.has(j));if(j>=0)take(i,j)});if(!to.size)return null;
  const mv=L=>(L||[]).filter(o=>to.has(o.s)).map(o=>({...o,s:to.get(o.s)})),sort=(L,k)=>L.sort((a,b)=>a.s-b.s||a[k]-b[k]),per=(o,r)=>{for(const[i,j]of to)if(o[i])r[j]=o[i];return r};
- const fresh=sizes.map((_,j)=>j).filter(j=>!used.has(j)),out={...ed,segs:sort(mv(ed.segs),"a"),words:sort(mv(ed.words),"a"),cuts:mv(ed.cuts),ov:sort(mv(ed.ov),"t"),br:sort(mv(ed.br),"t"),snd:sort(mv(ed.snd),"t"),idea:sort(mv(ed.idea),"t")};
+ const fresh=sizes.map((_,j)=>j).filter(j=>!used.has(j)),out={...ed,segs:sort(mv(ed.segs),"a"),words:sort(mv(ed.words),"a"),cuts:mv(ed.cuts),ov:sort(mv(ed.ov),"t"),br:sort(mv(ed.br),"t"),snd:sort(mv(ed.snd),"t"),idea:sort(mv(ed.idea),"t"),kf:sort(mv(ed.kf),"t")};
  // Eine neue Fassung läuft dort, wo die alte lief
  if(ed.ord){const seen=new Set;out.ord=ed.ord.flatMap(o=>{if(to.has(o.s))return[{...o,s:to.get(o.s)}];if(!fresh.includes(o.s)||seen.has(o.s))return[];seen.add(o.s);return[{s:o.s,t:0}]})}
  if(ed.face)out.face=per(ed.face,{});if(ed.col)out.col=fresh.length?null:per(ed.col,[]);return{ed:out,fresh}}
+/* ---------- Keyframes ----------
+   kf: [{s,t,z,x,y,o?,v?}] Stelle in der Aufnahme, z: zusätzlicher Zoom ab 1, x und y: Lage des Ausschnitts, o: Deckkraft, v: Lautstärke, alles von 0 bis 1.
+   keys rechnet sie auf die geschnittene Zeit um, keyAt liefert den Wert zu einer Zeit. Jede Aufnahme hat ihre eigenen, davor und danach gilt der nächste */
+const ZMAX=3;
+const keys=(kf,pl)=>(kf||[]).map(k=>({...k,at:spot(k,pl)})).filter(k=>k.at!=null).sort((a,b)=>a.at-b.at||a.t-b.t);
+// Wert zwischen zwei Keyframes, weich. K: [{t,…}] nach t sortiert, base: welche Werte es gibt und was ohne Angabe gilt
+function tween(K,t,base){const i=K.findLastIndex(k=>k.t<=t+1e-4),p=K[Math.max(0,i)],n=i<0?null:K[i+1];if(!p)return base;let q=n?Math.min(1,Math.max(0,(t-p.t)/(n.t-p.t))):0;q=q*q*(3-2*q);
+ return Object.fromEntries(Object.keys(base).map(f=>{const a=p[f]??base[f];return[f,n?a+((n[f]??base[f])-a)*q:a]}))}
+function keyAt(K,s,t){const L=(K||[]).filter(k=>k.s===s).map(k=>({...k,t:k.at}));return L.length?tween(L,t,{z:1,x:.5,y:.5,o:1,v:1}):null}
+/* Grafiken und eigene Clips tragen ihre Keyframes selbst: o.kf [{t,…}], t in Sekunden ab ihrem Anfang.
+   Grafik: x, y, gr (Größe), o (Deckkraft). Clip: z (Zoom), fx, fy, o */
+const still=o=>o.tpl?{x:o.x||0,y:o.y||0,gr:o.gr||1,o:1}:{z:1,fx:o.fx??.5,fy:o.fy??.5,o:1};
+const itemAt=(o,t)=>tween(o.kf||[],t,still(o));
+const keyNear=(o,t)=>(o.kf||[]).find(k=>Math.abs(k.t-t)<.03);
+function setKey(o,t,v){t=r3(Math.max(0,t));const k=keyNear(o,t);if(k)Object.assign(k,v);else o.kf=[...(o.kf||[]),{t,...Object.fromEntries(Object.entries(itemAt(o,t)).map(([f,x])=>[f,r3(x)])),...v}].sort((a,b)=>a.t-b.t)}
+// Wie weit ein platzierter Clip (cover) schon läuft. Ein mitgelaufener zählt ab seinem Anfang in der Aufnahme, sonst finge er nach jedem Schnitt von vorn an
+const since=(o,t)=>(o.b.mit?(o.a??o.b.a??0)-(o.b.a||0):0)+t-o.at;
+function addKeys(e,list,log){const num=(v,a,b,d)=>v==null||!Number.isFinite(+v)?d:Math.min(b,Math.max(a,+v));for(const k of list||[]){const w=e.words[k.at];if(!w||!kept(e.segs,w)){log.push(`Keyframe bei Wort ${k.at} übersprungen: Das Wort gibt es nicht oder es ist rausgeschnitten`);continue}
+  const t=r3(Math.max(0,w.a)),mid=e.E?.fit==="fit";e.kf=(e.kf||[]).filter(o=>o.s!==w.s||Math.abs(o.t-t)>=.02);e.kf.push({s:w.s,t,z:num(k.z,1,ZMAX,1),x:num(k.x,0,1,mid?.5:e.E?.fx??.5),y:num(k.y,0,1,mid?.5:e.E?.fy??.5),...(k.o==null?{}:{o:num(k.o,0,1,1)}),...(k.v==null?{}:{v:num(k.v,0,1,1)})})}e.kf?.sort((a,b)=>a.s-b.s||a.t-b.t)}
+/* Alles vor (-1) oder nach (1) der Stelle t im fertigen Video wegnehmen, bis zum nächsten Schnitt. Ohne Ergebnis, wenn dort nichts liegt */
+function trim(ed,t,side){const p=plan(ed.segs,ed.ord).findLast(p=>t>=p.at-1e-4);if(!p)return false;const m=p.a+t-p.at,a=r3(side<0?p.a:m),b=r3(side<0?m:p.b);if(m-p.a<.05||p.b-m<.05)return false;
+ const c={s:p.s,a,b,on:false};ed.cuts=[...(ed.cuts||[]),c].slice(-600);ed.segs=applyCuts(ed.segs,[c]);return side<0?p.at:t}
+/* Farbregler von Hand, 0 ist unverändert */
+const COLOR={hell:"Helligkeit",kont:"Kontrast",satt:"Sättigung",warm:"Wärme"},CMAX=.5;
+/* Farbräder E.rad {t,m,h: {x,y,l}} für Tiefen, Mitten, Lichter, Kurven E.kurve {w,r,g,b: [[x,y],…]}, Farbdatei E.lut mit Stärke E.lutk.
+   bake rechnet alles in eine Tabelle mit N³ Farben, Rot läuft am schnellsten. Damit färbt die Grafikkarte jedes Bild in einem Schritt */
+const clamp1=v=>Math.min(1,Math.max(0,v||0)),RING=[0,1,2].map(i=>[Math.cos(i*2*Math.PI/3),Math.sin(i*2*Math.PI/3)]);
+function wheels(R,v){const l=.2126*v[0]+.7152*v[1]+.0722*v[2],out=[...v];for(const[k,w]of[["t",(1-l)**2],["m",2*l*(1-l)],["h",l*l]]){const q=R?.[k];if(q)RING.forEach(([a,b],i)=>out[i]+=w*(.25*((q.x||0)*a+(q.y||0)*b)+.3*(q.l||0)))}return out.map(clamp1)}
+// Weiche Kurve durch die Punkte, die nirgends überschwingt (monoton kubisch)
+function curve(P){if(!(P?.length>1))return x=>x;const n=P.length,d=P.slice(1).map((p,i)=>(p[1]-P[i][1])/Math.max(1e-4,p[0]-P[i][0])),m=P.map((_,i)=>!i?d[0]:i===n-1?d[n-2]:d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]));
+ return x=>{if(x<=P[0][0])return P[0][1];if(x>=P[n-1][0])return P[n-1][1];const i=P.findIndex(p=>p[0]>x)-1,h=P[i+1][0]-P[i][0],t=(x-P[i][0])/h;return clamp1((2*t**3-3*t*t+1)*P[i][1]+(t**3-2*t*t+t)*h*m[i]+(3*t*t-2*t**3)*P[i+1][1]+(t**3-t*t)*h*m[i+1])}}
+// Farbdatei im Format .cube lesen
+function cube(text){let n=0,lo=[0,0,0],hi=[1,1,1];const d=[];for(const l of String(text).split(/\r?\n/)){const p=l.trim().split(/\s+/);if(p[0]==="LUT_1D_SIZE")throw{code:"1d"};if(p[0]==="LUT_3D_SIZE")n=+p[1];else if(p[0]==="DOMAIN_MIN")lo=p.slice(1,4).map(Number);else if(p[0]==="DOMAIN_MAX")hi=p.slice(1,4).map(Number);else if(/^[-+.\d]/.test(p[0])&&p.length===3)d.push(+p[0],+p[1],+p[2])}
+ if(!(Number.isInteger(n)&&n>1&&n<=65)||d.length!==n**3*3||!d.every(Number.isFinite)||[0,1,2].some(i=>!(hi[i]>lo[i])))throw{code:"format"};return{n,lo,hi,d:Float32Array.from(d)}}
+function look3({n,lo,hi,d},v){const q=v.map((x,i)=>clamp1((x-lo[i])/(hi[i]-lo[i]))*(n-1)),a=q.map(x=>Math.min(n-2,Math.floor(x))),f=q.map((x,i)=>x-a[i]),out=[0,0,0];for(let c=0;c<8;c++){const b=[c&1,c>>1&1,c>>2],w=b.reduce((m,x,i)=>m*(x?f[i]:1-f[i]),1);if(w)for(let i=0,o=3*(a[0]+b[0]+n*(a[1]+b[1]+n*(a[2]+b[2])));i<3;i++)out[i]+=w*d[o+i]}return out}
+const graded=(E,lut)=>!!(lut&&(E.lutk??1)>0||["t","m","h"].some(k=>E.rad?.[k]&&(E.rad[k].x||E.rad[k].y||E.rad[k].l))||["w","r","g","b"].some(k=>E.kurve?.[k]?.some(p=>p[0]!==p[1])));
+function bake(E,lut,N=33){const W=curve(E.kurve?.w),C=["r","g","b"].map(k=>curve(E.kurve?.[k])),k=lut?clamp1(E.lutk??1):0,out=new Uint8Array(N**3*4);let o=0;
+ for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){let v=wheels(E.rad,[r,g,b].map(x=>x/(N-1))).map((x,i)=>C[i](W(x)));if(k){const q=look3(lut,v);v=v.map((x,i)=>x+(q[i]-x)*k)}for(const x of v)out[o++]=Math.round(clamp1(x)*255);out[o++]=255}return out}
+const cubeText=(px,N,name)=>`TITLE "${String(name).replace(/["\r\n]/g,"")}"\nLUT_3D_SIZE ${N}\n${Array.from({length:N**3},(_,i)=>[0,1,2].map(j=>(px[i*4+j]/255).toFixed(5)).join(" ")).join("\n")}\n`;
 const length=segs=>r3(segs.filter(g=>g.on).reduce((a,g)=>a+g.b-g.a,0));
 /* Aus einem langen Video kurze: ganze Sätze finden und Stellen, die ohne den Rest verständlich sind */
 // Ein Satz endet mit Satzzeichen oder einer langen Pause. lines() teilt zusätzlich nach 16 Wörtern, das wird hier wieder verbunden
@@ -286,5 +328,5 @@ const wrap2=t=>{if(t.length<=42)return t;const W=t.split(" ");let k=1,best=1e9;f
 const stamp=t=>{const m=Math.max(0,Math.round(t*1e3)),z=(v,n=2)=>String(v).padStart(n,"0");return`${z(Math.floor(m/36e5))}:${z(Math.floor(m/6e4)%60)}:${z(Math.floor(m/1e3)%60)},${z(m%1e3,3)}`};
 // speed: Tempo des Videos. Was nicht übersetzt ist, fehlt in der Datei, statt in der falschen Sprache zu erscheinen
 const srt=(B,speed=1,dict)=>B.map(x=>({...x,t:dict?dict[x.t]:x.t})).filter(x=>x.t).map((x,i)=>`${i+1}\n${stamp(x.a/speed)} --> ${stamp(x.b/speed)}\n${wrap2(x.t)}\n`).join("\n");
-return{LANGS,subs,srt,said,chapters,chapterLines,chapterText,rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,part,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{ZMAX,CMAX,COLOR,keys,keyAt,tween,itemAt,keyNear,setKey,since,reorder,curve,cube,graded,bake,cubeText,trim,LANGS,subs,srt,said,chapters,chapterLines,chapterText,rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,part,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();
