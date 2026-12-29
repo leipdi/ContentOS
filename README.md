@@ -17,7 +17,7 @@ Dann im Ordner doppelklicken:
 
 ContentOS öffnet sich als eigenes Fenster, wenn Chrome oder Edge installiert ist, sonst im Browser. Das Terminalfenster muss offen bleiben, solange du arbeitest. Im Terminal geht überall `npm start`.
 
-Es gibt nichts zu installieren und keine Zusatzpakete.
+Es gibt nichts zu installieren und keine Zusatzpakete. Auch die Schriften liegen bei (`app/fonts`, freie OFL-Lizenz), es wird nichts von Google geladen.
 
 ## Mit Claude verbinden
 

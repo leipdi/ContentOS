@@ -12,7 +12,7 @@ import { handle } from './mcp.js';
 import { connect, config } from './connect.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
@@ -32,10 +32,10 @@ export function createServer({ store = new Store(), port = 0 } = {}) {
       if (seg[0] === 'api') {
         if (seg[1] === 'events' && M === 'GET') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(': ok\n\n'); clients.add(res); return req.on('close', () => clients.delete(res)) }
         if (req.headers['x-contentos'] !== '1') return send(res, 403, { code: 'forbidden' });
-        if (seg[1] === 'db') { const [, , c, id] = seg; if (M === 'GET' && !id) return send(res, 200, await store.all(c)); if (M === 'PUT') { await store.set(c, id, JSON.parse((await body(req, 1.2e6)).toString())); return send(res, 204) } if (M === 'DELETE') { await store.del(c, id); return send(res, 204) } }
+        if (seg[1] === 'db') { const [, , c, id] = seg; if (M === 'GET' && !id) return send(res, 200, await store.all(c)); if (M === 'PUT') { await store.set(c, id, JSON.parse((await body(req, 1.2e6)).toString())); return send(res, 204) } if (M === 'PATCH') { const { base, doc } = JSON.parse((await body(req, 2.4e6)).toString()); return send(res, 200, { other: await store.merge(c, id, base, doc) }) } if (M === 'DELETE') { await store.del(c, id); return send(res, 204) } }
         if (seg[1] === 'claude' && M === 'POST') { const q = JSON.parse((await body(req, 3e7)).toString()), ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort() }); return send(res, 200, await ask({ prompt: q.prompt, images: q.images, web: !!q.web, signal: ac.signal })) }
         if (seg[1] === 'assets' && M === 'POST') { const ext = IMG[(req.headers['content-type'] || '').split(';')[0]]; if (!ext) return send(res, 415, { code: 'unsupported_type' }); const f = uid() + ext; await fs.writeFile(path.join(store.dir, 'assets', f), await body(req, 5e6)); return send(res, 200, { id: f, url: '/_blob/' + f }) }
-        if (seg[1] === 'status') { recheck(); return send(res, 200, { claude: await version(), data: store.dir, mcp: `http://localhost:${p}/mcp`, config: config() }) }
+        if (seg[1] === 'status') { recheck(); return send(res, 200, { claude: await version(), data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
         if (seg[1] === 'connect' && M === 'POST') return send(res, 200, { lines: await connect() });

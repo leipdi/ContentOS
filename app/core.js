@@ -12,6 +12,7 @@ const kw=d=>{const t=add(monday(d),3),y=new Date(t.getFullYear(),0,4);return 1+M
 const ls={get(k,f){try{return JSON.parse(localStorage.getItem("cos."+k))??f}catch{return f}},set(k,v){try{localStorage.setItem("cos."+k,JSON.stringify(v))}catch{}}};
 const plain=o=>JSON.parse(JSON.stringify(o)),clampN=(x,a,b)=>Math.min(b,Math.max(a,x));
 const icon=(d,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const MOD=/Mac|iPhone|iPad/.test(navigator.platform)?"⌘":"Strg";
 const arrow=d=>icon(d<0?"M15 5l-7 7 7 7":"M9 5l7 7-7 7",20);
 
 const COLOR=["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s6)","var(--s7)","var(--s8)"];
@@ -29,13 +30,14 @@ const STAGE={idee:"skript",skript:"aufnahme",dreh:"schnitt",schnitt:"posten",ber
 
 
 const S={projects:{},posts:{},stats:{},formats:{},inspo:{},config:{},pid:ls.get("pid",null),view:"heute",id:null,stage:"skript",week:0,month:0,all:ls.get("all",false),planMode:ls.get("plan","monat"),ideaTab:"sammlung",tab:{motion:"post",zahlen:"stand",mehr:"ablauf"},motOpen:false,motPost:null,motAI:null,motList:[],mins:ls.get("mins",30),skip:0,q:"",fp:"",gen:[],genOpt:{},ready:false,mot:null,num:null,answer:"",shoot:{}};
-let db=null,assets=null,sample=null,dl=null,limits=null,mcp=null,dict=null,desk=null;const dirty=new Map();
+let db=null,assets=null,sample=null,dl=null,limits=null,mcp=null,dict=null,desk=null;let failed=false;const dirty=new Map(),seen=new Map(); // seen: letzter bekannter Stand auf der Platte, als Text
 
 /* ---------- Speichern: ein Dokument pro Eintrag, immer nur ein Schreibvorgang gleichzeitig ---------- */
 const COLS=["projects","posts","stats","formats","inspo","config"];
 function save(col,o){S[col][o.id]=o;const k=col+"/"+o.id,e=dirty.get(k)||{};clearTimeout(e.t);e.v=o;e.t=setTimeout(()=>flush(k),500);dirty.set(k,e)}
-async function flush(k){const e=dirty.get(k);if(!e||e.busy)return;clearTimeout(e.t);if(!db){dirty.delete(k);return}e.busy=true;const s=JSON.stringify(e.v);try{await db.doc(k).set(JSON.parse(s));e.busy=false;if(JSON.stringify(e.v)!==s)flush(k);else dirty.delete(k)}catch(x){e.busy=false;note(x?.code==="quota_exceeded"?"Der Speicher ist voll. Lösche alte Posts oder Beispiele.":"Speichern hat nicht geklappt. Deine Änderung bleibt hier sichtbar, bis du neu lädst. Ändere etwas, um es noch einmal zu versuchen.")}}
-async function del(col,id){const o=S[col][id];delete S[col][id];const k=col+"/"+id,e=dirty.get(k);if(e){clearTimeout(e.t);dirty.delete(k)}try{await db?.doc(k).delete()}catch{note("Löschen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.")}return o}
+async function flush(k){const e=dirty.get(k);if(!e||e.busy)return;clearTimeout(e.t);if(!db){dirty.delete(k);return}e.busy=true;const s=JSON.stringify(e.v),d=db.doc(k),b=seen.get(k);try{const r=await(b&&d.merge?d.merge(JSON.parse(s),JSON.parse(b)):d.set(JSON.parse(s)));seen.set(k,s);e.busy=false;failed=false;if(Object.keys(r?.other||{}).length)clash(k,r.other);if(JSON.stringify(e.v)!==s)flush(k);else dirty.delete(k)}catch(x){e.busy=false;failed=true;note(x?.code==="quota_exceeded"?"Der Speicher ist voll. Lösche alte Posts oder Beispiele.":"Speichern hat nicht geklappt. Deine Änderung bleibt hier sichtbar, bis du neu lädst. Ändere etwas, um es noch einmal zu versuchen.")}}
+function clash(k,o){const i=k.indexOf("/"),c=k.slice(0,i),id=k.slice(i+1);toast("Dieselbe Stelle wurde gerade auch von außen geändert, zum Beispiel von Claude. Deine Fassung gilt.","Andere nehmen",()=>{const q=S[c][id];if(!q)return;Object.assign(q,o);save(c,q);render()})}
+async function del(col,id){const o=S[col][id];delete S[col][id];const k=col+"/"+id,e=dirty.get(k);seen.delete(k);if(e){clearTimeout(e.t);dirty.delete(k)}try{await db?.doc(k).delete()}catch{note("Löschen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.")}return o}
 addEventListener("visibilitychange",()=>{if(document.hidden)for(const k of dirty.keys())flush(k)});
 function note(t){const n=$("#note");n.hidden=!t;n.textContent=t||""}
 function toast(t,label,fn){const d=document.createElement("div"),s=document.createElement("span");s.textContent=t;d.append(s);if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{fn();d.remove()};d.append(b)}($("dialog[open]")||document.body).append($("#toast"));$("#toast").replaceChildren(d);setTimeout(()=>d.remove(),label?7000:3500)}
@@ -56,7 +58,7 @@ const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(s[(n-1)>>1
 const factor=p=>{const v=sumM(p,"views"),o=live(p.project).filter(x=>x.id!==p.id&&sumM(x,"views")).map(x=>sumM(x,"views"));return v&&o.length>=3?v/median(o):null};
 const chTxt=p=>(p.channels||[]).map(c=>CH[c]?.n).filter(Boolean).join(", ");
 const nextStage=p=>isKar(p)&&["aufnahme","schnitt"].includes(STAGE[p.status])?"folien":STAGE[p.status]||"posten";
-function setStatus(p,k){const was=p.status;p.status=k;if(k==="live"&&(!p.date||p.date>iso(new Date)))p.date=iso(new Date);save("posts",p);if(k==="live"&&was!=="live"){const g=S.projects[p.project].goal||1,n=weekCount(monday(new Date),p.project);toast(n>=g?"Gepostet. Wochenziel geschafft!":`Gepostet. Noch ${g-n} bis zum Wochenziel.`)}}
+function setStatus(p,k){const was=p.status,od=p.date,t=iso(new Date),put=(st,d)=>{const q=S.posts[p.id];if(!q)return;q.status=st;q.date=d;save("posts",q);render()};p.status=k;if(k==="live"&&(!p.date||p.date>iso(new Date)))p.date=iso(new Date);save("posts",p);if(k==="live"&&was!=="live"){const g=S.projects[p.project].goal||1,n=weekCount(monday(new Date),p.project);if(p.date<t)toast(`Gepostet, eingetragen für den ${fmtD(day(p.date),{day:"numeric",month:"long"})}.`,"Es war heute",()=>put("live",t));else toast(n>=g?"Gepostet. Wochenziel geschafft!":`Gepostet. Noch ${g-n} bis zum Wochenziel.`,"Rückgängig",()=>put(was,od))}}
 const atLeast=(p,k)=>{if(flow(projOf(p)).some(s=>s[0]===k)&&stI(p.status,projOf(p))<stI(k,projOf(p)))setStatus(p,k)};
 const syncHook=(p,v)=>{const b=p.beats?.[0];if(b&&(!b.x||b.x===p.hook))b.x=v;p.hook=v};
 // Schnellprüfung für den ersten Satz, ohne KI

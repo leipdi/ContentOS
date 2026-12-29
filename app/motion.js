@@ -220,6 +220,6 @@ async function render(spec,P,onp=()=>{},stop=()=>false){
  const rec=new MediaRecorder(cv.captureStream(fps),{mimeType:mime,videoBitsPerSecond:12e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);draw(c,W,H,0,spec,P);rec.start();const t0=performance.now();
  await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1e3;if(stop()||t>=spec.dur)return r();draw(c,W,H,t,spec,P);onp(t/spec.dur);requestAnimationFrame(f)};f()});rec.stop();await done;if(stop())return null;return{blob:new Blob(ch,{type:mime.split(";")[0]}),ext:mime.includes("mp4")?"mp4":"webm"};
 }
-async function fonts(P){try{await Promise.all([400,500,700,800].map(w=>document.fonts.load(`${w} 40px "${P.font}"`,"Aäß")))}catch{}}
+async function fonts(P){try{await Promise.all([400,500,700,800].map(w=>document.fonts.load(`${w} 40px "${P.font}"`,"Aäßł")))}catch{}}
 return{FORMATS,TPL,CATS,suggest,draw,slide,guides,render,fonts,on,con};
 })();

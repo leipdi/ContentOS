@@ -146,7 +146,7 @@ dialog{color:var(--ink);background:var(--bg);border:0;padding:0}dialog::backdrop
 @media(max-width:760px){
  #app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#top{grid-row:1;padding:6px 12px;gap:8px}#main{grid-row:2}#rail{grid-row:3;flex-direction:row;padding:4px 4px max(4px,env(safe-area-inset-bottom));gap:0}#rail button{flex:1;min-height:54px;padding:5px 0;hyphens:auto}#rail button:last-child{margin:0}#rail button:last-child span{font-size:0}#rail button:last-child span::after{content:"Mehr";font-size:13px}
  .instudio #rail{display:none}#quickbtn{font-size:0;width:44px;padding:0;flex:none}#quickbtn::before{content:"+";font-size:26px;line-height:1}#cmdbtn{padding:0 12px}
- .two,.gen,.mot,.st2{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr) 112px;gap:16px}.hero .phone{width:112px;height:190px;border-width:6px;border-radius:20px 20px 0 0}.hero .phone canvas{border-radius:14px 14px 0 0}.hero h1{font-size:30px}.focus{grid-column:1}.hero .row{margin-right:-60px;position:relative;z-index:2}
+ .two,.gen,.mot,.st2{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr) 112px;gap:16px}.hero .phone{width:112px;height:190px;border-width:6px;border-radius:20px 20px 0 0}.hero .phone canvas{border-radius:14px 14px 0 0}.hero h1{font-size:30px}.focus{grid-column:1}
  .stage{min-height:0;padding:14px}.stage canvas{max-height:52vh}.pages button{flex:1;flex-direction:column;gap:1px;font-size:13px;padding:5px 0;min-height:52px;justify-content:center}#toast{bottom:84px}
  .sthead{flex-wrap:wrap;gap:6px 8px}.titlein{flex:1 1 60%;font-size:18px}.beat{grid-template-columns:minmax(0,1fr);gap:4px}.beat label small{display:inline;margin-left:8px}
  .month{display:block;border:0}.month>.wd{display:none}.dc{min-height:0;border-inline:0;grid-template-columns:44px minmax(0,1fr);padding:6px 0}.dc .d{grid-row:span 9;padding:4px 6px;align-self:start}.dc.out,.dc.none:not(.today){display:none}.dc .card{grid-column:2}
@@ -180,5 +180,7 @@ button{flex-shrink:0}.beats div,.seg.tabs{flex-shrink:1}a{color:var(--act)}a.btn
 .empty.stack{justify-items:start}
 @media(max-width:760px){.hero .phone{width:112px;height:190px}.mgrid{grid-template-columns:1fr 1fr;gap:18px 12px}.pipe{grid-template-columns:repeat(3,1fr)}}
 .bars{max-width:960px}#syncmsg:empty{display:none}
+/* Lange Wörter und Projektnamen */
+h1,h2,.lead,.card,.bc,.item,.shoot,.lb{overflow-wrap:anywhere}.card,.bc{hyphens:auto}.head button{flex-shrink:1}
 details:not(.menu)>summary::after{content:"";width:8px;height:8px;margin:-4px 4px 0 10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]:not(.menu)>summary::after{transform:rotate(225deg);margin-top:4px}
 @media(max-width:760px){#rail button{font-size:12px;hyphens:none}}

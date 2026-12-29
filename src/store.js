@@ -14,7 +14,7 @@ export const uid = () => Date.now().toString(36) + randomBytes(3).toString('hex'
 export class DataError extends Error { constructor(code, msg) { super(msg); this.code = code } }
 
 export class Store {
-  constructor(dir = dataDir()) { this.dir = dir; for (const c of [...COLS, 'assets', 'verlauf', 'papierkorb']) mkdirSync(path.join(dir, c), { recursive: true }) }
+  constructor(dir = dataDir()) { this.dir = dir; this.bad = {}; for (const c of [...COLS, 'assets', 'verlauf', 'papierkorb']) mkdirSync(path.join(dir, c), { recursive: true }) }
   file(col, id) {
     if (!COLS.includes(col)) throw new DataError('invalid_argument', `Unbekannter Bereich: ${col}`);
     if (!okId(id)) throw new DataError('invalid_argument', `Ungültige Kennung: ${id}`);
@@ -23,21 +23,29 @@ export class Store {
   async get(col, id) { try { return JSON.parse(await fs.readFile(this.file(col, id), 'utf8')) } catch (e) { if (e.code === 'ENOENT') return null; throw e } }
   async all(col) {
     if (!COLS.includes(col)) throw new DataError('invalid_argument', `Unbekannter Bereich: ${col}`);
-    const out = {};
+    const out = {}, bad = [];
     for (const f of await fs.readdir(path.join(this.dir, col))) {
       if (!f.endsWith('.json')) continue;
       const id = f.slice(0, -5);
       // Eine Datei, die gerade geschrieben wird oder von Hand kaputtging, darf den Rest nicht blockieren
-      for (let i = 0; i < 3; i++) try { out[id] = { ...JSON.parse(await fs.readFile(path.join(this.dir, col, f), 'utf8')), id }; break } catch (e) { if (e.code === 'ENOENT') break; if (i === 2) console.error(`Übersprungen, nicht lesbar: ${col}/${f}`); else await wait(40) }
+      for (let i = 0; i < 3; i++) try { out[id] = { ...JSON.parse(await fs.readFile(path.join(this.dir, col, f), 'utf8')), id }; break } catch (e) { if (e.code === 'ENOENT') break; if (i === 2) { bad.push(`${col}/${f}`); console.error(`Übersprungen, nicht lesbar: ${col}/${f}`) } else await wait(40) }
     }
-    return out;
+    this.bad[col] = bad; return out;
   }
   async list(col) { return Object.values(await this.all(col)) }
+  async broken() { for (const c of COLS) await this.all(c); return Object.values(this.bad).flat() }
   async set(col, id, doc) {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new DataError('invalid_argument', 'Ein Eintrag muss ein Objekt sein');
     const text = JSON.stringify({ ...doc, id }, null, 1);
     if (text.length > 1024 * 1024) throw new DataError('invalid_argument', 'Der Eintrag ist zu groß');
     await write(this.file(col, id), text);
+  }
+  // Hat inzwischen jemand anderes (MCP, Editor) ein Feld geändert, das seit base hier niemand angefasst hat, bleibt dessen Fassung stehen.
+  // Haben beide dasselbe Feld geändert, gilt doc. Die andere Fassung kommt zurück, damit sie nicht still verschwindet
+  async merge(col, id, base, doc) {
+    const now = await this.get(col, id).catch(() => null), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), other = {};
+    if (now && base && doc) for (const k of new Set([...Object.keys(now), ...Object.keys(base)])) if (!same(now[k], base[k])) { if (!same(doc[k], base[k])) { if (!same(now[k], doc[k])) other[k] = now[k] ?? null } else if (k in now) doc[k] = now[k]; else delete doc[k] }
+    await this.set(col, id, doc); return other;
   }
   // Gelöschtes landet im Papierkorb und wird nach 30 Tagen beim Start entfernt
   async del(col, id) {
