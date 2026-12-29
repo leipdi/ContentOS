@@ -149,6 +149,11 @@ test('MCP: ganzer Ablauf von Projekt bis Auswertung', async () => {
   await Promise.all([...Array(20)].map((_, i) => call(s, 'add_learning', { text: 'n' + i }))); assert.equal((await s.list('projects'))[0].learn.length, 21, 'gleichzeitige Änderungen gehen nicht verloren');
   await call(s, 'save_project', { name: 'Zweites' }); assert.match((await call(s, 'results')).fehler, /Welches Projekt/); assert.match((await call(s, 'add_inspiration', { project: 'Zweites', idea: 'x', url: 'javascript:alert(1)' })).fehler, /ungültig/); assert.ok(!TOOLS.some(t => /delete|publish/.test(t.name)));
 });
+test('MCP: eine Notiz im ersten Abschnitt überlebt einen neuen Hook, leere Namen und Erkenntnisse gibt es nicht', async () => {
+  const s = new Store(await tmp()); await s.set('projects', 'p', { name: 'P' }); await s.set('posts', 'a', { project: 'p', hook: '', beats: [{ k: 'Notiz', x: 'Meine Notiz' }] }); await s.set('posts', 'b', { project: 'p', hook: 'Alt', beats: [{ k: 'Hook', x: 'Alt' }] });
+  for (const id of ['a', 'b']) await call(s, 'update_post', { id, hook: 'Neu' }); assert.deepEqual([(await s.get('posts', 'a')).hook, (await s.get('posts', 'a')).beats[0].x, (await s.get('posts', 'b')).beats[0].x], ['Neu', 'Meine Notiz', 'Neu']);
+  assert.match((await call(s, 'save_project', { project: 'p', name: ' ' })).fehler, /leer/); assert.match((await call(s, 'add_learning', { text: ' ' })).fehler, /leer/); assert.equal((await s.get('projects', 'p')).name, 'P');
+});
 test('Skript-Check: Hinweise mit Stelle im Text, eigenes Tempo', () => {
   const lies = (x, o) => JSON.parse(JSON.stringify(Check.script([{ x, s: 0, ...o }]))).map(f => [x.slice(f.from, f.to), f.t.split(/[.:]/)[0]]);
   assert.deepEqual(lies('Das ist eigentlich gut. Aufgrund der Übergröße passt es [Maß].'), [['eigentlich', '„eigentlich“ kannst du meistens streichen'], ['Aufgrund', '„Aufgrund“ sagt kaum jemand'], ['[Maß]', 'Hier fehlt noch etwas']]);

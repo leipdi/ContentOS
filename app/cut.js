@@ -245,7 +245,7 @@ async function render(srcs,segs,E,o){let fast=null;const tops=new Map;if(!o.slow
 async function reader(m){const v=m.video,el={async at(t){await seek(v,t);return asPic(v)},close(){}};if(!window.Demux||!window.VideoDecoder)return el;let r=null;try{r=await Demux.open(m.file)}catch{return el}return{async at(t){if(r)try{return await r.at(t)}catch(e){console.info("Clip über das Video-Element:",e.message);r.close();r=null}return el.at(t)},close(){r?.close()}}}
 async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast,tops){
  if(!window.VideoEncoder)throw{code:"browser"};await Motion.fonts(E.P);
- const pl=plan(segs,E.ord),T=total(pl),len=T+(E.end?E.endDur:0),sp=E.speed||1,fps=30/sp,FPS=30,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d",{alpha:false});
+ const pl=plan(segs,E.ord),T=total(pl),len=T+(E.end?E.endDur:0),sp=E.speed||1,fps=30/sp,FPS=30,play=new Map,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d",{alpha:false});
  const cfg=await videoConfig(W,H,FPS,10e6);if(!cfg)throw{code:"browser"};
  const V={samples:[],desc:null};let err=null;const enc=new VideoEncoder({output(ch,m){if(m?.decoderConfig?.description){V.desc=bytes(m.decoderConfig.description)}const b=new Uint8Array(ch.byteLength);ch.copyTo(b);V.samples.push({data:b,dur:512,key:ch.type==="key"})},error(e){err=e}});enc.configure(cfg);
  let n=0;const N=Math.round(len*fps);
@@ -254,7 +254,8 @@ async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast,to
  const put=async(v,from=0)=>{const t=Math.max(from,n/fps),top=E.bro?.length?await topAt(t):null;frame(c,W,H,E,t,pl,v,top);const f=new VideoFrame(cv,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:n%60===0});f.close();n++;if(n%6===0)onp(n/N*.96)};
  const drain=async m=>{while(enc.encodeQueueSize>m)await new Promise(r=>setTimeout(r,5))};
  if(fast)for(const p of pl){const e=Math.round((p.at+p.len)*fps);while(n<e){await put(await fast[p.s].at(Math.min(p.b-.004,p.a+n/fps-p.at)),p.at);if(enc.encodeQueueSize>6)await drain(3);if(n%12===0)await new Promise(r=>setTimeout(r));if(stop()){enc.close();return null}if(err)throw err}}
- else for(const p of pl){const v=srcs[p.s].video;v.muted=true;v.playbackRate=1;await seek(v,p.a);const endN=()=>Math.round((p.at+p.len)*fps);if(n<endN())await put(v,p.at);
+ // Eigene Video-Elemente: Wer nebenbei in der Vorschau spult oder die Seite wechselt, hält sonst den Export an
+ else for(const p of pl){const s=srcs[p.s];let v=play.get(s);if(!v){play.set(s,v=document.createElement("video"));v.muted=true;v.playsInline=true;v.preload="auto";await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(Error("Video nicht lesbar"));v.src=s.url})}await seek(v,p.a);const endN=()=>Math.round((p.at+p.len)*fps);if(n<endN())await put(v,p.at);
   await new Promise((res,rej)=>{let done=false,idle=0,lastN=n;const fin=()=>{if(done)return;done=true;clearInterval(w);v.pause();res()};
    const step=async(_,m)=>{if(done)return;if(stop()||err)return fin();const upto=Math.min(endN(),Math.floor((p.at+m.mediaTime-p.a+.5/fps)*fps)+1);while(n<upto){
     // Solange ein eigener Clip geholt wird, wartet die Aufnahme darunter

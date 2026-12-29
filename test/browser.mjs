@@ -586,6 +586,16 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
   assert.ok(Math.abs(got.dur - want) < .2, `${got.dur} s statt ${want} s`); assert.deepEqual([got.w, got.h], [1080, 1920]); assert.ok(got.light > 10, 'Bild ist schwarz'); assert.ok(got.loud > .05, 'kein Ton');
 });
 
+test('Speichern in Echtzeit: Spulen und Pause in der Vorschau halten das Video nicht an', async () => {
+  const off = await page.evaluate(async () => {
+    const make = async slow => { const r = await Cut.render(X.srcs, X.segs, env(), { W: 270, H: 480, slow }), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(r.blob); await new Promise(k => v.onloadeddata = k); return v };
+    const look = async (v, t) => { await Cut.seek(v, t); const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 90, 160); return x.getImageData(0, 0, 90, 160).data };
+    const diff = (a, b) => a.reduce((n, y, i) => n + Math.abs(y - b[i]), 0) / a.length, want = await make(false), id = setInterval(() => { pause(); seekTo(.1) }, 200); let got; try { got = await make(true) } finally { clearInterval(id) }
+    const T = want.duration, out = []; for (const q of [.3, .5, .7, .9]) out.push(diff(await look(want, T * q), await look(got, T * q))); return { out, moves: diff(await look(want, T * .1), await look(want, T * .7)) };
+  });
+  assert.ok(Math.max(...off.out) < off.moves / 2, JSON.stringify(off));
+});
+
 test('Grafiken: jede Vorlage zeichnet in jedem Format, mit Beispiel, leer und mit zu viel Text', async () => {
   const bad = await page.evaluate(async () => {
     const P = { main: '#1d2b53', accent: '#ffd166', font: 'Schibsted Grotesk', own: true, logo: null, pic: () => null }, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), out = [];
@@ -735,6 +745,33 @@ test('Skript: Teile umsortieren und entfernen, die Aufnahme wandert mit', async 
   await page.hover('.beat:has(#b-2)'); await page.click('[data-a="beatdel"][data-id="2"]'); await until('Teil nicht entfernt', text, t => t === '0234'); await until('Aufnahme bleibt übrig', takes, k => k === '');
   await page.click('#toast button'); await until('Rückgängig wirkt nicht', text, t => t === '02134'); await until('Aufnahme kommt nicht zurück', takes, k => k === '2');
   assert.equal(await page.textContent('#sav'), 'Gespeichert');
+});
+
+test('Skript: Teil einfügen und Aufbau wechseln nehmen Texte und Aufnahmen mit, auch zurück', async () => {
+  const id = await page.evaluate(() => { const p = newPost({ title: 'Aufbau wechseln', format: 'drei', beats: ['Anfang', '', 'Mitte', '', 'Schluss'].map((x, i) => ({ k: 'T' + i, s: 5, h: '', x })) }); save('posts', p); return p.id });
+  const text = async () => (await read('posts', id)).beats?.map(b => b.x).join('|'), takes = () => page.evaluate(async id => Object.entries(await idb.get(id) || {}).map(([i, t]) => i + ':' + t.len).join(), id);
+  await until('Post nicht gespeichert', text, t => t === 'Anfang||Mitte||Schluss'); await page.evaluate(id => idb.set(id, { 2: { blob: new Blob(['a']), len: 2 }, 4: { blob: new Blob(['bb']), len: 4 } }), id);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('skript'); await page.click('[data-a="addbeat"]');
+  await until('Teil fehlt', text, t => t === 'Anfang||Mitte|||Schluss'); await until('Aufnahme nicht mitgerückt', takes, k => k === '2:2,5:4');
+  await page.selectOption('#p-format', 'mythos'); await until('Texte nicht in der neuen Gliederung', text, t => t?.startsWith('Anfang|Mitte|Schluss')); await until('Aufnahmen nicht bei ihren Texten', takes, k => k === '1:2,2:4');
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Aufbau nicht zurück', () => read('posts', id), p => p.format === 'drei' && p.beats.length === 6); await until('Aufnahmen nicht zurück', takes, k => k === '2:2,5:4');
+  await page.evaluate(id => { go('heute'); del('posts', id) }, id);
+});
+
+test('Leerer Post bleibt eine Idee. „Abgedreht“ und eigene Schritte gehen auch bei geändertem Ablauf', async () => {
+  const pid = await page.evaluate(() => S.pid), status = id => async () => (await read('posts', id)).status;
+  const [a, b] = await page.evaluate(() => ['', 'Ein Satz'].map(hook => { const p = newPost({ title: 'Stand ' + hook, hook }); save('posts', p); return p.id })); await until('Post fehlt', status(b), Boolean);
+  for (const id of [a, b]) { await page.goto(`http://localhost:${port}/#p-${id}`); await stage('skript'); await page.click('[data-done="skript"]'); await page.waitForSelector('#takes') }
+  await until('Skript nicht fertig', status(b), s => s === 'skript'); assert.equal(await page.evaluate(id => S.posts[id].status, a), 'idee');
+  await page.evaluate(id => { P().flow = [['idee', 'Idee'], ['skript', 'Skript'], ['xprobe', 'Freigabe'], ['live', 'Live']]; save('projects', P()); A.shot(id) }, b); await until('Nicht abgedreht', status(b), s => s === 'xprobe');
+  await page.evaluate(() => A.flowdel(2)); await until('Post hängt am entfernten Schritt', status(b), s => s === 'skript'); await page.click('#toast button:has-text("Rückgängig")'); await until('Post nicht zurück', status(b), s => s === 'xprobe'); await until('Schritt nicht zurück', () => read('projects', pid), p => p.flow?.length === 4);
+  await page.evaluate(([a, b]) => { delete P().flow; save('projects', P()); go('heute'); del('posts', a); del('posts', b) }, [a, b]); await until('Ablauf nicht zurück', () => read('projects', pid), p => !p.flow);
+});
+
+test('Anderes Video: Schnitt und Aufnahmen kommen mit Rückgängig zurück', async () => {
+  const id = await page.evaluate(async () => { const p = newPost({ title: 'Versehen', edit: { segs: [], words: [], files: [], rev: 1 } }); save('posts', p); await idb.set(p.id, { 0: { blob: new Blob(['a']), len: 1 } }); go('heute'); S.id = p.id; return p.id }); await until('Post fehlt', () => read('posts', id), p => p.edit);
+  const takes = () => page.evaluate(async id => Object.keys(await idb.get(id) || {}).length, id); await page.evaluate(() => EA.newvid()); await until('Schnitt noch da', () => read('posts', id), p => !p.edit); assert.equal(await takes(), 0);
+  await page.click('#toast button:has-text("Rückgängig")'); await until('Schnitt nicht zurück', () => read('posts', id), p => p.edit); await until('Aufnahme nicht zurück', takes, n => n === 1); await page.evaluate(id => del('posts', id), id);
 });
 
 test('Einstellungen: ein Bereich zur Zeit, alles gilt sofort, dunkel bleibt nach dem Neuladen', async () => {

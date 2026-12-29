@@ -43,9 +43,9 @@ async function apply(s, p, pr, a) {
   if (a.pillar !== undefined) { const n = (pr.pillars || []).map(x => x.n), hit = n.find(x => x.toLowerCase() === a.pillar.toLowerCase()); if (a.pillar && n.length && !hit) bad(`Thema "${a.pillar}" gibt es in ${pr.name} nicht. Vorhanden: ${n.join(', ')}`); p.pillar = hit || a.pillar }
   if (a.format !== undefined) { const f = (await formats(s, pr.id)).find(f => f.id === a.format); if (a.format && !f) bad(`Format "${a.format}" gibt es nicht. Mit list_formats siehst du alle.`); p.format = a.format; if (f && !a.beats && !(p.beats || []).some(b => b.x)) p.beats = f.b.map(b => ({ ...b, x: '' })) }
   if (a.beats) p.beats = a.beats.map((b, i) => ({ k: b.name, s: b.seconds ?? p.beats?.[i]?.s ?? 5, h: b.hint ?? (p.beats?.[i]?.k === b.name ? p.beats[i].h : '') ?? '', x: b.text }));
-  if (a.hook !== undefined) p.hook = a.hook;
-  // Hook und erster Abschnitt gehören in der Oberfläche zusammen
-  if (a.beats?.[0]?.text && a.hook === undefined) p.hook = a.beats[0].text; else if (a.hook && !a.beats && p.beats?.[0]) p.beats[0].x = a.hook;
+  const was = p.hook; if (a.hook !== undefined) p.hook = a.hook;
+  // Hook und erster Abschnitt gehören in der Oberfläche zusammen. Eigener Text dort, etwa eine Notiz, bleibt stehen
+  if (a.beats?.[0]?.text && a.hook === undefined) p.hook = a.beats[0].text; else if (a.hook && !a.beats && p.beats?.[0] && (!p.beats[0].x || p.beats[0].x === was)) p.beats[0].x = a.hook;
   if (a.shots) p.shots = a.shots.map(t => ({ t, d: !!(p.shots || []).find(x => x.t === t)?.d }));
   if (a.caption !== undefined) p.caption = a.caption;
   if (a.hashtags !== undefined) p.tags = a.hashtags;
@@ -86,6 +86,7 @@ export const TOOLS = [
   }),
   tool('save_project', 'Projekt anlegen oder ändern', 'Ohne "project" entsteht ein neues Projekt (dann ist name nötig). Mit "project" werden nur die angegebenen Felder geändert.', {
     project: str('Kennung eines vorhandenen Projekts, das geändert werden soll'), name: str('Name'), handle: str('Profilname'), audience: str('Zielgruppe in einem Satz'), tone: str('Ton in ein bis zwei Sätzen'), pillars: arr({ type: 'object', properties: { name: str('Kurzer Themenname'), description: str('Ein Satz') }, required: ['name'] }, 'Alle Themen. Ersetzt die bisherige Liste.'), channels: arr({ type: 'string' }, 'Kanäle, z. B. ' + Object.keys(CATALOG).join(', ')), goal: { type: 'integer', minimum: 1, maximum: 14, description: 'Posts pro Woche' }, days: arr({ type: 'integer', minimum: 0, maximum: 6 }, 'Posting-Tage, 0 = Sonntag bis 6 = Samstag'), series: arr({ type: 'object', properties: { name: str('Name der Serie'), day: { type: 'integer', minimum: 0, maximum: 6, description: 'Wochentag, 0 = Sonntag' }, time: str('Uhrzeit HH:MM', { pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }), format: str('Kennung aus list_formats'), pillar: str('Thema') }, required: ['name', 'day'] }, 'Alle Serien mit festem Wochentag. Ersetzt die bisherige Liste.'), events: arr({ type: 'object', properties: { name: str('Name'), date: str('Datum JJJJ-MM-TT, bei jährlichen das erste'), yearly: { type: 'boolean', description: 'Jedes Jahr' } }, required: ['name', 'date'] }, 'Alle eigenen Anlässe, z. B. ein Fest oder ein Start. Ersetzt die bisherige Liste, Feiertage kennt ContentOS schon.'), time: POST.time }, [], async (s, a) => {
+    if (a.name !== undefined && !a.name.trim()) bad('Der Name darf nicht leer sein.');
     if (a.channels) await channels(s, a.channels);
     const fill = p => {
       for (const k of ['name', 'handle', 'audience', 'tone', 'goal', 'days', 'time']) if (a[k] !== undefined) p[k] = a[k];
@@ -160,7 +161,7 @@ export const TOOLS = [
     return out.length ? { ok: out } : bad('Es ist keine Zahl angegeben.');
   }, 'over'),
   tool('results', 'Ergebnisse', 'Gepostete Beiträge mit Zahlen und Follower-Verlauf. Grundlage für Auswertungen.', { project: PROJ }, [], async (s, a) => { const p = await project(s, a.project); return { posts: (await s.list('posts')).filter(x => x.project === p.id && x.status === 'live').sort((x, y) => (x.date || '') < (y.date || '') ? 1 : -1).slice(0, 60).map(x => ({ id: x.id, titel: x.title, hook: x.hook, datum: x.date, thema: x.pillar, format: x.format, zahlen: x.metrics || {} })), follower: (await s.list('stats')).filter(x => x.project === p.id).sort((x, y) => x.date < y.date ? -1 : 1).map(x => ({ kanal: x.channel, datum: x.date, follower: x.followers })) } }),
-  tool('add_learning', 'Erkenntnis merken', 'Hält fest, was gut oder schlecht lief. Fließt in künftige Ideen und Skripte ein.', { project: PROJ, text: str('Eine Erkenntnis in einem Satz') }, ['text'], async (s, a) => { const { id } = await project(s, a.project); await edit(s, 'projects', id, p => { (p.learn ??= []).push({ d: iso(new Date()), t: a.text }) }); return { gemerkt: a.text } }, 'add')
+  tool('add_learning', 'Erkenntnis merken', 'Hält fest, was gut oder schlecht lief. Fließt in künftige Ideen und Skripte ein.', { project: PROJ, text: str('Eine Erkenntnis in einem Satz') }, ['text'], async (s, a) => { if (!a.text.trim()) bad('Der Text darf nicht leer sein.'); const { id } = await project(s, a.project); await edit(s, 'projects', id, p => { (p.learn ??= []).push({ d: iso(new Date()), t: a.text }) }); return { gemerkt: a.text } }, 'add')
 ];
 const PROMPTS = [
   { name: 'woche_planen', title: 'Woche planen', description: 'Ideen für die nächsten Posting-Tage, passend zum Projekt', text: 'Hilf mir, meine nächste Content-Woche zu planen. Lies zuerst overview und get_project. Schlag so viele Posts vor, wie mein Wochenziel verlangt, mit Titel, Hook, Format und Tag. Nutze vorhandene Ideen, bevor du neue erfindest. Leg sie erst an, wenn ich zustimme.' },
