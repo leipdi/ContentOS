@@ -21,7 +21,7 @@ Es gibt nichts zu installieren und keine Zusatzpakete.
 
 ## Mit Claude verbinden
 
-In ContentOS: **Einstellungen**, **Mit Claude verbinden**. Das trägt ContentOS bei Claude Desktop und Claude Code ein. Danach Claude Desktop ganz beenden und neu starten.
+In ContentOS: **Einstellungen**, Reiter **Daten und Claude**, **Mit Claude verbinden**. Das trägt ContentOS bei Claude Desktop und Claude Code ein. Danach Claude Desktop ganz beenden und neu starten.
 
 Dann kannst du im Chat zum Beispiel sagen:
 
@@ -38,6 +38,10 @@ claude mcp add contentos --scope user -- node /Pfad/zu/ContentOS/src/mcp.js
 ```
 
 Andere Programme mit MCP erreichen ContentOS unter `http://localhost:4870/mcp`, solange es läuft.
+
+## Animationen
+
+Unter **Animation** liegen 20 Vorlagen: Titel, Zahlen, Listen, Dialoge und Einblendungen. Der Reiter **Für deinen Post** füllt passende Vorlagen gleich mit deinem Text, dafür braucht es kein Claude. Mit **Mehr Vorschläge von Claude** bekommst du weitere, abgestimmt auf dein Skript. Fahr mit der Maus über eine Karte, um sie abzuspielen, klick sie an, um sie zu ändern und als Video zu speichern.
 
 ## Wo liegen meine Inhalte?
 
