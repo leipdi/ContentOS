@@ -34,11 +34,11 @@ async function takesBack(id,was,back){
   if(R.pid===id){R.takes=back;R.beat=0}if(X.id===id)X.id=null;await idb.set(id,back);
   if(S.view==="post"&&S.id===id)redraw();
 }
-// Teile umsortieren oder entfernen. Aufnahmen hängen an der Nummer des Teils und wandern mit
+// Teile umsortieren, einfügen (i: -1) oder entfernen. Aufnahmen hängen an der Nummer des Teils und wandern mit
 async function reBeat(f){
-  const p=cur(),beats=[...p.beats],L=beats.map((b,i)=>({b,i}));
+  const p=cur(),beats=[...p.beats||[]],L=beats.map((b,i)=>({b,i}));
   await loadTakes(p);const takes=R.takes,has=Object.keys(takes).length;
-  f(L);p.beats=L.map(x=>x.b);save("posts",p);
+  f(L,takes);p.beats=L.map(x=>x.b);save("posts",p);
   const put=async t=>{if(!has)return;if(R.pid===p.id){R.takes=t;R.beat=0}X.id=null;await idb.set(p.id,t)};
   const moved=Object.fromEntries(L.map((x,n)=>[n,takes[x.i]]).filter(x=>x[1])),now=plain(p.beats);await put(moved);
   if(S.id===p.id)redraw();
@@ -119,8 +119,10 @@ const canShare=()=>{try{return!!navigator.canShare?.({files:[new File(["x"],"x.m
 const OUT={id:null,blob:null,name:"",url:""};
 const setOut=(id,blob,name)=>{if(OUT.url)URL.revokeObjectURL(OUT.url);Object.assign(OUT,{id,blob,name,url:URL.createObjectURL(blob)});(Medien.on()?Medien.setOut(id,blob,name):box.set("out",{id,blob,name})).catch(e=>{console.warn(e);if(Medien.on())oops("Das Video liegt in deinen Downloads, konnte aber nicht beim Post abgelegt werden. Ist deine Festplatte voll?")})};
 const loadOut=async id=>{if(OUT.id===id)return;const was=OUT.id,o=Medien.on()?await Medien.getOut(id).catch(()=>null):await box.get("out");if(OUT.id!==was||S.id!==id)return;if(OUT.url)URL.revokeObjectURL(OUT.url);const hit=o?.blob&&o.id===id;Object.assign(OUT,{id,blob:hit?o.blob:null,name:hit?o.name:"",url:hit?URL.createObjectURL(o.blob):""})};
-SV.posten=p=>{Kapitel.fresh(p);const cs=(p.channels||[]).filter(c=>CH[c]),k=cs.includes(S.capc)&&cs.length>1?S.capc:"",o=p.caps?.[k]||{},pd=p.posted||{},vid=OUT.blob&&OUT.id===p.id,sn=P().snips||[],
- ready=[[!!p.caption||cs.some(c=>p.caps?.[c]?.text),"Text geschrieben"],[(p.tags||"").split(/\s+/).filter(Boolean).length<=5,"Höchstens 5 Hashtags"],[!/\[[^\]]+\]/.test([p.title,p.hook,p.caption,...(p.beats||[]).map(b=>b.x)].join(" ")),"Keine offenen Klammern im Text"],[!!p.date,"Termin gesetzt"],...(p.deal?[[!Deals.missing(p).length,"Als Werbung gekennzeichnet"]]:[])],txt=k?o.text||"":p.caption||"",lim=CAPL[k];
+// Was vor dem Posten noch fehlt, zählt beim Tippen mit
+const pchk=p=>{const cs=(p.channels||[]).filter(c=>CH[c]);return[[!!p.caption||cs.some(c=>p.caps?.[c]?.text),"Text geschrieben"],[(p.tags||"").split(/\s+/).filter(Boolean).length<=5,"Höchstens 5 Hashtags"],[!/\[[^\]]+\]/.test([p.title,p.hook,p.caption,...(p.beats||[]).map(b=>b.x)].join(" ")),"Keine offenen Klammern im Text"],[!!p.date,"Termin gesetzt"],...(p.deal?[[!Deals.missing(p).length,"Als Werbung gekennzeichnet"]]:[])].map(([o,t])=>`<li class="${o?"ok":"no"}">${t}</li>`).join("")};
+document.addEventListener("input",()=>setTimeout(()=>{const e=$("#pchk"),p=cur();if(e&&p)e.innerHTML=pchk(p)}));
+SV.posten=p=>{Kapitel.fresh(p);const cs=(p.channels||[]).filter(c=>CH[c]),k=cs.includes(S.capc)&&cs.length>1?S.capc:"",o=p.caps?.[k]||{},pd=p.posted||{},vid=OUT.blob&&OUT.id===p.id,sn=P().snips||[],txt=k?o.text||"":p.caption||"",lim=CAPL[k];
  return`<div class="wrap st2"><div class="stack l">${adNote(p)}<section><div class="head"><h2>Text</h2><div class="row"><button class="ai" data-a="capai">${cs.length>1?"Für alle Kanäle schreiben":"Vorschlag holen"}</button><button data-a="copycap">Kopieren</button></div></div>
  ${cs.length>1?`<div class="seg tabs" role="group" aria-label="Text für">${[["","Für alle"],...cs.map(c=>[c,CH[c].n])].map(([c,n])=>`<button data-a="capc" data-id="${c}" aria-pressed="${k===c}">${c?logo(c):""}${esc(n)}${c&&p.caps?.[c]?.text?`<i class="own" title="Eigener Text"></i>`:""}</button>`).join("")}</div>`:""}
  ${k==="youtube"?`<label class="f">Titel<input id="p-yt" data-cap="title" maxlength="100" value="${esc(o.title||"")}" placeholder="${esc(p.title)}"></label>`:""}
@@ -131,7 +133,7 @@ SV.posten=p=>{Kapitel.fresh(p);const cs=(p.channels||[]).filter(c=>CH[c]),k=cs.i
  <section><h2>Titelbild</h2><label class="f">Text auf dem Titelbild<input id="p-cover" data-f="cover" value="${esc(p.cover||"")}" placeholder="${esc(p.hook||p.title)}"></label><label class="f">Farbe<select id="p-coverbg">${COVBG.map(([k,n])=>`<option value="${k}"${covBg(p)===k?" selected":""}>${n}</option>`).join("")}</select></label>${vid?`<label class="row nowrap ck"><input type="checkbox" id="cv-use"${p.coverT!=null?" checked":""}> Bild aus deinem Video nehmen</label>${p.coverT!=null?`<label class="f">Stelle im Video<input type="range" id="cv-t" min="0" max="1" step="0.002" value="${p.coverT}"></label>`:""}`:""}<div><button data-a="savecover">Titelbild speichern</button></div></section></div>
  <aside class="stack r"><div class="mock"><canvas id="cov" width="270" height="480" role="img" aria-label="So sieht der Post in der App aus"></canvas>${vid?`<video id="pv" src="${OUT.url}" playsinline loop hidden></video>`:""}<div class="ui">${["M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z","M4.5 5.5h15v10.5h-9l-4 3.5V16h-2z","M20.5 4L3.5 10.5l7 3 3 7zM20.5 4l-10 9.5","M7 4.5h10v15l-5-4-5 4z"].map(d=>icon(d,24)).join("")}</div><div class="cap2"><b>${esc(P().handle||P().name)}</b><span id="capprev">${esc(capShort(k?capFor(p,k):[p.caption,p.tags].filter(Boolean).join(" ")))}</span></div></div>
  ${vid?`<div class="row center"><button data-a="pvplay" id="pvb">Video ansehen</button>${canShare()?`<button class="pri" data-a="share">Aufs Handy schicken</button>`:`<button data-a="outdl">Noch einmal speichern</button>`}</div>${canShare()?`<p class="small sub">${MAC?"Wähl AirDrop, dann liegt das Video sofort auf dem iPhone.":"Wähl dein Gerät oder eine App."}</p>`:""}`:isKar(p)?"":`<p class="small sub">Sobald du das Video im Schnitt gespeichert hast, siehst du es hier.</p>`}
- <ul class="chk" id="pchk">${ready.map(([o,t])=>`<li class="${o?"ok":"no"}">${t}</li>`).join("")}</ul>${vid?`<ul class="chk" id="vchk" aria-live="polite"></ul>`:""}<button class="pri big" data-a="allposted">${p.status==="live"?"Zum Ergebnis":"Überall gepostet"}</button></aside></div>`};
+ <ul class="chk" id="pchk">${pchk(p)}</ul>${vid?`<ul class="chk" id="vchk" aria-live="polite"></ul>`:""}<button class="pri big" data-a="allposted">${p.status==="live"?"Zum Ergebnis":"Überall gepostet"}</button></aside></div>`};
 const capShort=t=>t.slice(0,70)+(t.length>70?" … mehr":"");
 // Titelbild zeichnen: Grafik im Projektlook oder ein Bild aus dem fertigen Video mit Text darüber
 let cvv=null;
