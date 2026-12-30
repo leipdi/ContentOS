@@ -30,11 +30,13 @@ const Medien=(()=>{
     setOut:(id,blob,name)=>job(()=>turn(id,()=>store(id,oneOf(id,"fertig",blob,name)))),
     getOut:async id=>{const L=await list(id);return L.fertig?{id,blob:await load(id,L.fertig),name:L.fertig.name||"Video.mp4"}:null},
     // Eigene Clips, die im Schnitt über der Stimme liegen. Sie werden in den Ordner des Posts kopiert, damit sie nach dem Neuladen da sind
-    // f: unter diesem Namen ablegen, wenn die Datei hier fehlt
-    async addClip(id,blob,name,len,f){if(!on()||f?.startsWith("c-")){const k=f||"c-"+uid();await box.set(k,{blob});return k}return job(()=>turn(id,async()=>{f=(await send(id,blob,f?"?als="+f:"")).file;await put(id,{zusatz:{[f]:{len,name}}});return f}))},
+    // f: unter diesem Namen ablegen, wenn die Datei hier fehlt oder kaputt ist. Die kaputte kommt in den Papierkorb
+    async addClip(id,blob,name,len,f){if(!on()||f?.startsWith("c-")){const k=f||"c-"+uid();await box.set(k,{blob});return k}return job(()=>turn(id,async()=>{if(f)await put(id,{zusatz:{[f]:null}});f=(await send(id,blob,f?"?als="+f:"")).file;await put(id,{zusatz:{[f]:{len,name}}});return f}))},
     async getClip(id,f){if(f.startsWith("c-")){const x=await box.get(f);if(!x)throw{code:"fehlt"};return x.blob}return load(id,{file:f})},
     // Aufräumen: was kein Schnitt mehr benutzt, kommt in den Papierkorb
-    async tidyClips(id,used){if(!on())return;const L=await list(id);for(const t of Object.values(L.takes||{}))if(t.schirm)used.add(t.schirm.file);const weg=Object.keys(L.zusatz||{}).filter(f=>!used.has(f));if(weg.length)await turn(id,()=>put(id,{zusatz:Object.fromEntries(weg.map(f=>[f,null]))}))},
+    async tidyClips(id,used){if(!on())return;const L=await list(id);for(const t of Object.values(L.takes||{}))if(t.schirm)used.add(t.schirm.file);
+      // Ganz neue Dateien gehören vielleicht zu einem Import, der in einem anderen Fenster noch läuft. Der Name beginnt mit der Uhrzeit
+      const weg=Object.keys(L.zusatz||{}).filter(f=>!used.has(f)&&Date.now()-parseInt(f.slice(0,8),36)>6e5);if(weg.length)await turn(id,()=>put(id,{zusatz:Object.fromEntries(weg.map(f=>[f,null]))}))},
     // Schreibt schon beim Aufnehmen mit. Bricht etwas ab, ist alles bis dahin auf der Festplatte
     live(id,teil,mime){
       let at=0,f="",broken=false,line=turn(id,()=>send(id,new Blob([],{type:mime}),"?teil="+teil)).then(r=>f=r.file);line=line.catch(()=>{broken=true});

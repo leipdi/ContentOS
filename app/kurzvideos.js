@@ -29,7 +29,7 @@ async function clipAi(btn) {
 }
 
 function clipGo() {
-  const src = S.posts[X.id], C = X.clips.list.filter(c => c.on); if (!C.length) return;
+  const src = S.posts[X.id], C = X.clips.list.filter(c => c.on); if (!C.length) return; keepEdit();
   const made = C.map((c, k) => {
     const text = clipText(c), title = c.title.trim() || clipTitle(text), p = newPost({ project: src.project, title, pillar: src.pillar, hook: clipTitle(text), channels: [...src.channels], ...(src.deal ? { deal: src.deal } : {}), created: Date.now() + k, beats: [{ k: 'Gesprochen', s: Math.round(Edit.clipInfo(X.words, X.segs, c).sec), h: '', x: text }] });
     p.edit = Edit.clip({ ...plain(src.edit), segs: X.segs, cuts: X.cuts, words: X.words, ov: X.ov, br: X.br, ...(X.face ? { face: X.face } : {}), ...(X.snd.length ? { snd: X.snd } : {}), ...(X.idea.length ? { idea: X.idea } : {}), ...(X.kf.length ? { kf: plain(X.kf) } : {}), ...(X.col ? { col: X.col } : {}), pool: X.pool, E: X.E }, c.i, c.j, { id: uid, from: src.id, hook: title, lead: Hilfe.lead }); atLeast(p, 'dreh'); save('posts', p); return p;

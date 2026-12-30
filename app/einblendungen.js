@@ -13,12 +13,13 @@ const Covers = (() => {
   }
   const image = i => ({ img: { src: i, w: i.naturalWidth, h: i.naturalHeight, rot: 0 }, w: i.naturalWidth, h: i.naturalHeight, dur: 1e9 });
   let loading = Promise.resolve();
-  function load(p) {
+  // keep: nichts wegräumen, weil „Rückgängig“ den vorigen Schnitt samt Clips noch zurückholen kann
+  function load(p, keep) {
     for (const m of X.bm.values()) if (m.url) URL.revokeObjectURL(m.url);
     const map = X.bm = new Map(), list = [...X.br];
     loading = (async () => {
       for (const b of list) if (!map.has(key(b))) try { map.set(key(b), await fetchOne(b, p.id)) } catch (e) { console.warn('Clip fehlt:', b.name, e); map.set(key(b), { fehlt: true }) }
-      if (X.id !== p.id || X.bm !== map) return; X.env = null; if ($('#ev') && !X.play) edDraw();
+      if (X.id !== p.id || X.bm !== map) return; X.env = null; if ($('#ev') && !X.play) edDraw(); if (keep) return;
       // Nichts wegräumen, was irgendein Schnitt noch benutzt, auch der eines kurzen Videos
       const used = new Set(Object.values(S.posts).flatMap(q => [q.film?.mus?.f, ...[q.edit, ...(q.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.f, e?.E?.lut?.f, ...(e?.more || []).map(m => m.f), ...(e?.br || []).map(b => b.f)])])); X.br.forEach(b => used.add(b.f)); X.srcs.forEach(s => used.add(s.f)); used.add(X.mus?.f); used.add(X.E.lut?.f); await Medien.tidyClips(p.id, used).catch(() => {});
     })();

@@ -17,7 +17,7 @@ const Ablage = (() => {
       if (V.length && X.tab !== 'medien') EA.et('medien');
       for (const [i, f] of V.entries()) {
         say(`Lade und höre rein: ${f.name} (${i + 1} von ${V.length}) …`);
-        try { const s = await Cut.load(f, f.name.slice(0, 120)); if (!s.w) throw { code: 'format' }; const key = await Medien.addClip(id, f, s.name, s.dur); if (X.id !== id || X.srcs !== L) return; made.push(L.push(Object.assign(s, { f: key })) - 1); Edit.fill(X, L.map(s => s.dur)); keepEdit() }
+        try { const s = await Cut.load(f, f.name.slice(0, 120)); if (!s.w) throw { code: 'format' }; const key = await Medien.addClip(id, f, s.name, s.dur); if (X.id !== id || X.srcs !== L) { if (X.halt?.id === id) oops('Der Import ist abgebrochen: Der Schnitt wurde in einem anderen Fenster geändert. Lade den neuen Stand und importiere noch einmal.'); return } made.push(L.push(Object.assign(s, { f: key })) - 1); Edit.fill(X, L.map(s => s.dur)); keepEdit() }
         catch (e) { console.warn(e); oops(e?.code === 'format' ? `„${f.name}“ kann dieser Browser nicht öffnen. Bei iPhone-Videos hilft: Einstellungen, Kamera, Formate, „Maximale Kompatibilität“.` : `„${f.name}“ konnte nicht übernommen werden. Ist noch genug Platz auf der Festplatte?`) }
       }
     } finally { busy = false; say('') }
@@ -32,9 +32,12 @@ const Ablage = (() => {
     const g = X.segs.find(g => g.s === list[0] && g.on), at = g && toOutT(g.s, g.a + .02); if (at != null) seekTo(at); toast(was ? 'Im Video' : 'Verschoben', 'Rückgängig', cutBack());
   }
   const over = (i, to) => { const s = X.srcs[i]; return Covers.take(to, s.file.name ? s.file : new File([s.file], s.name, { type: s.file.type }), undefined, s.f ? { f: s.f, ...(s.p ? { p: s.p } : {}) } : undefined) };
-  async function drop(i) {
-    const p = S.posts[X.id], s = X.srcs[i], left = X.srcs.filter(x => x !== s), e = p.edit, not = (_, k) => k !== i; if (!s.f || !idle(i)) return; if (X.hearing) return toast('Warte, bis die Sprache erkannt ist.');
-    p.edit = { ...Edit.renumber(e, new Map(left.map((x, j) => [X.srcs.indexOf(x), j])), left.length).ed, files: e.files.filter(not), durs: e.durs.filter(not), more: e.more.filter(m => m.f !== s.f), rev: uid() }; save('posts', p); await edLoad(p, left.map(x => [x, x.name]), X.texts); toast('Aus der Ablage entfernt', 'Rückgängig', () => X.id === p.id && $('#ev') ? add([new File([s.file], s.name, { type: s.file.type })]) : GONE);
+  // Ohne neu zu laden: Nur die Nummern dahinter rücken auf. Die Datei selbst räumt ContentOS später weg
+  function drop(i) {
+    const id = X.id, s = X.srcs[i]; if (!s?.f || !idle(i)) return; if (X.hearing) return toast('Warte, bis die Sprache erkannt ist.'); pause(); keepEdit();
+    const to = new Map(X.srcs.map((_, k) => k).filter(k => k !== i).map((k, j) => [k, j])), e = Edit.renumber(S.posts[id].edit, to, to.size).ed, un = [...(X.unheard || [])].filter(k => k !== i).map(k => to.get(k));
+    X.srcs = X.srcs.filter(x => x !== s); URL.revokeObjectURL(s.url); Stimme.free(s); adopt(e); Object.assign(X, { hist: [], redo: [], sel: -1, selW: null, env: null, unheard: un.length ? new Set(un) : null }); keepEdit(); render();
+    toast('Aus der Ablage entfernt', 'Rückgängig', () => X.id === id && $('#ev') ? add([new File([s.file], s.name, { type: s.file.type })]) : GONE);
   }
 
   /* ---------- Bedienfeld ---------- */
