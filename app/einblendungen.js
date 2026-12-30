@@ -20,7 +20,7 @@ const Covers = (() => {
       for (const b of list) if (!map.has(key(b))) try { map.set(key(b), await fetchOne(b, p.id)) } catch (e) { console.warn('Clip fehlt:', b.name, e); map.set(key(b), { fehlt: true }) }
       if (X.id !== p.id || X.bm !== map) return; X.env = null; if ($('#ev') && !X.play) edDraw();
       // Nichts wegräumen, was irgendein Schnitt noch benutzt, auch der eines kurzen Videos
-      const used = new Set(Object.values(S.posts).flatMap(q => [q.film?.mus?.f, ...[q.edit, ...(q.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.f, ...(e?.br || []).map(b => b.f)])])); X.br.forEach(b => used.add(b.f)); used.add(X.mus?.f); await Medien.tidyClips(p.id, used).catch(() => {});
+      const used = new Set(Object.values(S.posts).flatMap(q => [q.film?.mus?.f, ...[q.edit, ...(q.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.f, e?.E?.lut?.f, ...(e?.br || []).map(b => b.f)])])); X.br.forEach(b => used.add(b.f)); used.add(X.mus?.f); used.add(X.E.lut?.f); await Medien.tidyClips(p.id, used).catch(() => {});
     })();
   }
   // Vor dem Speichern: alles geladen? Liefert, wie viele Dateien auf diesem Gerät fehlen
@@ -81,7 +81,7 @@ const Covers = (() => {
     for (const { b, g0, g1 } of X.br.length ? spans().sort((a, b) => !!b.b.mit - !!a.b.mit) : []) {
       const x = g0 * k, w = Math.max(8, (g1 - g0) * k), on = b.id === X.selB; if (x > x1 || x + w < x0) continue;
       c.fillStyle = on ? main : dim; c.beginPath(); c.roundRect(x, GL + 1, w, GL - 4, 6); c.fill(); if (!on) { c.strokeStyle = ink; c.globalAlpha = .5; c.lineWidth = 1; c.stroke(); c.globalAlpha = 1 }
-      c.save(); c.beginPath(); c.rect(x + 4, GL, w - 8, GL); c.clip(); c.fillStyle = Motion.on(hex(on ? main : toHex(dim), '#333333')); c.fillText(b.name, Math.max(x + 7, x0 + 4), GL * 1.5); c.restore();
+      c.save(); c.beginPath(); c.rect(x + 4, GL, w - 8, GL); c.clip(); c.fillStyle = Motion.on(hex(on ? main : toHex(dim), '#333333')); c.fillText(b.name, Math.max(x + 7, x0 + 4), GL * 1.5); c.restore(); Keys.dots(c, b, x, k, GL * 1.8);
     }
   }
   const toOut = g => { const L = pl(), B = tape(); for (const p of L) { const a = toTape(p.s, p.a, p.a + .002, B); if (g < a) return p.at; if (g <= a + p.len) return p.at + g - a } return Cut.total(L) };
@@ -103,16 +103,16 @@ const Covers = (() => {
 
   /* ---------- Bedienfeld ---------- */
   const num = (k, v) => k === 'a' ? nf(v, 1) + ' s' : Math.round(v * 100) + ' %';
-  const slider = (b, k, l, a, z, st, d) => `<label class="f rg"><span>${l}<output>${num(k, b[k] ?? d)}</output></span><input type="range" data-br="${k}" min="${a}" max="${z}" step="${st}" value="${b[k] ?? d}"></label>`;
+  const slider = (b, k, l, a, z, st, d) => `<label class="f rg"><span>${l}<output>${num(k, b[k] ?? d)}</output></span><input type="range" aria-label="${l}" data-br="${k}" min="${a}" max="${z}" step="${st}" value="${b[k] ?? d}"></label>`;
   const form = b => {
     const m = media(b), video = b.kind === 'video';
     return `<div class="head"><h3>${esc(b.name)}</h3><button data-a="brsel" data-id="">Fertig</button></div>${m?.fehlt ? `<p class="note">Diese Datei liegt nicht auf diesem Gerät. Nimm den Clip heraus und füg ihn neu hinzu.</p>` : ''}
     ${b.q?.page ? `<p class="small sub">Von <a href="${esc(b.q.byUrl || b.q.page)}" target="_blank" rel="noopener">${esc(b.q.by || 'unbekannt')}</a> auf <a href="${esc(b.q.page)}" target="_blank" rel="noopener">${esc(b.q.site)}</a></p>` : ''}
     <div class="tpls three">${Object.entries(Edit.HOW).map(([k, n]) => `<button data-a="brhow" data-id="${k}" aria-pressed="${b.how === k}">${n}</button>`).join('')}</div>
     ${b.mit ? `<p class="small sub">Läuft genau mit deiner Aufnahme mit. Schneidest du etwas heraus, fehlt es hier auch.</p><div class="row"><button data-a="brsplit">Hier teilen</button><button class="danger" data-a="brdel" data-id="${esc(b.id)}">Entfernen</button></div><p class="small sub">Teil ihn am Zeiger, wenn du zwischendurch nur dich zeigen willst.</p>` : `<label class="f">Sekunden<input type="number" data-br="d" min="0.5" max="${nfix(room(b))}" step="0.1" value="${nfix(b.d)}"></label>
-    ${video && b.len > 1 ? slider(b, 'a', 'Clip beginnt bei', 0, nfix(Math.max(0, b.len - .5)), .1, 0) : ''}${b.how === 'ganz' || b.how === 'halb' && !video ? '' : slider(b, 'fx', 'Links oder rechts', 0, 1, .01, .5) + slider(b, 'fy', 'Oben oder unten', 0, 1, .01, .5)}
+    ${video && b.len > 1 ? slider(b, 'a', 'Clip beginnt bei', 0, nfix(Math.max(0, b.len - .5)), .1, 0) : ''}${b.kf?.length || b.how === 'ganz' || b.how === 'halb' && !video ? '' : slider(b, 'fx', 'Links oder rechts', 0, 1, .01, .5) + slider(b, 'fy', 'Oben oder unten', 0, 1, .01, .5)}
     <label class="row nowrap ck"><input type="checkbox" data-br="move"${b.move ? ' checked' : ''}> Langsam näher kommen</label>${video ? slider(b, 'vol', 'Ton des Clips', 0, 1, .05, 0) : ''}
-    <div class="row"><button data-a="brhere">An den Zeiger setzen</button><button class="danger" data-a="brdel" data-id="${esc(b.id)}">Entfernen</button></div>`}`;
+    <div class="row"><button data-a="brhere">An den Zeiger setzen</button><button class="danger" data-a="brdel" data-id="${esc(b.id)}">Entfernen</button></div>`}${Keys.itemPanel(b)}`;
   };
   const nfix = v => +Number(v).toFixed(1);
   const panel = () => {

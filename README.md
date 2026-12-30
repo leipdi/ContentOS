@@ -117,11 +117,13 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Rauschen entfernen.** Lüfter, Rauschen und Brummen werden auf Wunsch leiser, leicht oder stark. Rauscht deine Aufnahme hörbar, schlägt ContentOS es von selbst vor. Gerechnet wird auf deinem Computer, die Aufnahme bleibt unverändert. Hall und laute Stimmen im Hintergrund bekommt es nicht weg.
 
-**Farben von selbst.** Ein Haken gleicht Helligkeit, Kontrast und Farbstich aus, damit Clips aus verschiedenen Räumen zusammenpassen.
+**Keyframes.** Taste K setzt am Zeiger einen Keyframe für Zoom und Bildlage, ein zweiter weiter hinten macht daraus eine weiche Fahrt. In der Zeitleiste sind es Rauten zum Verschieben. Auch Deckkraft und Lautstärke der Aufnahme lassen sich so steuern. Grafiken und eigene Clips haben eigene Keyframes: auswählen, K drücken, Werte ändern. Mit S teilst du, mit Q fällt alles davor weg, mit W alles danach, jeweils bis zum nächsten Schnitt. Ein Stück ziehst du mit der Maus an eine andere Stelle, oder du nimmst Alt und die Pfeiltasten.
+
+**Farben von selbst oder von Hand.** Ein Haken gleicht Helligkeit, Kontrast und Farbstich aus, damit Clips aus verschiedenen Räumen zusammenpassen. Dazu fünf fertige Farbstimmungen und Regler für Helligkeit, Kontrast, Sättigung und Wärme. Wer mehr will, nimmt Farbräder für Tiefen, Mitten und Lichter, Kurven oder lädt eine fertige Farbdatei (LUT, Endung `.cube`).
 
 **Schnittvorlage aus einem Beispiel.** Dir gefällt, wie ein Video geschnitten ist? Zieh es unter „Look“ hinein, eine Bildschirmaufnahme reicht. ContentOS misst Tempo, Zoomsprünge, Übergänge, Untertitel, Pausen und Farben und macht daraus eine Vorlage für dein Projekt. Claude verfeinert sie auf Wunsch und hält sich beim Schneiden daran. Bild und Ton des Beispiels werden nicht übernommen.
 
-**Sieben Looks**, zwölf Arten Untertitel, Farbstimmungen, Zooms, zehn Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci und Premiere. Jeder Clip mit Sprache kommt gleich laut heraus, so laut wie bei den Plattformen üblich.
+**Sieben Looks**, zwölf Arten Untertitel, Farbstimmungen, Zooms, zehn Übergänge zwischen Clips und Geräusche. Speichern in 9:16, 4:5, 1:1 und 16:9, Tempo von 0,8 bis 1,5 ohne verstellte Stimme, dazu ein Schnittpaket für DaVinci mit Schnitt, Ausschnitt, Keyframes der Aufnahme, Untertiteln und den Farben als LUT. Jeder Clip mit Sprache kommt gleich laut heraus, so laut wie bei den Plattformen üblich.
 
 **Merkt sich deine Namen.** Hat die Spracherkennung einen Namen oder ein Fachwort falsch verstanden, berichtigst du es einmal per Doppelklick und tippst auf „Immer so schreiben“. Ab dann stimmt es in jedem Video des Projekts.
 
@@ -203,6 +205,8 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
 | `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
+| `app/keyframes.js` | Keyframes für Aufnahme, Grafiken und Clips |
+| `app/farbe.js` | Farbräder, Kurven und Farbdateien (LUT) |
 | `app/sprachen.js` | Untertitel als Datei und in anderen Sprachen |
 | `app/kapitel.js` | Texte aus dem Gesprochenen, Kapitel für YouTube |
 | `app/blick.js` | Prüft das fertige Video vor dem Posten |

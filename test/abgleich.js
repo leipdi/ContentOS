@@ -170,6 +170,8 @@ test('Handy: ändert nur, was angetippt wurde, verliert nichts bei Störungen un
   // Ohne Verbindung sammeln, auch in zwei Tabs, und nach einem Neustart übertragen
   S.down = 'weg'; H.change('posts', 'n1', { title: 'Idee 1' }); await H.running; const tab = neu(); tab.change('posts', 'n2', { title: 'Idee 2' }); await tab.running; H.change('posts', 'b', { ...H.get('posts', 'b'), status: 'live' }); await H.running;
   assert.equal(H.problem, 'offline'); assert.equal(H.get('posts', 'n1').title, 'Idee 1'); S.down = null; const spaeter = neu(); assert.equal(spaeter.offen.length, 3); await spaeter.sync(); assert.equal(spaeter.problem, ''); assert.deepEqual([doc('n1').title, doc('n2').title, doc('b').status, doc('b').edit.segs[0]], ['Idee 1', 'Idee 2', 'live', 1]); assert.equal(neu().offen.length, 0);
+  // Das Internet kommt zurück, während noch ein Versuch scheitert: gleich noch einmal, nicht erst nach einer Minute
+  let weg = true; const W = new Handy({ storage, fetch: async (...x) => { if (!weg) return fetch(...x); weg = false; await null; W.sync(); throw Error('weg') } }); W.change('posts', 'n3', { title: 'Idee 3' }); await W.running; assert.equal(W.problem, ''); assert.equal(doc('n3').title, 'Idee 3');
   // Am Computer gelöscht: der Haken vom Handy holt den Post nicht zurück
   await H.sync(); await pc('c', null); H.change('posts', 'c', { ...H.get('posts', 'c'), status: 'live' }); await H.running; assert.equal(S.entry('h@test.de', 'posts', 'c').doc, null); assert.equal(H.get('posts', 'c'), null); assert.equal(H.offen.length, 0);
   // Ausweis abgelaufen: erneuern und weitermachen. Neu angelegte Datenbank: alles neu holen

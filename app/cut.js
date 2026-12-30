@@ -72,7 +72,7 @@ const over=(E,t)=>E.bro?.find(o=>t>=o.at-1e-4&&t<o.at+o.dur-1e-4)||null,hides=o=
 // Ein Bild so in einen Bereich legen, dass er gefüllt ist (fit: ganz zu sehen, dahinter unscharf)
 function lay(c,m,x,y,w,h,{fit,fx=.5,fy=.5,z=1,gr}){c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);
  if(fit&&Math.abs(m.w/m.h-w/h)>.02){const s=Math.max(w/m.w,h/m.h)*1.15;c.save();c.filter=gr||"none";soft_(c,m,w,h,m.w*s/w,m.h*s/h);c.restore();c.fillStyle="rgba(0,0,0,.42)";c.fillRect(0,0,w,h)}
- const s=(fit?Math.min:Math.max)(w/m.w,h/m.h)*z,W=m.w*s,H=m.h*s;c.filter=gr||"none";pic(c,m,(w-W)*(fit?.5:fx),(h-H)*(fit?.5:fy),W,H);c.restore()}
+ const s=(fit?Math.min:Math.max)(w/m.w,h/m.h)*z,W=m.w*s,H=m.h*s;c.filter=gr||"none";pic(c,m,(w-W)*(fit&&W<=w?.5:fx),(h-H)*(fit&&H<=h?.5:fy),W,H);c.restore()}
 
 /* ---------- Bild ---------- */
 const GRADES={natur:["Natürlich",""],klar:["Klar","contrast(1.07) saturate(1.14)"],warm:["Warm","sepia(.16) saturate(1.18) contrast(1.03)"],kino:["Kino","contrast(1.13) saturate(.8) brightness(.95)"],sw:["Schwarzweiß","grayscale(1) contrast(1.12)"]};
@@ -101,38 +101,45 @@ function turnOver(c,W,H,E,{q,k}){const P=E.P;
  else if(E.turn==="flaeche"){const s=H*.12,x=v=>-s+(W+s*2)*clamp(v,0,1),band=(col,d)=>{const a=x(smooth(q-d)),b=x(smooth(1+q+d));if(b<=a)return;c.fillStyle=col;c.beginPath();c.moveTo(a+s,0);c.lineTo(b+s,0);c.lineTo(b-s,H);c.lineTo(a-s,H);c.closePath();c.fill()};band(P.main,.22);band(P.accent,0)}}
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 // Automatische Farben für den Clip, der gerade läuft: als Filter, ein Farbstich danach über tint
-const tuned=(E,p)=>{const k=E.tune&&E.col?.[p?.s],g=GRADES[E.grade]?.[1]||"";return k?`brightness(${k.b}) contrast(${k.c}) saturate(${k.s}) ${g}`.trim():g};
-function tint(c,E,p,x,y,w,h){const k=E.tune&&E.col?.[p?.s]?.rgb;if(!k||E.grade==="sw")return;c.save();c.globalCompositeOperation="multiply";c.fillStyle=`rgb(${k.map(v=>Math.round(v*255)).join(",")})`;c.fillRect(x,y,w,h);c.restore()}
+// Farbstimmung und die Regler von Hand
+const look=E=>[GRADES[E.grade]?.[1],...[["brightness",E.hell],["contrast",E.kont],["saturate",E.satt]].map(([f,v])=>v?`${f}(${(1+v).toFixed(3)})`:"")].filter(Boolean).join(" ");
+const tuned=(E,p)=>{const k=E.tune&&E.col?.[p?.s],g=look(E);return k?`brightness(${k.b}) contrast(${k.c}) saturate(${k.s}) ${g}`.trim():g};
+function tint(c,E,p,x,y,w,h){const w0=E.warm||0,k=(E.tune&&E.col?.[p?.s]?.rgb||[1,1,1]).map((v,i)=>v*(1-(w0>0?w0*[0,.12,.45][i]:-w0*[.45,.12,0][i])));if(E.grade==="sw"||k.every(v=>v===1))return;c.save();c.globalCompositeOperation="multiply";c.fillStyle=`rgb(${k.map(v=>Math.round(v*255)).join(",")})`;c.fillRect(x,y,w,h);c.restore()}
 // Lage des Ausschnitts: folgt dem Gesicht oder steht, wo die Regler ihn hinstellen. m: Bild, w und h: Bereich, z: Vergrößerung
 const CAM=new WeakMap;
-function aimed(E,p,t,m,w,h,z){const path=E.follow&&E.face?.[p?.s];if(!path)return[E.fx??.5,E.fy??.5];const s=Math.max(w/m.w,h/m.h)*z,W=m.w*s,H=m.h*s,see=Math.min(1,w/W);let C=CAM.get(path);if(!C)CAM.set(path,C=new Map);const k=`${p.a}|${p.b}|${see.toFixed(2)}`;let K=C.get(k);if(!K){if(C.size>300)C.clear();C.set(k,K=Edit.follow(path,p.a,p.b,see))}
+function aimed(E,p,t,m,w,h,z){const path=E.follow&&E.face?.[p?.s];if(!path){const k=Edit.keyAt(E.keys,p?.s,t);return k?[k.x,k.y]:[E.fx??.5,E.fy??.5]}const s=Math.max(w/m.w,h/m.h)*z,W=m.w*s,H=m.h*s,see=Math.min(1,w/W);let C=CAM.get(path);if(!C)CAM.set(path,C=new Map);const k=`${p.a}|${p.b}|${see.toFixed(2)}`;let K=C.get(k);if(!K){if(C.size>300)C.clear();C.set(k,K=Edit.follow(path,p.a,p.b,see))}
  const[x,y]=Edit.aim(K,p.a+clamp(t-p.at,0,p.len));return[W-w>1?clamp((x*W-w/2)/(W-w),0,1):.5,H-h>1?clamp((y*H-h*.42)/(H-h),0,1):.5]}
+// Halb durchsichtig: erst für sich zeichnen, dann als Ganzes auflegen. Sonst schienen die Teile einer Grafik durcheinander durch
+const LAY=document.createElement("canvas");
+function veil(c,W,H,a,draw){if(a>=1)return draw(c);if(a<=0)return;if(LAY.width!==W||LAY.height!==H){LAY.width=W;LAY.height=H}const x=LAY.getContext("2d");x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.filter="none";x.clearRect(0,0,W,H);draw(x);c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=a;c.drawImage(LAY,0,0);c.restore()}
+const dim=(c,o,x,y,w,h)=>{if(o<1){c.fillStyle=`rgba(0,0,0,${(1-o).toFixed(3)})`;c.fillRect(x,y,w,h)}};
 function frame(c,W,H,E,t,pl,vid,top){ // E: Einstellungen, vid: Video-Element oder ausgelesenes Bild der aktuellen Quelle auf der richtigen Zeit, top: dasselbe für den Clip darüber
  const P=E.P,T=total(pl);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter="none";
  if(t>=T&&E.end){Motion.draw(c,W,H,Math.min(t-T,E.endDur-.01),{tpl:"ende",dur:E.endDur,bg:"main",text:E.endText,sub:E.endSub},P);badge(c,W,H,E,t);return}
  const G=E.gfx||[],g=G.find(g=>t>=g.at&&t<g.at+g.dur),gt=g?t-g.at:0,cover=g?.voll?smooth(gt/.28)*(1-smooth((gt-g.dur+.24)/.24)):0,u=Math.min(W,H)/1080;
  const o=over(E,t),om=o&&asPic(top),on=om?.w?o:null,tall_=H>=W;
- if(cover<1&&on){const b=on.b,q=(t-on.at)/Math.max(.1,on.dur),gr=GRADES[E.grade]?.[1]||"",half=b.how==="halb",fit=b.how==="ganz"||half&&(b.kind==="bild"||b.mit),z=b.move&&!b.mit?(fit?.92+.08*q:1+.09*q):1,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
-  const w=half&&!tall_?W/2:W,h=half&&tall_?H/2:H;lay(c,om,0,0,w,h,{fit,fx:b.fx,fy:b.fy,z,gr});
-  if(half&&m?.w){const p=pl[at(pl,t)],[fx,fy]=aimed(E,p,t,m,w,h,E.scale||1);lay(c,m,W-w,H-h,w,h,{fx,fy,z:E.scale||1,gr:tuned(E,p)});tint(c,E,p,W-w,H-h,w,h)}
-  if(E.grade==="kino"){const k=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,k);c.fillRect(0,H-k,W,k)}}
- else if(cover<1){c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
-  if(vw&&p){let z=(E.zoom&&(i+(E.beats?.filter(b=>b<=t+.001).length||0))%2?1.12:1)*(E.scale||1);if(E.push)z*=1+.07*(t-p.at)/Math.max(2.5,p.len);if(E.hit&&E.hits)for(const h of E.hits)if(t>h.a-.05&&t<h.b+.7){z*=1+.09*smooth((t-h.a+.05)/.14)*(1-smooth((t-h.b-.3)/.4));break}
+ const clip=c=>{const b=on.b,K=on.k,q=(t-on.at)/Math.max(.1,on.dur),gr=look(E),half=b.how==="halb",fit=b.how==="ganz"||half&&(b.kind==="bild"||b.mit),z=(b.move&&!b.mit?(fit?.92+.08*q:1+.09*q):1)*K.z,m=asPic(vid);c.fillStyle="#000";c.fillRect(0,0,W,H);
+  const w=half&&!tall_?W/2:W,h=half&&tall_?H/2:H;lay(c,om,0,0,w,h,{fit,fx:K.fx,fy:K.fy,z,gr});tint(c,E,null,0,0,w,h);
+  if(half&&m?.w){const p=pl[at(pl,t)],key=Edit.keyAt(E.keys,p?.s,t),z=(E.scale||1)*(key?.z||1),[fx,fy]=aimed(E,p,t,m,w,h,z);lay(c,m,W-w,H-h,w,h,{fx,fy,z,gr:tuned(E,p)});tint(c,E,p,W-w,H-h,w,h);dim(c,key?.o??1,W-w,H-h,w,h)}Farbe.apply(c,W,H,E);
+  if(E.grade==="kino"){const k=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,k);c.fillRect(0,H-k,W,k)}};
+ const base=c=>{c.fillStyle="#000";c.fillRect(0,0,W,H);const i=at(pl,t),p=pl[i],m=asPic(vid),vw=m?.w,vh=m?.h;
+  if(vw&&p){const key=Edit.keyAt(E.keys,p.s,t);let z=(key?.z||1)*(E.zoom&&(i+(E.beats?.filter(b=>b<=t+.001).length||0))%2?1.12:1)*(E.scale||1);if(E.push)z*=1+.07*(t-p.at)/Math.max(2.5,p.len);if(E.hit&&E.hits)for(const h of E.hits)if(t>h.a-.05&&t<h.b+.7){z*=1+.09*smooth((t-h.a+.05)/.14)*(1-smooth((t-h.b-.3)/.4));break}
    const gr=tuned(E,p),U=turn(E,t,pl,i);if(U&&E.turn==="zoom")z*=1+(U.q<0?.7:.4)*U.k**3;
    const shot=()=>{
-   if(E.fit==="fit"&&Math.abs(vw/vh-W/H)>.02){const s=Math.max(W/vw,H/vh)*1.15;c.save();c.filter=gr||"none";soft_(c,m,W,H,vw*s/W,vh*s/H);c.restore();c.fillStyle="rgba(0,0,0,.42)";c.fillRect(0,0,W,H);const f=Math.min(W/vw,H/vh)*z;c.filter=gr||"none";pic(c,m,(W-vw*f)/2,(H-vh*f)/2,vw*f,vh*f)}
+   if(E.fit==="fit"&&Math.abs(vw/vh-W/H)>.02){const s=Math.max(W/vw,H/vh)*1.15;c.save();c.filter=gr||"none";soft_(c,m,W,H,vw*s/W,vh*s/H);c.restore();c.fillStyle="rgba(0,0,0,.42)";c.fillRect(0,0,W,H);const f=Math.min(W/vw,H/vh)*z;c.filter=gr||"none";pic(c,m,(W-vw*f)*(key?.x??.5),(H-vh*f)*(key?.y??.5),vw*f,vh*f)}
    else{const s=Math.max(W/vw,H/vh)*z,w=vw*s,h=vh*s,[fx,fy]=aimed(E,p,t,m,W,H,z);c.filter=gr||"none";pic(c,m,(W-w)*fx,(H-h)*fy,w,h)}c.filter="none";tint(c,E,p,0,0,W,H)};
    // Schwenk: das Bild rast zur Seite, daneben steht es gespiegelt, mehrere Lagen verwischen die Bewegung
    if(U&&E.turn==="schwenk"){const x=(U.q<0?-1:1)*W*.8*U.k**3,b=W*.16*U.k**2;for(let n=0;n<5;n++){const d=x+(n-2)*b*.4;c.save();c.globalAlpha=1/(n+1);c.translate(d,0);shot();c.translate(d<0?W*2:0,0);c.scale(-1,1);shot();c.restore()}}
    // Drehung: das Bild wirbelt heraus und wieder herein, vergrößert, damit keine Ecken fehlen
    else if(U&&E.turn==="dreh"){const a=(U.q<0?-1:1)*1.1*U.k**2.4,z=1+U.k**2*1.1;for(let n=0;n<4;n++){c.save();c.globalAlpha=1/(n+1);c.translate(W/2,H/2);c.rotate(a*(1-n*.07*U.k));c.scale(z,z);c.translate(-W/2,-H/2);shot();c.restore()}}
    else shot();
-   if(U)turnOver(c,W,H,E,U);
-   if(E.grade==="kino"){const b=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,b);c.fillRect(0,H-b,W,b)}}}
+   Farbe.apply(c,W,H,E);dim(c,key?.o??1,0,0,W,H);if(U)turnOver(c,W,H,E,U);
+   if(E.grade==="kino"){const b=H*(H>W?.055:.09);c.fillStyle="#000";c.fillRect(0,0,W,b);c.fillRect(0,H-b,W,b)}}};
+ if(cover<1){if(on)on.k=Edit.itemAt(on.b,Edit.since(on,t));if(!on||on.k.o<1)base(c);if(on)veil(c,W,H,on.k.o,clip)}
  const f=`"${P.font}","Schibsted Grotesk",sans-serif`,wt=Motion.weight(P.font),tall=H>W*1.3;
  // Ganz bedeckende Grafik schiebt sich von unten ins Bild und nach oben wieder hinaus
  if(g?.voll){const a=smooth(gt/.28),b=smooth((gt-g.dur+.24)/.24);c.save();c.beginPath();c.rect(0,H*(1-a),W,H*(a-b));c.clip();Motion.draw(c,W,H,gt,g.spec,P);c.restore();c.setTransform(1,0,0,1,0,0)}
- else if(g){const e=smooth(gt/.25)*(1-smooth((gt-g.dur+.3)/.3));if(g.scrim){c.fillStyle=`rgba(8,7,12,${(g.scrim*e).toFixed(3)})`;c.fillRect(0,0,W,H)}Motion.draw(c,W,H,gt,g.spec,P)}
+ else if(g){const e=smooth(gt/.25)*(1-smooth((gt-g.dur+.3)/.3));const k=g.o?.kf?.length?Edit.itemAt(g.o,gt):null;if(g.scrim){c.fillStyle=`rgba(8,7,12,${(g.scrim*e*(k?.o??1)).toFixed(3)})`;c.fillRect(0,0,W,H)}veil(c,W,H,k?.o??1,x=>Motion.draw(x,W,H,gt,k?{...g.spec,dx:k.x,dy:k.y,gr:k.gr}:g.spec,P))}
  if(E.hook&&E.hookText&&t<E.hookDur&&!g){const q=clamp(t/.25,0,1),o=clamp((E.hookDur-t)/.2,0,1),e=1-(1-q)**3;let S=74*u;c.font=`${wt} ${S}px ${f}`;const L=[];let l="";for(const w of E.hookText.split(/\s+/)){const n=l?l+" "+w:w;if(c.measureText(n).width>W*.74&&l){L.push(l);l=w}else l=n}if(l)L.push(l);
   const lh=S*1.42,y0=(tall?H*.16:H*.08);c.save();c.globalAlpha=e*o;c.translate(0,(1-e)*-60*u);c.textAlign="center";c.textBaseline="alphabetic";L.forEach((s,k)=>{const w=c.measureText(s).width+S*.8;c.fillStyle=P.accent;c.beginPath();c.roundRect((W-w)/2,y0+k*lh,w,lh+1,S*.2);c.fill()});c.fillStyle=Motion.con(P.accent,P.main)>=4.5?P.main:Motion.on(P.accent);L.forEach((s,k)=>c.fillText(s,W/2,y0+k*lh+S*1.05));c.restore()}
  const o2=E.subs&&cover<.5?E.subs.find(x=>t>=x.a-.02&&t<x.b):null;if(o2)second(c,W,H,E,o2.t,u,on?.b.how==="halb"&&tall_?.5:E.capY??.68);
@@ -199,7 +206,7 @@ function mix(srcs,pl,E,len,music){
  // Ohne Rauschen, wenn es so eingestellt und fertig gerechnet ist (stimme.js)
  srcs=srcs.map(s=>E.clean&&s.clean?.k===E.clean?{...s,audio:s.clean}:s);
  const sp=E.speed||1;let n=Math.ceil(len*RATE),vol=E.level!==false?levels(srcs,pl):null,k=vol?1.4:1,L=new Float32Array(n),R=new Float32Array(n),fade=Math.round(.006*RATE);
- for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const v=vol?.[p.s]??1,c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);for(let i=0;i<m;i++){const g=v*Math.min(1,i/fade,(m-i)/fade);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
+ for(const p of pl){const a=srcs[p.s].audio;if(!a)continue;const v=vol?.[p.s]??1,c0=a.getChannelData(0),c1=a.numberOfChannels>1?a.getChannelData(1):c0,i0=Math.round(p.a*a.sampleRate),o0=Math.round(p.at*RATE),m=Math.min(Math.round(p.len*RATE),n-o0);const K=E.keys?.some(k=>k.s===p.s&&k.v!=null)?Array.from({length:Math.ceil(m/480)+1},(_,j)=>Edit.keyAt(E.keys,p.s,p.at+j*480/RATE).v):null;for(let i=0;i<m;i++){const j=i/480|0,g=v*Math.min(1,i/fade,(m-i)/fade)*(K?K[j]+(K[j+1]-K[j])*(i/480-j):1);L[o0+i]=(c0[i0+i]||0)*g;R[o0+i]=(c1[i0+i]||0)*g}}
  // Ton der eingeblendeten Clips, wenn er gewünscht ist
  for(const o of E.bro||[]){const a=o.m?.audio;if(!a||!o.b.vol)continue;const A=[0,1].map(j=>a.getChannelData(Math.min(j,a.numberOfChannels-1)).subarray(Math.round((o.a??o.b.a??0)*a.sampleRate),Math.round(((o.a??o.b.a??0)+o.dur)*a.sampleRate))),l=vol?lufs(A):-Infinity,v=o.b.vol*(isFinite(l)?clamp(10**((LOUD-l)/20),.2,4):1),o0=Math.round(o.at*RATE),m=Math.min(A[0].length,n-o0),fd=RATE*.03;for(let i=0;i<m;i++){const g=v*Math.min(1,i/fd,(m-i)/fd);L[o0+i]+=A[0][i]*g;R[o0+i]+=A[1][i]*g}}
  if(sp!==1){[L,R]=stretch([L,R],sp);n=L.length}
@@ -270,11 +277,22 @@ async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast,to
 /* ---------- Übergabe an andere Programme ---------- */
 const tc=(t,s=",")=>{const m=Math.round(t*1000),p=(n,l=2)=>String(n).padStart(l,"0");return`${p(Math.floor(m/36e5))}:${p(Math.floor(m/6e4)%60)}:${p(Math.floor(m/1e3)%60)}${s}${p(m%1000,3)}`};
 const srt=g=>g.map((x,i)=>`${i+1}\n${tc(x.a)} --> ${tc(x.b)}\n${x.words.map(w=>w.w).join(" ")}\n`).join("\n");
-function fcpxml(srcs,segs,name,ord){const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),F=srcs[0].fps||30,[num,den]={23.976:[1001,24000],24:[1,24],25:[1,25],29.97:[1001,30000],30:[1,30],50:[1,50],59.94:[1001,60000],60:[1,60]}[F]||[1,30],q=t=>`${Math.round(t*den/num)*num}/${den}s`,pl=plan(segs,ord);
- return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n <resources>\n  <format id="r0" frameDuration="${num}/${den}s" width="${srcs[0].w}" height="${srcs[0].h}"/>\n${srcs.map((s,i)=>`  <asset id="a${i}" name="${X(s.name)}" start="0s" duration="${q(s.dur)}" hasVideo="1" hasAudio="${s.audio?1:0}" format="r0" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="file:///${encodeURIComponent(s.name)}"/></asset>`).join("\n")}\n </resources>\n <library><event name="ContentOS"><project name="${X(name)}"><sequence format="r0" duration="${q(total(pl))}" tcStart="0s" tcFormat="NDF"><spine>\n${pl.map(p=>`  <asset-clip ref="a${p.s}" name="${X(srcs[p.s].name)}" offset="${q(p.at)}" start="${q(p.a)}" duration="${q(p.len)}" format="r0"/>`).join("\n")}\n </spine></sequence></project></event></library>\n</fcpxml>\n`}
+/* Lage, Zoom, Deckkraft und Lautstärke gehen als Keyframes mit. Maßstab 1 heißt dort: ganz im Bild. Die Lage zählt in Hundertsteln der Bildhöhe ab der Mitte, nach oben positiv */
+function pose(E,p,t,m,W,H){const k=Edit.keyAt(E.keys,p.s,t),z=(E.scale||1)*(k?.z||1),fit=E.fit==="fit",s=(fit?Math.min:Math.max)(W/m.w,H/m.h)*z,[fx,fy]=fit?[k?.x??.5,k?.y??.5]:aimed(E,p,t,m,W,H,z),n=v=>+v.toFixed(4)+0;
+ return{scale:Array(2).fill(n(s/Math.min(W/m.w,H/m.h))).join(" "),position:`${n((W-m.w*s)*(fx-.5)/H*100)} ${n(-(H-m.h*s)*(fy-.5)/H*100)}`,blend:String(n(k?.o??1)),volume:n(Math.max(-96,20*Math.log10(Math.max(1e-5,k?.v??1))))+"dB"}}
+function fcpxml(srcs,segs,name,E,[W,H]){const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),F=srcs[0].fps||30,[num,den]={23.976:[1001,24000],24:[1,24],25:[1,25],29.97:[1001,30000],30:[1,30],50:[1,50],59.94:[1001,60000],60:[1,60]}[F]||[1,30],q=t=>`${Math.round(t*den/num)*num}/${den}s`,pl=plan(segs,E.ord);
+ const moves=p=>{const face=E.fit!=="fit"&&E.follow&&E.face?.[p.s],T=[p.at,p.at+p.len,...(E.keys||[]).filter(k=>k.s===p.s&&k.at>p.at&&k.at<p.at+p.len).map(k=>k.at),...(face?Array.from({length:Math.floor(p.len)},(_,i)=>p.at+i+1):[])].filter((t,i,a)=>a.indexOf(t)===i).sort((a,b)=>a-b),L=T.map(t=>[q(p.a+t-p.at),pose(E,p,t,srcs[p.s],W,H)]);
+  const adj=(tag,keys,none)=>{const still=Object.entries(keys).filter(([,k])=>L.every(l=>l[1][k]===L[0][1][k])),go=Object.entries(keys).filter(([,k])=>!still.some(s=>s[1]===k));if(!go.length&&still.every(([,k])=>L[0][1][k]===none[k]))return"";
+   return`<${tag}${still.map(([a,k])=>` ${a}="${L[0][1][k]}"`).join("")}>${go.map(([a,k])=>`<param name="${a}"><keyframeAnimation>${L.map(l=>`<keyframe time="${l[0]}" value="${l[1][k]}"/>`).join("")}</keyframeAnimation></param>`).join("")}</${tag}>`};
+  return adj("adjust-transform",{position:"position",scale:"scale"},{position:"0 0",scale:"1 1"})+adj("adjust-blend",{amount:"blend"},{blend:"1"})+adj("adjust-volume",{amount:"volume"},{volume:"0dB"})};
+ return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n <resources>\n  <format id="r0" frameDuration="${num}/${den}s" width="${srcs[0].w}" height="${srcs[0].h}"/>\n  <format id="r1" frameDuration="${num}/${den}s" width="${W}" height="${H}"/>\n${srcs.map((s,i)=>`  <asset id="a${i}" name="${X(s.name)}" start="0s" duration="${q(s.dur)}" hasVideo="1" hasAudio="${s.audio?1:0}" format="r0" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="file:///${encodeURIComponent(s.name)}"/></asset>`).join("\n")}\n </resources>\n <library><event name="ContentOS"><project name="${X(name)}"><sequence format="r1" duration="${q(total(pl))}" tcStart="0s" tcFormat="NDF"><spine>\n${pl.map(p=>`  <asset-clip ref="a${p.s}" name="${X(srcs[p.s].name)}" offset="${q(p.at)}" start="${q(p.a)}" duration="${q(p.len)}" format="r0">${moves(p)}</asset-clip>`).join("\n")}\n </spine></sequence></project></event></library>\n</fcpxml>\n`}
+// Alle Farben einer Aufnahme als .cube: Eine Tafel mit allen Farben läuft durch dieselben Schritte wie das Bild. Ohne Ergebnis, wenn nichts eingestellt ist
+function colorFile(E,s,name){const N=33,p={s};if(!tuned(E,p)&&!E.warm&&!(E.tune&&E.col?.[s]?.rgb)&&!Farbe.on(E))return null;const mk=()=>{const v=document.createElement("canvas");v.width=N*N;v.height=N;return v.getContext("2d",{willReadFrequently:true})},a=mk(),c=mk(),I=a.createImageData(N*N,N);
+ for(let b=0,o;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){o=4*(g*N*N+b*N+r);I.data.set([r,g,b].map(x=>Math.round(x/(N-1)*255)),o);I.data[o+3]=255}a.putImageData(I,0,0);c.filter=tuned(E,p)||"none";c.drawImage(a.canvas,0,0);c.filter="none";tint(c,E,p,0,0,N*N,N);Farbe.apply(c,N*N,N,E);
+ const d=c.getImageData(0,0,N*N,N).data,px=new Uint8Array(N**3*4);for(let b=0,i=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++,i+=4)px.set(d.subarray(4*(g*N*N+b*N+r),4*(g*N*N+b*N+r)+4),i);return Edit.cubeText(px,N,name)}
 const RATES=[23.976,24,25,29.97,30,50,59.94,60],nearest=f=>RATES.reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a);
 // Bilder pro Sekunde: steht in der Datei. Nur wenn sie sich nicht lesen lässt, läuft das Video kurz an
 async function measureFps(s){try{const f=await Demux.fps(s.file);if(f)return nearest(f)}catch{}const v=s.video;if(!v.requestVideoFrameCallback)return 30;const d=[];let l=null;await new Promise(r=>{const x=setTimeout(r,1500);const f=(_,m)=>{if(l!=null&&m.mediaTime>l)d.push(m.mediaTime-l);l=m.mediaTime;if(d.length>14){clearTimeout(x);r()}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f);v.play().catch(r)});v.pause();v.currentTime=0;if(d.length<4)return 30;return nearest(1/pct(d,.3))}
 const sample=(c,W,H,E,t,groups)=>{const g=groups.find(g=>t>=g.a-.02&&t<g.b);if(g){c.save();caption(c,W,H,E,t,g,Math.min(W,H)/1080,`"${E.P.font}","Schibsted Grotesk",sans-serif`,Motion.weight(E.P.font));c.restore()}};
-return{pic,reader,over,sound,lufs,stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,measureFps,seek,mix,RATE};
+return{pic,reader,over,sound,lufs,stretch,sample,place,turns,isTurn,GRADES,CAPS,capColor,bytes,videoConfig,audioTrack,loud,load,speech,segments,plan,total,at,captions,groups,align,frame,render,mux,srt,fcpxml,colorFile,measureFps,seek,mix,RATE};
 })();

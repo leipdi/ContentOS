@@ -69,6 +69,9 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Keyframes für Zoom und Bildlage, Kürzen am Zeiger mit Q und W, Farbregler von Hand (mit echten Handyvideos noch nicht geprüft)
+- [x] Keyframes für Deckkraft, Ton, Grafiken und Clips, Stücke in der Zeitleiste umsortieren, Farbräder, Kurven, Farbdateien, Schnittpaket mit Keyframes und Farben (Import in DaVinci noch nicht geprüft)
+- [x] Oberfläche durchgesehen: Blitz-Leiste lesbar, Knöpfe im Schnitt passen in schmale Fenster und neben die Claude-Leiste, Regler haben Namen für Vorleseprogramme
 - [x] Aus einem Video ein Karussell machen (mit echtem Claude noch nicht geprüft)
 - [x] Texte und YouTube-Kapitel aus dem Gesprochenen (mit echtem Claude noch nicht geprüft)
 - [x] Letzter Blick: Das fertige Video wird vor dem Posten auf Ton, schwarze Bilder, Länge und spätere Änderungen geprüft

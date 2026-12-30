@@ -91,6 +91,7 @@ const Stimme = typeof document === 'undefined' ? null : (() => {
   function tick(t, rate) { if (!at || at.paused || performance.now() - since < 160) return; const d = t - at.currentTime; if (fresh) { fresh = false; if (Math.abs(d) < .3) lead = Math.max(0, Math.min(.2, lead + d * .7)) } if (Math.abs(d) > .3) at.currentTime = t; at.playbackRate = rate * (Math.abs(d) < .015 ? 1 : 1 + Math.max(-.08, Math.min(.08, d * 1.5))) }
   // Die nächste Stelle schon suchen, solange die jetzige läuft
   const prep = (s, t) => { if (on(s)) { const a = els(s).find(a => a !== at); if (a) a.currentTime = t + lead } };
+  const volume = v => { if (at) at.volume = v };
   const hush = () => { at?.pause(); at = null };
 
   // Wie weit liegen Sprache und Pausen auseinander? Unter etwa 32 Dezibel hört man das Rauschen
@@ -103,5 +104,5 @@ const Stimme = typeof document === 'undefined' ? null : (() => {
   // Ein Hinweis im ersten Reiter, solange noch nichts entschieden ist
   const offer = () => X.E.clean === undefined && noisy() ? `<div class="cuthint"><p><b>Hier rauscht es.</b></p><button data-a="clean2" data-id="1">Rauschen entfernen</button><button class="icon quiet" data-a="clean2" data-id="0" title="Nicht nötig" aria-label="Nicht nötig">${icon('M6 6l12 12M18 6L6 18', 18)}</button></div>` : '';
   EA.clean2 = k => { pause(); failed = ''; const first = X.tab === 'text' && +k; change(() => X.E.clean = +k); if (first) EA.et('ton'); edDraw() };
-  return { sync, ready, panel, offer, play, prep, tick, hush, on, free, noisy, stop };
+  return { sync, ready, panel, offer, volume, play, prep, tick, hush, on, free, noisy, stop };
 })();
