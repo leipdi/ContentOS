@@ -1,6 +1,7 @@
 node_modules/
 *.tmp
 *.log
+.DS_Store
 # Eigene Inhalte gehören nicht ins Repo
 /daten/
 ContentOS_Sicherung*.json

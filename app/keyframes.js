@@ -7,7 +7,7 @@ const Keys = (() => {
   const hit = q => q && X.kf.find(k => k.s === q.s && Math.abs(k.t - q.t) < NEAR), own = q => !!q && X.kf.some(k => k.s === q.s);
   const value = q => { const k = Edit.keyAt(Edit.keys(X.kf, pl()), q.s, X.t), mid = X.E.fit === 'fit'; return { z: +(k?.z ?? 1).toFixed(3), x: +(k?.x ?? (mid ? .5 : X.E.fx)).toFixed(3), y: +(k?.y ?? (mid ? .5 : X.E.fy)).toFixed(3), o: +(k?.o ?? 1).toFixed(3), v: +(k?.v ?? 1).toFixed(3) } };
   const show = (f, v) => f === 'z' || f === 'gr' ? nf(v, 2) + '×' : Math.round(v * 100) + ' %';
-  const rng = (f, l, a, b, st, at = 'kf') => `<label class="f rg"><span>${l}<output></output></span><input type="range" data-${at}="${f}" min="${a}" max="${b}" step="${st}"></label>`;
+  const rng = (f, l, a, b, st, at = 'kf') => `<label class="f rg"><span>${l}<output></output></span><input type="range" aria-label="${l}" data-${at}="${f}" min="${a}" max="${b}" step="${st}"></label>`;
   const panel = () => `<h3>Keyframes</h3><p class="small sub">Setz einen Keyframe, geh an eine spätere Stelle und stell dort einen anderen Zoom ein. Dazwischen fährt das Bild weich. In der Zeitleiste sind es Rauten, die du verschieben kannst.</p>
     <div class="row"><button data-a="kfset" id="kfb"></button>${X.kf.length ? '<button data-a="kfdel">Alle entfernen</button>' : ''}</div><div class="stack" id="kfs">${rng('z', 'Zoom an dieser Stelle', 1, Edit.ZMAX, .01)}${rng('x', 'Links oder rechts', 0, 1, .01)}${rng('y', 'Oben oder unten', 0, 1, .01)}${rng('o', 'Deckkraft', 0, 1, .01)}${rng('v', 'Lautstärke der Aufnahme', 0, 1, .01)}</div>`;
   /* ---------- Gewählte Grafik oder gewählter Clip ---------- */

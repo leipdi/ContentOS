@@ -103,7 +103,7 @@ const Covers = (() => {
 
   /* ---------- Bedienfeld ---------- */
   const num = (k, v) => k === 'a' ? nf(v, 1) + ' s' : Math.round(v * 100) + ' %';
-  const slider = (b, k, l, a, z, st, d) => `<label class="f rg"><span>${l}<output>${num(k, b[k] ?? d)}</output></span><input type="range" data-br="${k}" min="${a}" max="${z}" step="${st}" value="${b[k] ?? d}"></label>`;
+  const slider = (b, k, l, a, z, st, d) => `<label class="f rg"><span>${l}<output>${num(k, b[k] ?? d)}</output></span><input type="range" aria-label="${l}" data-br="${k}" min="${a}" max="${z}" step="${st}" value="${b[k] ?? d}"></label>`;
   const form = b => {
     const m = media(b), video = b.kind === 'video';
     return `<div class="head"><h3>${esc(b.name)}</h3><button data-a="brsel" data-id="">Fertig</button></div>${m?.fehlt ? `<p class="note">Diese Datei liegt nicht auf diesem Gerät. Nimm den Clip heraus und füg ihn neu hinzu.</p>` : ''}
