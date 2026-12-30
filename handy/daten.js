@@ -77,9 +77,9 @@ var Handy = class {
       if (!done) throw this.fail('offline'); this.fresh(); this.offen = this.offen.filter(x => x.k !== o.k); this.keep('stand'); this.keep('offen'); this.on();
     }
   }
-  // Nie zweimal gleichzeitig. Kommt währenddessen etwas dazu, folgt eine zweite Runde
+  // Nie zweimal gleichzeitig. Kommt währenddessen etwas dazu, folgt eine zweite Runde, auch nach einem Fehler: Das Internet kann gerade zurück sein
   sync() {
     if (this.running) { this.again = true; return this.running }
-    return this.running = (async () => { try { do { this.again = false; let bad; try { await this.flush() } catch (e) { bad = e } await this.pull(); if (bad) throw bad } while (this.again); this.problem = ''; this.last = Date.now() } catch (e) { this.problem = e.code || 'refused' } })().finally(() => { this.running = null; this.on() });
+    return this.running = (async () => { do { this.again = false; try { let bad; try { await this.flush() } catch (e) { bad = e } await this.pull(); if (bad) throw bad; this.problem = ''; this.last = Date.now() } catch (e) { this.problem = e.code || 'refused' } } while (this.again) })().finally(() => { this.running = null; this.on() });
   }
 };
