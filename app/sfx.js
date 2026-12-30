@@ -30,10 +30,14 @@ function times(spec,dur,snd){const n=k=>String(spec[k]||"").split("\n").filter(x
  if(snd==="zaehler"&&spec.tpl==="bon"){const m=Math.max(1,Math.min(8,n("items")));return[.55+m*Math.min(.45,Math.max(.08,(D-3)/m))]}
  if(snd==="tick"){if(spec.tpl==="countdown"){const c=Math.max(1,Math.min(9,Math.round(+spec.num||3)));return[...Array(c)].map((_,i)=>i*D/c)}if(spec.tpl==="wort"){const c=n("text")===1?String(spec.text).trim().split(/\s+/).length:n("text");return[...Array(Math.max(1,c))].map((_,i)=>i*D/Math.max(1,c))}}
  return[snd==="tippen"?.45:0]}
-const events=ov=>ov.flatMap(o=>o.snd&&SOUNDS[o.snd]?(o.solo?[0]:times(o.spec,o.dur,o.snd)).map(t=>({t:o.at+t,k:o.snd})):[]);
+const events=ov=>ov.flatMap(o=>o.snd&&SOUNDS[o.snd]?(o.solo?[0]:times(o.spec,o.dur,o.snd)).map(t=>({t:o.at+t,k:o.snd,...(o.solo?{a:o.a,d:o.d,v:o.v}:{})})):[]);
+// Der gewählte Teil eines Klangs, an den Schnittkanten 10 ms geblendet, damit nichts knackt
+function part(k,a=0,d=1e9){const b=get(k);if(!b)return null;const i=Math.round(a*R),z=Math.min(b.length,i+Math.round(d*R));if(!i&&z===b.length)return b;const o=b.slice(i,z),n=Math.min(480,o.length>>1);for(let q=0;q<n;q++){if(i)o[q]*=q/n;if(z<b.length)o[o.length-1-q]*=q/n}return o}
+const len=k=>(get(k)?.length||0)/R;
 // Auf zwei Kanäle legen (verändert L und R)
-function add(L,Rr,ov,vol=.5,sp=1){for(const e of events(ov)){const b=get(e.k),s=Math.round(e.t/sp*R);if(!b)continue;for(let i=0;i<b.length&&s+i<L.length;i++)if(s+i>=0){L[s+i]+=b[i]*vol;Rr[s+i]+=b[i]*vol}}}
+function add(L,Rr,ov,vol=.5,sp=1){for(const e of events(ov)){const b=part(e.k,e.a,e.d),s=Math.round(e.t/sp*R),g=vol*(e.v??1);if(!b)continue;for(let i=0;i<b.length&&s+i<L.length;i++)if(s+i>=0){L[s+i]+=b[i]*g;Rr[s+i]+=b[i]*g}}}
 const track=(ov,len,vol=.6)=>{const n=Math.ceil(len*R),L=new Float32Array(n),Q=new Float32Array(n);add(L,Q,ov,vol);return[L,Q]};
-let ac=null;const play=async(k,vol=.5)=>{if(!SOUNDS[k])return;if(!get(k))await load(k);const b=get(k);if(!b)return;ac??=new AudioContext({sampleRate:R});ac.resume();const s=ac.createBufferSource(),g=ac.createGain(),u=ac.createBuffer(1,b.length,R);u.copyToChannel(b,0);s.buffer=u;g.gain.value=vol;s.connect(g).connect(ac.destination);s.start()};
-return{NAMES,get,ready,events,add,track,play};
+let ac=null,run=0;const now=new Set,stop=()=>{run++;for(const s of now)s.stop();now.clear()};
+const play=async(k,vol=.5,a,d)=>{if(!SOUNDS[k])return;const r=run;if(!get(k))await load(k);const b=part(k,a,d);if(!b?.length||r!==run)return;ac??=new AudioContext({sampleRate:R});ac.resume();const s=ac.createBufferSource(),g=ac.createGain(),u=ac.createBuffer(1,b.length,R);u.copyToChannel(b,0);s.buffer=u;g.gain.value=vol;s.connect(g).connect(ac.destination);now.add(s);s.onended=()=>now.delete(s);s.start()};
+return{NAMES,get,len,ready,events,add,track,play,stop};
 })();

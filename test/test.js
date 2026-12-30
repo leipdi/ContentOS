@@ -364,6 +364,23 @@ test('Geräusche: jede Datei liegt bei und ist genannt, der Treffer sitzt auch n
   near(Edit.soundAt(o, L, 2), 5); near(Edit.soundAt(o, L, 2, 1.5), 4); near(Edit.soundAt({ s: 0, t: 3 }, L), 3); near(Edit.soundAt({ s: 0, t: 14 }, L, 2), 11);
 });
 
+test('Ablage: importierte Videos einsetzen, verschieben, herausnehmen, ältere Stände kennen sie nicht, Geräusche kürzen', async () => {
+  const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), w = (s, a) => ({ w: 'wort', s, a, b: a + .8 }), off = (s, b) => ({ s, a: 0, b, on: false }); let n = 0; const id = () => 'n' + n++;
+  const ed = () => ({ files: [['a', 1], ['b', 2], ['c', 3]], durs: [10, 4, 6], more: [{ f: 'b.mp4', z: 2, name: 'b' }, { f: 'c.mp4', z: 3, name: 'c' }], pool: [1, 2], words: [w(0, 1), w(0, 6), w(1, 1), w(1, 3)], segs: [{ s: 0, a: 0, b: 10, on: true }, off(1, 4), off(2, 6)], cuts: [], snd: [{ id: 'x', s: 0, t: 1, k: 'bumm' }], E: {} });
+  const play = e => J(Edit.plan(e.segs, e.ord)).map(p => [p.s, p.a, p.b]), go = (e, d) => Edit.direct(e, d, { GFX, STYLES, id });
+  let e = ed(); Edit.insert(e, 1, 4, { s: 0, t: 5 }); assert.deepEqual(play(e), [[0, 0, 5], [1, 0, 4], [0, 5, 10]]); assert.deepEqual(J(e.pool), [2]); Edit.insert(e, 1, 4, null); assert.deepEqual(play(e), [[0, 0, 10], [1, 0, 4]]);
+  // Zurück in die Ablage, das letzte bleibt drin. Wer es wieder einsetzt, bekommt es ganz
+  assert.ok(Edit.takeOut(e, 1, 4)); assert.deepEqual([play(e), J(e.pool), e.ord], [[[0, 0, 10]], [2, 1], undefined]); assert.equal(Edit.takeOut(e, 0, 10), false);
+  const old = { segs: [{ s: 0, a: 0, b: 10, on: true }] }; Edit.fill(old, [10, 4]); assert.deepEqual([J(old.pool), Edit.idle(old, 1)], [[1], true]);
+  // Claude: Ausschnitt vor ein Wort, einzelne Sätze aus der Ablage, Clip über der Stimme, Unmögliches wird gemeldet
+  let r = go(ed(), { media: [{ nr: 3, to: 'video', before: 1, start: 1, end: 3 }] }); assert.deepEqual([play(r.edit).map(p => p[0]), play(r.edit)[1], J(r.log)], [[0, 2, 0], [2, 1, 3], []]);
+  r = go(ed(), { restore: [[2, 2]] }); assert.deepEqual(play(r.edit).map(p => p[0]), [0, 1]); assert.equal(Edit.idle(r.edit, 1), false);
+  r = go(ed(), { media: [{ nr: 2, to: 'darueber', at: 1 }, { nr: 1, to: 'darueber', at: 1 }, { nr: 9, to: 'video' }, { nr: 1, to: 'ablage' }] }); assert.deepEqual([J(r.edit.br).map(b => [b.f, b.s, b.d]), r.log.length], [[['b.mp4', 0, 4]], 3]);
+  // Fällt eine Aufnahme weg, ziehen die Nummern mit. Kurze Videos wissen, wo die Dateien liegen
+  assert.deepEqual(J(Edit.rebase(ed(), [1, 3]).ed.pool), [1]); assert.deepEqual(J(Edit.clip(ed(), 0, 0, { id, from: 'P' }).more.map(m => m.p)), ['P', 'P']);
+  r = go(ed(), { sounds: [{ id: 'x', start: .2, seconds: .5, volume: 900 }] }); assert.deepEqual(J(r.edit.snd[0]), { id: 'x', s: 0, t: 1, k: 'bumm', a: .2, d: .5, v: 2 }); assert.ok(Math.abs(Edit.soundAt(r.edit.snd[0], Edit.plan(r.edit.segs), 0, 1.5) - 1.3) < .001); assert.equal(go(r.edit, { sounds: [{ id: 'x', remove: true }] }).edit.snd, undefined);
+});
+
 test('Geräusche, Ideen für Clips und automatische Farben', async () => {
   const { Edit, GFX, STYLES, SOUNDS } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)); let n = 0; const id = () => 'n' + n++, words = Array.from({ length: 20 }, (_, i) => ({ w: i % 5 === 4 ? 'Ende.' : 'wort', s: 0, a: i, b: i + .8, ...(i % 4 === 1 ? { k: 1 } : {}) }));
   const ed = { words, segs: [{ s: 0, a: 0, b: 15, on: true }, { s: 0, a: 15, b: 20, on: false }], E: {} }, go = (e, d) => Edit.direct(e, d, { GFX, STYLES, id });

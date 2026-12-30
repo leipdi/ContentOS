@@ -20,7 +20,7 @@ const Covers = (() => {
       for (const b of list) if (!map.has(key(b))) try { map.set(key(b), await fetchOne(b, p.id)) } catch (e) { console.warn('Clip fehlt:', b.name, e); map.set(key(b), { fehlt: true }) }
       if (X.id !== p.id || X.bm !== map) return; X.env = null; if ($('#ev') && !X.play) edDraw();
       // Nichts wegräumen, was irgendein Schnitt noch benutzt, auch der eines kurzen Videos
-      const used = new Set(Object.values(S.posts).flatMap(q => [q.film?.mus?.f, ...[q.edit, ...(q.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.f, e?.E?.lut?.f, ...(e?.br || []).map(b => b.f)])])); X.br.forEach(b => used.add(b.f)); used.add(X.mus?.f); used.add(X.E.lut?.f); await Medien.tidyClips(p.id, used).catch(() => {});
+      const used = new Set(Object.values(S.posts).flatMap(q => [q.film?.mus?.f, ...[q.edit, ...(q.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.f, e?.E?.lut?.f, ...(e?.more || []).map(m => m.f), ...(e?.br || []).map(b => b.f)])])); X.br.forEach(b => used.add(b.f)); X.srcs.forEach(s => used.add(s.f)); used.add(X.mus?.f); used.add(X.E.lut?.f); await Medien.tidyClips(p.id, used).catch(() => {});
     })();
   }
   // Vor dem Speichern: alles geladen? Liefert, wie viele Dateien auf diesem Gerät fehlen
@@ -33,7 +33,8 @@ const Covers = (() => {
   /* ---------- Hinzufügen ---------- */
   let target = null;
   function pick(to) { target = to; $('#brfile')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.id = 'brfile'; i.accept = 'video/*,image/*'; i.multiple = true; i.hidden = true; document.body.append(i); i.onchange = () => { const f = [...i.files]; i.remove(); add(f) }; i.click() }
-  async function add(files, src) {
+  // own: liegt die Datei schon im Ordner, wird sie nicht noch einmal kopiert
+  async function add(files, src, own) {
     const home = X.id, made = [], to = target || { ...here() }, map = X.bm; let bad = 0; pause();
     const say = t => { const m = $('#brmsg'); if (m) m.textContent = t };
     for (const [i, f] of files.entries()) {
@@ -41,7 +42,7 @@ const Covers = (() => {
       try {
         const b = { id: uid(), name: f.name.slice(0, 120), a: 0, how: 'voll', vol: 0, ...(src ? { q: src } : {}) };
         if (f.type.startsWith('image/')) { const src = await putImage(f); if (!src) return say(''); Object.assign(b, { kind: 'bild', src, move: true }); const m = await fetchOne(b, home), [w, h] = FMX[X.E.format], q = m.w / m.h / (w / h); map.set(src, m); if (q > 1.4 || q < .7) b.how = 'ganz' /* Screenshots sollen lesbar bleiben */ }
-        else { const m = await Cut.load(f, f.name, false); if (!m.w) throw { code: 'format' }; Object.assign(b, { kind: 'video', len: +m.dur.toFixed(3), f: await Medien.addClip(home, f, f.name.slice(0, 120), m.dur) }); map.set(b.f, m) }
+        else { const m = await Cut.load(f, f.name, false); if (!m.w) throw { code: 'format' }; Object.assign(b, { kind: 'video', len: +m.dur.toFixed(3), ...(own || { f: await Medien.addClip(home, f, f.name.slice(0, 120), m.dur) }) }); map.set(b.f, m) }
         made.push(b);
       } catch (e) { console.warn(e); bad++; oops(e?.code === 'format' ? `„${f.name}“ kann dieser Browser nicht öffnen. Bei iPhone-Videos hilft: Einstellungen, Kamera, Formate, „Maximale Kompatibilität“.` : `„${f.name}“ konnte nicht übernommen werden. Ist noch genug Platz auf der Festplatte?`) }
     }
@@ -130,7 +131,7 @@ const Covers = (() => {
     const o = t.closest('.rg')?.querySelector('output'); if (o) o.textContent = num(k, b[k]);
     X.env = null; if (k === 'a') show(b); else paint(); return true;
   }
-  return { placed, load, ready, pick, take: (to, file, src) => { target = to; return add([file], src) }, pic, seek, run, stop, lane, grab, panel, input, sel, show, source };
+  return { placed, load, ready, pick, take: (to, file, src, own) => { target = to; return add([].concat(file), src, own) }, pic, seek, run, stop, lane, grab, toOut, panel, input, sel, show, source };
 })();
 EP.clips = () => Covers.panel();
 Object.assign(EA, {
