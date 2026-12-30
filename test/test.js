@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -352,6 +353,15 @@ test('Keyframes an Grafiken und Clips, Stücke umsortieren, Farbräder, Kurven u
   const px = Edit.bake({}, swap, 9), back = Edit.cube(Edit.cubeText(px, 9, 'a"b')); assert.deepEqual(J(Edit.bake({}, back, 9)), J(px), 'geschrieben und wieder gelesen');
   for (const t of ['', 'LUT_3D_SIZE 2\n0 0 0', 'LUT_3D_SIZE 999', '<html>']) assert.throws(() => Edit.cube(t)); assert.throws(() => Edit.cube('LUT_1D_SIZE 2\n0 0 0\n1 1 1'), x => x.code === '1d');
   const { usesOf } = await import('../src/medien.js'); assert.deepEqual(usesOf({ edit: { E: { lut: { f: 'a.bin', p: 'p-1' } } } }), ['p-1'], 'Farbdatei eines anderen Posts bleibt liegen');
+});
+
+test('Geräusche: jede Datei liegt bei und ist genannt, der Treffer sitzt auch nach einer Pause und bei anderem Tempo', async () => {
+  const { Edit, SOUNDS } = await import('../src/shared.js'), dir = new URL('../app/geraeusche/', import.meta.url), files = readdirSync(dir).filter(f => f.endsWith('.flac')).map(f => f.slice(0, -5)).sort(), credit = readFileSync(new URL('LIZENZ.txt', dir), 'utf8');
+  assert.deepEqual(files, Object.keys(SOUNDS).filter(k => SOUNDS[k][2]).sort());
+  for (const k of files) { const d = readFileSync(new URL(k + '.flac', dir)); assert.ok(d.length > 1000 && d.toString('latin1', 0, 4) === 'fLaC', k); assert.ok(credit.includes(` ${k}.flac: `), k) }
+  // Das Wort beginnt bei 10, davor sind drei Sekunden rausgeschnitten: Es läuft bei 7, das Geräusch zwei Sekunden früher
+  const L = Edit.plan([{ s: 0, a: 0, b: 7, on: true }, { s: 0, a: 7, b: 10, on: false }, { s: 0, a: 10, b: 15, on: true }]), o = { s: 0, t: 8 }, near = (a, b) => assert.ok(Math.abs(a - b) < .001, `${a} statt ${b}`);
+  near(Edit.soundAt(o, L, 2), 5); near(Edit.soundAt(o, L, 2, 1.5), 4); near(Edit.soundAt({ s: 0, t: 3 }, L), 3); near(Edit.soundAt({ s: 0, t: 14 }, L, 2), 11);
 });
 
 test('Geräusche, Ideen für Clips und automatische Farben', async () => {

@@ -109,7 +109,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Freie Clips suchen.** Zu jeder Idee und an jeder Stelle suchst du direkt im Schnitt bei [Pexels](https://www.pexels.com) und [Pixabay](https://pixabay.com). Dafür brauchst du einmal einen eigenen, kostenlosen Schlüssel des Anbieters, er bleibt auf deinem Computer. An den Anbieter gehen nur deine Suchwörter. Der gewählte Clip wird in deinen Ordner kopiert, die Herkunft steht dabei.
 
-**Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zehn Geräusche sind eingebaut und im Browser berechnet, also frei von Rechten. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
+**Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zur Auswahl stehen 69 Geräusche: zehn berechnet der Browser, 59 liegen bei, vom Plattenkratzer über Trommelwirbel und „Ba-dum-tss“ bis zur Kasse. Unter „Ton“ hörst du sie an und fügst sie selbst ein. Alle sind frei verwendbar, auch gewerblich und ohne Namensnennung. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
 
 **Texte aus dem Gesprochenen.** Hast du frei gesprochen, schreibt Claude die Beschreibung aus dem, was du im fertigen Video wirklich sagst. Ab einer Minute Länge teilt Claude es auf Wunsch in Kapitel für YouTube ein. Änderst du den Schnitt, ziehen die Zeiten mit.
 
@@ -270,6 +270,8 @@ Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine
 ## Fremde Teile
 
 Die Gesichtserkennung nutzt den Merkmalsbaum von [pico](https://github.com/nenadmarkus/pico) (Nenad Markuš, MIT-Lizenz, siehe `app/gesicht/LIZENZ.txt`).
+
+Die Geräusche in `app/geraeusche` stammen aus [SFX Kit](https://github.com/wyzowl/sfx-kit) (Wyzowl) und [SoundKit](https://github.com/soundza/soundkit) (Soundza), beide CC0. Die Liste steht in `app/geraeusche/LIZENZ.txt`.
 
 ## Marken
 

@@ -69,6 +69,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Bibliothek mit 59 bekannten Geräuschen im Schnitt, zum Anhören und Einfügen von Hand oder durch Claude (Klang noch nicht angehört, mit echtem Claude noch nicht geprüft)
 - [x] Keyframes für Zoom und Bildlage, Kürzen am Zeiger mit Q und W, Farbregler von Hand (mit echten Handyvideos noch nicht geprüft)
 - [x] Keyframes für Deckkraft, Ton, Grafiken und Clips, Stücke in der Zeitleiste umsortieren, Farbräder, Kurven, Farbdateien, Schnittpaket mit Keyframes und Farben (Import in DaVinci noch nicht geprüft)
 - [x] Fertige Videos direkt importieren, über die Leiste oder ins Fenster gezogen, ContentOS legt den Post dazu an (mit echten Handyvideos noch nicht geprüft)

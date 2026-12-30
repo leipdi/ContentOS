@@ -123,6 +123,8 @@ function shiftSource(ed,s,d){const B=blocks(ed.segs,ed.ord),S=sources(ed),x=S.in
 const HOW={voll:"Ganzes Bild füllen",ganz:"Vollständig zeigen",halb:"Oben, du darunter"};
 const plan=(segs,ord)=>{let t=0;return pieces(segs,ord).filter(g=>g.on&&g.b>g.a).map(g=>{const r={...g,at:t,len:g.b-g.a};t+=r.len;return r})};
 // Wo im geschnittenen Video liegt eine Stelle? Ist sie weggeschnitten, gilt der nächste behaltene Moment kurz danach
+// Beginn eines Geräuschs im Ablauf: Gesucht wird die Stelle, auf der es trifft. Sein Vorlauf darf in einer herausgeschnittenen Pause liegen und bleibt bei jedem Tempo gleich lang
+function soundAt(o,pl,lead=0,speed=1){const t=lead?spot({s:o.s,t:o.t+lead},pl):null;return t==null?spot(o,pl):Math.max(0,t-lead*speed)}
 function spot(o,pl){const p=pl.find(p=>p.s===o.s&&o.t>=p.a-.001&&o.t<p.b);if(p)return p.at+Math.max(0,o.t-p.a);return pl.filter(p=>p.s===o.s&&p.a>=o.t&&p.a-o.t<2.5).sort((a,b)=>a.a-b.a)[0]?.at??null}
 // Clips auf die geschnittene Zeit legen, ohne Überlappung. Endet oder beginnt einer knapp neben einem Schnitt, rückt er genau darauf, sonst blitzt das Bild darunter auf
 function cover(all,pl){const list=(all||[]).filter(b=>!b.mit),live=(all||[]).filter(b=>b.mit);if(live.length)return along(live,cover(list,pl),pl);const T=pl.length?pl.at(-1).at+pl.at(-1).len:0,cuts=[...pl.map(p=>p.at),T],SNAP=.2,room=o=>o.b.kind==="video"&&o.b.len?o.b.len-(o.b.a||0):1e9;
@@ -173,8 +175,8 @@ const styles=(STYLES,looks)=>({...STYLES,...Object.fromEntries((Array.isArray(lo
 /* ---------- Geräusche und Ideen für Clips ----------
    snd: [{id,s,t,k}] Geräusche an einer Stelle der Aufnahme. idea: [{id,s,t,d,text,q}] Vorschläge, wo ein Clip hilft und was darauf zu sehen ist */
 function addSounds(e,list,log,SOUNDS,id){for(const x of list||[]){const w=e.words[x.at];if(!w||!SOUNDS[x.k]){log.push(`Geräusch übersprungen: Wort ${x.at} oder "${x.k}" gibt es nicht. Möglich: ${Object.keys(SOUNDS).join(", ")}`);continue}if(!kept(e.segs,w)){log.push(`Geräusch bei Wort ${x.at} übersprungen: die Stelle ist rausgeschnitten`);continue}
-  // Ein Anlauf endet auf dem Wort, alles andere beginnt mit ihm
-  const t=r3(Math.max(0,w.a-(x.k==="anlauf"?1.15:.03)));if((e.snd||[]).some(o=>o.s===w.s&&Math.abs(o.t-t)<.4)){log.push(`Geräusch bei Wort ${x.at} übersprungen: dort ist schon eins`);continue}(e.snd??=[]).push({id:id(),s:w.s,t,k:x.k})}e.snd?.sort((a,b)=>a.s-b.s||a.t-b.t)}
+  // Der Klang trifft auf dem Wort, sein Vorlauf liegt davor
+  const t=r3(Math.max(0,w.a-(SOUNDS[x.k][3]||.03)));if((e.snd||[]).some(o=>o.s===w.s&&Math.abs(o.t-t)<.4)){log.push(`Geräusch bei Wort ${x.at} übersprungen: dort ist schon eins`);continue}(e.snd??=[]).push({id:id(),s:w.s,t,k:x.k})}e.snd?.sort((a,b)=>a.s-b.s||a.t-b.t)}
 function addIdeas(e,list,log,id){for(const x of list||[]){const w=e.words[x.at],z=e.words[x.to??x.at];if(!w||!z||w.s!==z.s||z.a<w.a||!String(x.text||"").trim()){log.push(`Idee bei Wort ${x.at} übersprungen: Wörter oder Text fehlen`);continue}if(!kept(e.segs,w)||!kept(e.segs,z)){log.push(`Idee bei Wort ${x.at} übersprungen: die Stelle ist rausgeschnitten`);continue}const t=r3(Math.max(0,w.a-.05)),d=r3(Math.min(12,Math.max(1.2,z.b-w.a+.1)));
   if([...(e.idea||[]),...(e.br||[]).filter(b=>!b.mit)].some(o=>o.s===w.s&&t<o.t+o.d&&o.t<t+d)){log.push(`Idee bei Wort ${x.at} übersprungen: dort liegt schon etwas`);continue}(e.idea??=[]).push({id:id(),s:w.s,t,d,text:String(x.text).trim().slice(0,140),q:String(x.q||"").trim().slice(0,60)})}e.idea?.sort((a,b)=>a.s-b.s||a.t-b.t)}
 // Ohne Claude: Bumm beim ersten betonten Wort, danach sparsam Plopp und Tick, Wusch, wo Sätze verschoben sind. Nie dichter als alle 3,5 Sekunden und nie auf einer Grafik mit eigenem Ton
@@ -328,5 +330,5 @@ const wrap2=t=>{if(t.length<=42)return t;const W=t.split(" ");let k=1,best=1e9;f
 const stamp=t=>{const m=Math.max(0,Math.round(t*1e3)),z=(v,n=2)=>String(v).padStart(n,"0");return`${z(Math.floor(m/36e5))}:${z(Math.floor(m/6e4)%60)}:${z(Math.floor(m/1e3)%60)},${z(m%1e3,3)}`};
 // speed: Tempo des Videos. Was nicht übersetzt ist, fehlt in der Datei, statt in der falschen Sprache zu erscheinen
 const srt=(B,speed=1,dict)=>B.map(x=>({...x,t:dict?dict[x.t]:x.t})).filter(x=>x.t).map((x,i)=>`${i+1}\n${stamp(x.a/speed)} --> ${stamp(x.b/speed)}\n${wrap2(x.t)}\n`).join("\n");
-return{ZMAX,CMAX,COLOR,keys,keyAt,tween,itemAt,keyNear,setKey,since,reorder,curve,cube,graded,bake,cubeText,trim,LANGS,subs,srt,said,chapters,chapterLines,chapterText,rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,cover,part,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
+return{ZMAX,CMAX,COLOR,keys,keyAt,tween,itemAt,keyNear,setKey,since,reorder,curve,cube,graded,bake,cubeText,trim,LANGS,subs,srt,said,chapters,chapterLines,chapterText,rebase,addSounds,addIdeas,autoSounds,tune,beats,lookE,styles,follow,aim,HOW,BMAX,blocks,blockAt,pieces,playLines,move,shift,sources,shiftSource,plan,spot,soundAt,cover,part,units,clips,firstLine,clipInfo,moveClip,clip,spell,spellRule,help,setRange,applyCuts,kept,setWords,lines,fillers,repeats,strong,auto,graphic,direct,transcript,length,norm};
 })();

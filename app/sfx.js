@@ -1,4 +1,4 @@
-// Kurze Geräusche für Grafiken, im Browser berechnet. Keine fremden Dateien, also auch keine Rechtefragen.
+// Geräusche: zehn berechnet der Browser selbst, die übrigen liegen als Dateien in geraeusche/ (alle CC0, siehe LIZENZ.txt dort).
 window.Sfx=(()=>{
 const R=48000,cache={};
 const NAMES={"":"Kein Ton",...Object.fromEntries(Object.entries(SOUNDS).map(([k,[n]])=>[k,n]))};
@@ -20,6 +20,9 @@ const GEN={
  klick:()=>mk(.24,o=>{click(o,.002,1,3400);noise(o,3200,1500,.9,x=>.35*Math.exp(-14*x));click(o,.11,.8,2300)}),
  falsch:()=>mk(.62,o=>{for(const[t,f]of[[0,196],[.25,147]])for(const h of[1,2,3,5])tone(o,t,f*h,f*h*.985,.33,.5/h,3)})};
 const get=k=>cache[k]??=GEN[k]?GEN[k]():null;
+// Dateien werden erst geholt, wenn sie gebraucht werden. Vor jedem Mischen ready() abwarten, sonst fehlen sie im Ton
+const wait={},load=k=>wait[k]??=(async()=>{try{const r=await fetch(`geraeusche/${k}.flac`);if(!r.ok)throw Error(r.status);cache[k]=(await new OfflineAudioContext(1,1,R).decodeAudioData(await r.arrayBuffer())).getChannelData(0)}catch(e){delete wait[k];console.warn("Geräusch nicht geladen:",k,e)}})();
+const ready=ov=>Promise.all([...new Set((ov||[]).map(o=>o.snd))].filter(k=>SOUNDS[k]&&!get(k)).map(load));
 // Wann in einer Grafik etwas zu hören ist: einmal, oder bei jedem Punkt, der erscheint
 function times(spec,dur,snd){const n=k=>String(spec[k]||"").split("\n").filter(x=>x.trim()).length,D=dur;
  if(snd==="plopp"){if(spec.tpl==="liste")return[...Array(Math.min(6,n("items")))].map((_,i)=>.45+i*Math.min(.6,(D-1.9)/Math.max(1,n("items"))));if(spec.tpl==="schritte")return[...Array(Math.min(6,n("items")))].map((_,i)=>.4+i*Math.min(.7,(D-1.7)/Math.max(1,n("items"))));if(spec.tpl==="chat")return[...Array(Math.min(8,n("items")))].map((_,i)=>.3+i*Math.min(1.3,(D-1)/Math.max(1,n("items"))));if(spec.tpl==="ort")return[.4];
@@ -27,10 +30,10 @@ function times(spec,dur,snd){const n=k=>String(spec[k]||"").split("\n").filter(x
  if(snd==="zaehler"&&spec.tpl==="bon"){const m=Math.max(1,Math.min(8,n("items")));return[.55+m*Math.min(.45,Math.max(.08,(D-3)/m))]}
  if(snd==="tick"){if(spec.tpl==="countdown"){const c=Math.max(1,Math.min(9,Math.round(+spec.num||3)));return[...Array(c)].map((_,i)=>i*D/c)}if(spec.tpl==="wort"){const c=n("text")===1?String(spec.text).trim().split(/\s+/).length:n("text");return[...Array(Math.max(1,c))].map((_,i)=>i*D/Math.max(1,c))}}
  return[snd==="tippen"?.45:0]}
-const events=ov=>ov.flatMap(o=>o.snd&&GEN[o.snd]?(o.solo?[0]:times(o.spec,o.dur,o.snd)).map(t=>({t:o.at+t,k:o.snd})):[]);
+const events=ov=>ov.flatMap(o=>o.snd&&SOUNDS[o.snd]?(o.solo?[0]:times(o.spec,o.dur,o.snd)).map(t=>({t:o.at+t,k:o.snd})):[]);
 // Auf zwei Kanäle legen (verändert L und R)
-function add(L,Rr,ov,vol=.5,sp=1){for(const e of events(ov)){const b=get(e.k),s=Math.round(e.t/sp*R);for(let i=0;i<b.length&&s+i<L.length;i++)if(s+i>=0){L[s+i]+=b[i]*vol;Rr[s+i]+=b[i]*vol}}}
+function add(L,Rr,ov,vol=.5,sp=1){for(const e of events(ov)){const b=get(e.k),s=Math.round(e.t/sp*R);if(!b)continue;for(let i=0;i<b.length&&s+i<L.length;i++)if(s+i>=0){L[s+i]+=b[i]*vol;Rr[s+i]+=b[i]*vol}}}
 const track=(ov,len,vol=.6)=>{const n=Math.ceil(len*R),L=new Float32Array(n),Q=new Float32Array(n);add(L,Q,ov,vol);return[L,Q]};
-let ac=null;const play=(k,vol=.5)=>{const b=get(k);if(!b)return;ac??=new AudioContext({sampleRate:R});ac.resume();const s=ac.createBufferSource(),g=ac.createGain(),u=ac.createBuffer(1,b.length,R);u.copyToChannel(b,0);s.buffer=u;g.gain.value=vol;s.connect(g).connect(ac.destination);s.start()};
-return{NAMES,get,events,add,track,play};
+let ac=null;const play=async(k,vol=.5)=>{if(!SOUNDS[k])return;if(!get(k))await load(k);const b=get(k);if(!b)return;ac??=new AudioContext({sampleRate:R});ac.resume();const s=ac.createBufferSource(),g=ac.createGain(),u=ac.createBuffer(1,b.length,R);u.copyToChannel(b,0);s.buffer=u;g.gain.value=vol;s.connect(g).connect(ac.destination);s.start()};
+return{NAMES,get,ready,events,add,track,play};
 })();

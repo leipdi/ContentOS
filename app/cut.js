@@ -271,7 +271,7 @@ async function render1(srcs,segs,E,{W,H,music,onp=()=>{},stop=()=>false},fast,to
    const w=setInterval(()=>{if(n===lastN){if(++idle>6||v.ended)fin()}else{idle=0;lastN=n}},500);v.requestVideoFrameCallback(step);v.play().catch(rej)});
   if(stop()){enc.close();return null}if(err)throw err;while(n<endN()){await put(v,p.at);if(n%10===0)await drain(8)}}
  while(n<N){await put(null);await drain(8);if(stop()){enc.close();return null}}
- await enc.flush();enc.close();if(err)throw err;const A=srcs.some(s=>s.audio)||music||E.bro?.some(o=>o.b.vol&&o.m?.audio)?await audioTrack(mix(srcs,pl,E,len,music),len/sp):null;onp(1);
+ await enc.flush();enc.close();if(err)throw err;if(E.sfx!==false)await Sfx.ready([...(E.gfx||[]),...(E.snd||[])]);const A=srcs.some(s=>s.audio)||music||E.sfx!==false&&E.snd?.length||E.bro?.some(o=>o.b.vol&&o.m?.audio)?await audioTrack(mix(srcs,pl,E,len,music),len/sp):null;onp(1);
  return{blob:mux(V,A,W,H,FPS),dur:len/sp,audio:!!A,opus:!!A?.opus}}
 
 /* ---------- Übergabe an andere Programme ---------- */
