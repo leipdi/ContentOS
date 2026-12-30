@@ -76,7 +76,8 @@ before(async () => {
   await fakes();
   port = await free();
   await start();
-  browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
+  // Rechner ohne Grafikkarte, wie bei GitHub unter Linux: Chrome rechnet WebGL dort nur mit diesem Schalter selbst
+  browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`] });
   page = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', acceptDownloads: true }));
 });
 after(async () => { await browser?.close(); tiktok?.close(); youtube?.close(); clips?.close(); if (server?.exitCode === null) { const end = new Promise(r => server.once('exit', r)); server.kill(); await end } fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }) });
@@ -543,6 +544,7 @@ test('Keyframes, Kürzen am Zeiger und Farbregler: wirken im Bild und überstehe
 });
 
 test('Farbräder, Kurven, Farbdatei, Keyframes an Grafiken, Umsortieren mit der Maus und Schnittpaket', async () => {
+  assert.ok(await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'Chrome hat hier kein WebGL, ohne das färbt ContentOS nicht');
   const id = await page.evaluate(() => X.id), keep = await page.evaluate(() => { const old = plain({ words: X.words, segs: X.segs, cuts: X.cuts, E: X.E, br: X.br, ov: X.ov, ord: X.ord }), d = X.srcs[0].dur; X.segs = [{ s: 0, a: 0, b: 1, on: true }, { s: 0, a: 1, b: d, on: true }]; X.cuts = []; X.br = []; X.ov = []; X.kf = []; X.ord = null; Object.assign(X.E, { cap: false, hook: false, zoom: false, push: false, hit: false, fit: 'fill', follow: false, tune: false, grade: 'natur' }); keepEdit(); EA.et('bild'); edDraw(); return old });
   const mean = o => page.evaluate(o => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; const g = c.getContext('2d'), E = { ...env(), ...o }; Cut.frame(g, 90, 160, E, X.t, pl(), X.srcs[0].video); const p = g.getImageData(0, 0, 90, 160).data, s = [0, 0, 0]; p.forEach((v, i) => { if (i % 4 < 3) s[i % 4] += v / 14400 }); return s }, o || {});
   await page.evaluate(() => seekTo(.5)); const plain0 = await mean(); await page.click('[data-fold="raeder"] summary'); await page.locator('[data-rad="m"]').scrollIntoViewIfNeeded(); let r = await page.locator('[data-rad="m"]').boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.mouse.move(r.x + r.width * .95, r.y + r.height / 2, { steps: 4 }); await page.mouse.up();
