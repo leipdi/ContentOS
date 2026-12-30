@@ -3,7 +3,7 @@
 const Ablage = (() => {
   const idle = i => Edit.idle(X, i), isVid = f => f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(f.name), isPic = f => f.type.startsWith('image/');
   // Importierte Videos, in die noch niemand hineingehört hat, sobald der übrige Text erkannt ist
-  function unheard() { const N = X.heard ? X.srcs.flatMap((s, i) => s.f && !s.h && s.audio ? [i] : []) : []; if (N.length || X.unheard) { const all = new Set([...(X.unheard || []), ...N]); X.unheard = all.size ? all : null } }
+  function unheard() { const N = X.heard ? X.srcs.flatMap((s, i) => s.f && !s.gehoert && s.audio ? [i] : []) : []; if (N.length || X.unheard) { const all = new Set([...(X.unheard || []), ...N]); X.unheard = all.size ? all : null } }
 
   /* ---------- Importieren ---------- */
   let busy = false;
@@ -21,8 +21,8 @@ const Ablage = (() => {
         catch (e) { console.warn(e); oops(e?.code === 'format' ? `„${f.name}“ kann dieser Browser nicht öffnen. Bei iPhone-Videos hilft: Einstellungen, Kamera, Formate, „Maximale Kompatibilität“.` : `„${f.name}“ konnte nicht übernommen werden. Ist noch genug Platz auf der Festplatte?`) }
       }
     } finally { busy = false; say('') }
-    if (!made.length) return; unheard(); if (at) insert(made, at.to); else { edDraw(); toast(made.length === 1 ? 'Liegt in der Ablage' : `${made.length} Videos liegen in der Ablage`) }
-    if (X.E.tune) await Hilfe.match(true); if (X.unheard && Ears.can() && ls.get('ears', 0)) hear();
+    if (!made.length) return; unheard(); if (X.E.tune) await Hilfe.match(true); if (X.srcs !== L) return; if (at) insert(made, at.to); else { edDraw(); toast(made.length === 1 ? 'Liegt in der Ablage' : `${made.length} Videos liegen in der Ablage`) }
+    if (X.unheard && Ears.can() && ls.get('ears', 0)) hear();
   }
   function pick() { $('#medfile')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.id = 'medfile'; i.accept = 'video/*,image/*'; i.multiple = true; i.hidden = true; document.body.append(i); i.onchange = () => { const f = [...i.files]; i.remove(); add(f) }; i.click() }
 
@@ -33,8 +33,8 @@ const Ablage = (() => {
   }
   const over = (i, to) => { const s = X.srcs[i]; return Covers.take(to, s.file.name ? s.file : new File([s.file], s.name, { type: s.file.type }), undefined, s.f ? { f: s.f, ...(s.p ? { p: s.p } : {}) } : undefined) };
   async function drop(i) {
-    const p = S.posts[X.id], s = X.srcs[i], left = X.srcs.filter(x => x !== s); if (!s.f || !idle(i)) return; if (X.hearing) return toast('Warte, bis die Sprache erkannt ist.');
-    p.edit = { ...p.edit, more: p.edit.more.filter(m => m.f !== s.f) }; await edLoad(p, left.map(x => [x, x.name]), X.texts); toast('Aus der Ablage entfernt', 'Rückgängig', () => X.id === p.id && $('#ev') ? add([new File([s.file], s.name, { type: s.file.type })]) : GONE);
+    const p = S.posts[X.id], s = X.srcs[i], left = X.srcs.filter(x => x !== s), e = p.edit, not = (_, k) => k !== i; if (!s.f || !idle(i)) return; if (X.hearing) return toast('Warte, bis die Sprache erkannt ist.');
+    p.edit = { ...Edit.renumber(e, new Map(left.map((x, j) => [X.srcs.indexOf(x), j])), left.length).ed, files: e.files.filter(not), durs: e.durs.filter(not), more: e.more.filter(m => m.f !== s.f), rev: uid() }; save('posts', p); await edLoad(p, left.map(x => [x, x.name]), X.texts); toast('Aus der Ablage entfernt', 'Rückgängig', () => X.id === p.id && $('#ev') ? add([new File([s.file], s.name, { type: s.file.type })]) : GONE);
   }
 
   /* ---------- Bedienfeld ---------- */

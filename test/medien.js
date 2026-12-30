@@ -22,6 +22,12 @@ test('Aufnahmen: ablegen, laden, verwerfen, zurückholen', async t => {
   const f = await up('p1', 'fertig'), g = await up('p1', 'fertiger'); await call('PUT', '/p1', { fertig: { file: f, name: 'Mein Video.mp4' } }); const l = (await call('PUT', '/p1', { fertig: { file: g, name: 'Mein Video.mp4' } })).d; assert.equal(Object.keys(l.takes).length, 2); assert.ok(!has('p1', f) && has('p1', g));
 });
 
+test('Fehlende Datei kommt unter ihrem alten Namen zurück, Vorhandenes bleibt', async t => {
+  const { base, call, up } = await setup(t), f = await up('p1', 'neu', '?als=alt1.mp4'); assert.equal(f, 'alt1.mp4');
+  assert.equal((await call('POST', '/p1?als=alt1.mp4', new Blob(['anders']))).code, 400); assert.equal(await (await fetch(`${base}/p1/${f}`, { headers: { 'X-ContentOS': '1' } })).text(), 'neu');
+  assert.equal((await call('POST', '/p1?als=' + encodeURIComponent('../x.mp4'), new Blob(['x']))).code, 400);
+});
+
 test('Laufende Aufnahme: wächst Stück für Stück, Lücken fallen auf, der Rest bleibt', async t => {
   const { call, up, has } = await setup(t), f = await up('p1', '', '?teil=2'), grow = (at, x) => call('POST', `/p1/${f}?at=${at}`, new Blob([x]));
   assert.ok(!(await call('GET', '/p1')).d.offen, 'Leer ist noch keine Aufnahme'); assert.equal((await grow(0, 'abc')).d.size, 3); assert.equal((await grow(3, 'def')).d.size, 6); assert.equal((await grow(3, 'xyz')).code, 400);

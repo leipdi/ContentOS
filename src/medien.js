@@ -33,9 +33,10 @@ export class Medien {
     return L;
   }
   // Neue Datei. Mit teil wird daraus eine laufende Aufnahme, die Stück für Stück wächst
-  async add(id, req, type, teil) {
-    const file = Date.now().toString(36) + randomBytes(4).toString('hex') + '.' + (EXT[plainType(type)] || 'bin'), f = this.at(id, file); await fs.mkdir(this.at(id), { recursive: true });
-    try { await pipeline(req, createWriteStream(f, { flags: 'wx' })) } catch (e) { await fs.rm(f, { force: true }).catch(() => {}); throw e }
+  // als: fester Name für eine Datei, die auf diesem Gerät fehlt. Vorhandenes wird nie überschrieben
+  async add(id, req, type, teil, als) {
+    const file = als || Date.now().toString(36) + randomBytes(4).toString('hex') + '.' + (EXT[plainType(type)] || 'bin'), f = this.at(id, file); await fs.mkdir(this.at(id), { recursive: true });
+    try { await pipeline(req, createWriteStream(f, { flags: 'wx' })) } catch (e) { if (e.code === 'EEXIST') bad('Die Datei gibt es schon'); await fs.rm(f, { force: true }).catch(() => {}); throw e }
     if (teil !== undefined) await this.turn(id, async () => { const L = await this.read(id), old = L.offen; L.offen = { file, teil, seit: Date.now() }; await this.save(id, L); if (old) await this.away(id, old.file) });
     return { file, size: (await fs.stat(f)).size };
   }

@@ -151,7 +151,7 @@ async function clipsApi(c, req, res, url, what, send) {
 async function medien(m, req, res, url, [, , id, file], send) {
   const M = req.method, at = url.searchParams.get('at'), teil = url.searchParams.get('teil');
   if (!id) { if (M === 'GET') return send(res, 200, await m.space()); if (M === 'DELETE') { await m.empty(); return send(res, 204) } }
-  else if (!file) { if (M === 'GET') return send(res, 200, await m.get(id)); if (M === 'PUT') return send(res, 200, await m.set(id, JSON.parse((await body(req, 1e5)).toString()))); if (M === 'POST') return send(res, 200, await m.add(id, req, req.headers['content-type'], teil === null ? undefined : clampTeil(teil))) }
+  else if (!file) { if (M === 'GET') return send(res, 200, await m.get(id)); if (M === 'PUT') return send(res, 200, await m.set(id, JSON.parse((await body(req, 1e5)).toString()))); if (M === 'POST') return send(res, 200, await m.add(id, req, req.headers['content-type'], teil === null ? undefined : clampTeil(teil), url.searchParams.get('als'))) }
   else { const f = m.at(id, file); if (M === 'POST') return send(res, 200, await m.grow(id, file, Number(at), req)); if (M === 'GET') { const { size } = await fs.stat(f); res.writeHead(200, { 'Content-Type': typeOf(file), 'Content-Length': size, 'Cache-Control': 'no-store' }); return createReadStream(f).on('error', () => res.destroy()).pipe(res) } }
   send(res, 405, { code: 'method' });
 }

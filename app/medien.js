@@ -30,7 +30,8 @@ const Medien=(()=>{
     setOut:(id,blob,name)=>job(()=>turn(id,()=>store(id,oneOf(id,"fertig",blob,name)))),
     getOut:async id=>{const L=await list(id);return L.fertig?{id,blob:await load(id,L.fertig),name:L.fertig.name||"Video.mp4"}:null},
     // Eigene Clips, die im Schnitt über der Stimme liegen. Sie werden in den Ordner des Posts kopiert, damit sie nach dem Neuladen da sind
-    async addClip(id,blob,name,len){if(!on()){const k="c-"+uid();await box.set(k,{blob});return k}return job(()=>turn(id,async()=>{const f=(await send(id,blob)).file;await put(id,{zusatz:{[f]:{len,name}}});return f}))},
+    // f: unter diesem Namen ablegen, wenn die Datei hier fehlt
+    async addClip(id,blob,name,len,f){if(!on()||f?.startsWith("c-")){const k=f||"c-"+uid();await box.set(k,{blob});return k}return job(()=>turn(id,async()=>{f=(await send(id,blob,f?"?als="+f:"")).file;await put(id,{zusatz:{[f]:{len,name}}});return f}))},
     async getClip(id,f){if(f.startsWith("c-")){const x=await box.get(f);if(!x)throw{code:"fehlt"};return x.blob}return load(id,{file:f})},
     // Aufräumen: was kein Schnitt mehr benutzt, kommt in den Papierkorb
     async tidyClips(id,used){if(!on())return;const L=await list(id);for(const t of Object.values(L.takes||{}))if(t.schirm)used.add(t.schirm.file);const weg=Object.keys(L.zusatz||{}).filter(f=>!used.has(f));if(weg.length)await turn(id,()=>put(id,{zusatz:Object.fromEntries(weg.map(f=>[f,null]))}))},

@@ -378,6 +378,12 @@ test('Ablage: importierte Videos einsetzen, verschieben, herausnehmen, ältere S
   r = go(ed(), { media: [{ nr: 2, to: 'darueber', at: 1 }, { nr: 1, to: 'darueber', at: 1 }, { nr: 9, to: 'video' }, { nr: 1, to: 'ablage' }] }); assert.deepEqual([J(r.edit.br).map(b => [b.f, b.s, b.d]), r.log.length], [[['b.mp4', 0, 4]], 3]);
   // Fällt eine Aufnahme weg, ziehen die Nummern mit. Kurze Videos wissen, wo die Dateien liegen
   assert.deepEqual(J(Edit.rebase(ed(), [1, 3]).ed.pool), [1]); assert.deepEqual(J(Edit.clip(ed(), 0, 0, { id, from: 'P' }).more.map(m => m.p)), ['P', 'P']);
+  // Dieselbe Datei zweimal importiert: Der Name entscheidet, nicht die Größe
+  const two = { ...ed(), files: [['a', 1], ['b', 7], ['b', 7]], more: [{ f: 'b1', z: 7 }, { f: 'b2', z: 7 }], pool: [1], segs: [{ s: 0, a: 0, b: 10, on: true }, off(1, 4), { s: 2, a: 0, b: 6, on: true }] };
+  r = Edit.rebase(two, [1, 7], [undefined, 'b2']); assert.deepEqual([play(r.ed).map(p => p[0]), J(r.ed.pool), J(r.gone)], [[0, 1], [], [1]]); assert.deepEqual(J(Edit.rebase(ed(), [9, 2, 3], [undefined, 'b.mp4', 'c.mp4']).gone), [0]);
+  const late = { segs: [{ s: 0, a: 0, b: 10, on: true }, { s: 2, a: 0, b: 6, on: true }] }; Edit.fill(late, [10, 4, 6]); assert.deepEqual(late.segs.map(g => g.s), [0, 1, 2]);
+  r = go(ed(), { media: [{ nr: 3, to: 'video', before: 2 }, { nr: 2, to: 'video' }, { nr: 2, to: 'video', start: 1, end: 2 }], sounds: [{ at: 1, k: 'constructor' }] }); assert.deepEqual([play(r.edit).map(p => p[0]), r.log.length], [[0, 1], 3]);
+  const lead = o => o.k === 'steigen' ? 1.98 : 0; assert.equal(Edit.clip({ ...ed(), snd: [{ id: 'q', s: 0, t: 6 - 1.98, k: 'steigen' }] }, 1, 1, { id, from: 'P', lead }).snd.length, 1);
   r = go(ed(), { sounds: [{ id: 'x', start: .2, seconds: .5, volume: 900 }] }); assert.deepEqual(J(r.edit.snd[0]), { id: 'x', s: 0, t: 1, k: 'bumm', a: .2, d: .5, v: 2 }); assert.ok(Math.abs(Edit.soundAt(r.edit.snd[0], Edit.plan(r.edit.segs), 0, 1.5) - 1.3) < .001); assert.equal(go(r.edit, { sounds: [{ id: 'x', remove: true }] }).edit.snd, undefined);
 });
 

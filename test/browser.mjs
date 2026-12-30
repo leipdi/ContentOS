@@ -499,12 +499,14 @@ test('Gesicht im Bild halten: Quervideo, Angebot annehmen, das Gesicht steht in 
   await page.click('[data-a="et"][data-id="bild"]'); await page.click('[data-face]'); await page.waitForSelector('#toast:has-text("kein Gesicht")', { timeout: 60000 }); await page.waitForSelector('[data-face]'); assert.deepEqual(await page.evaluate(() => [!!X.E.follow, !!X.face]), [false, false]); await page.click('[data-a="et"][data-id="text"]');
 });
 
+// Einfarbiges Video mit Ton, als Datei zum Auswählen
+const clip = (color, ms) => page.evaluate(async ([color, T]) => {
+  const c = document.createElement('canvas'); c.width = 180; c.height = 320; const g = c.getContext('2d'), draw = () => { g.fillStyle = color; g.fillRect(0, 0, 180, 320); g.fillStyle = '#fff'; g.fillRect(performance.now() / 9 % 160, 20, 20, 20) }; draw();
+  const iv = setInterval(draw, 33), a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); const r = new MediaRecorder(new MediaStream([...c.captureStream(30).getTracks(), ...d.stream.getTracks()]), { mimeType: 'video/webm' }), L = []; r.ondataavailable = e => L.push(e.data);
+  r.start(); await new Promise(k => setTimeout(k, T)); await new Promise(k => { r.onstop = k; r.stop() }); clearInterval(iv); a.close(); return [...new Uint8Array(await new Blob(L).arrayBuffer())];
+}, [color, ms]), file = (name, b) => ({ name: name + '.webm', mimeType: 'video/webm', buffer: Buffer.from(b) });
 test('Medien: eigener Bereich Schnitt, mehrere Videos importieren, in die Zeitleiste ziehen, Geräusche als Blöcke, Claude setzt Videos ein, alles übersteht das Neuladen', async () => {
-  const back = page.url(), open = await page.locator('#ev').count(), clip = (color, ms) => page.evaluate(async ([color, T]) => {
-    const c = document.createElement('canvas'); c.width = 180; c.height = 320; const g = c.getContext('2d'), draw = () => { g.fillStyle = color; g.fillRect(0, 0, 180, 320); g.fillStyle = '#fff'; g.fillRect(performance.now() / 9 % 160, 20, 20, 20) }; draw();
-    const iv = setInterval(draw, 33), a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); const r = new MediaRecorder(new MediaStream([...c.captureStream(30).getTracks(), ...d.stream.getTracks()]), { mimeType: 'video/webm' }), L = []; r.ondataavailable = e => L.push(e.data);
-    r.start(); await new Promise(k => setTimeout(k, T)); await new Promise(k => { r.onstop = k; r.stop() }); clearInterval(iv); a.close(); return [...new Uint8Array(await new Blob(L).arrayBuffer())];
-  }, [color, ms]), file = (name, b) => ({ name: name + '.webm', mimeType: 'video/webm', buffer: Buffer.from(b) });
+  const back = page.url(), open = await page.locator('#ev').count();
   const [rot, gruen, blau] = await Promise.all([clip('#c00000', 3000), clip('#00a000', 2000), clip('#0000c0', 2400)]);
   // Der Schnitt hat einen eigenen Bereich in der Leiste. Von dort geöffnet, fehlen die Arbeitsschritte
   await page.click('#rail [data-id="schnitt"]'); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#view [data-a="vidnew"]')]); await fc.setFiles(file('Rot', rot)); const { id } = await until('Import ohne Schnitt', () => post('Rot'), p => p?.edit?.segs?.length, 30000); await page.waitForSelector('#ev', { timeout: 30000 });
@@ -535,6 +537,31 @@ test('Medien: eigener Bereich Schnitt, mehrere Videos importieren, in die Zeitle
   if (process.env.CONTENTOS_BILDER) await page.screenshot({ path: path.join(process.env.CONTENTOS_BILDER, 'medien.png') });
   await page.click('[data-a="medout"][data-id="2"]'); await saved(e => e.pool?.join() === '2'); assert.equal(await order(), '0,1,0'); await page.click('[data-a="meddel"][data-id="2"]'); await saved(e => e.files.length === 2 && e.more.length === 1); assert.equal(await order(), '0,1,0');
   await page.click('[data-a="back"]'); await page.waitForSelector(`.cuts [data-id="${id}"]`); await page.click(`.cuts [data-id="${id}"]`); await page.click('.sthead [data-a="open"]'); await page.waitForSelector('.pages');
+  assert.ok((await fetch(`http://localhost:${port}/api/db/posts/${id}`, { method: 'DELETE', headers: { 'X-ContentOS': '1' } })).ok); await page.goto(back); if (open) { await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(id => X.id && X.id !== id, id) }
+});
+
+test('Medien: falsches Video, zweites Fenster, doppelte und fehlende Dateien kosten keinen Schnitt, neue Videos werden angehört', async () => {
+  const back = page.url(), open = await page.locator('#ev').count(), [rot, gruen, blau] = await Promise.all([clip('#c00000', 2500), clip('#00a000', 1500), clip('#0000c0', 1900)]), G = file('Grün', gruen);
+  await page.click('#rail [data-id="schnitt"]'); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#view [data-a="vidnew"]')]); await fc.setFiles(file('Rot2', rot)); const { id } = await until('Import ohne Schnitt', () => post('Rot2'), p => p?.edit?.segs?.length, 30000); await page.waitForSelector('#ev', { timeout: 30000 });
+  const edit = async () => (await read('posts', id)).edit, order = (p = page) => p.evaluate(() => pl().map(p => p.s).filter((s, i, L) => !i || L[i - 1] !== s).join()), saved = f => until('Nicht gespeichert', edit, f), words = () => page.evaluate(() => X.words.map(w => w.w + w.s).join());
+  const add = async (L, p = page) => { const n = await p.evaluate(() => { EA.et('medien'); return X.srcs.length }), [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-a="medadd"]')]); await fc.setFiles(L); await p.waitForFunction(n => X.srcs.length === n, n + L.length, { timeout: 20000 }) };
+  const again = async (L, p = page) => { await p.goto('about:blank'); await p.goto(`http://localhost:${port}/#s-${id}`); await p.waitForSelector('#vdrop'); await p.setInputFiles('#vfile', L) }, ready = (n, p = page) => p.waitForFunction(n => X.srcs.length === n && document.querySelector('#ev'), n, { timeout: 30000 });
+  // Ist der übrige Text erkannt, hört die Erkennung in jedes neue Video hinein, auch in dieselbe Datei ein zweites Mal
+  await page.evaluate(() => { change(() => { X.words = [{ w: 'Eins', s: 0, a: .2, b: .8 }]; X.heard = true; X.cuts = [{ s: 0, a: 0, b: 1e5, on: true }]; recut() }); window.old = [Ears.hear, ls.get('ears', 0)]; ls.set('ears', 1); Ears.hear = async L => L.flatMap((s, i) => s.audio ? [{ w: 'Neu', s: i, a: .2, b: .6 }] : []) });
+  await add([G]); await until('Grün nicht angehört', words, w => w === 'Eins0,Neu1'); await add([G]); await until('Zweites Grün nicht angehört', words, w => w === 'Eins0,Neu1,Neu2'); await page.evaluate(() => { Ears.hear = old[0]; ls.set('ears', old[1]) });
+  // Die erste der beiden gleichen Dateien geht, die zweite bleibt im Video
+  await page.click('[data-a="medin"][data-id="2"]'); await saved(e => e.pool?.join() === '1'); await page.click('[data-a="meddel"][data-id="1"]'); await saved(e => e.files.length === 2 && !e.pool?.length); await ready(2); assert.equal(await order(), '0,1'); assert.equal(await words(), 'Eins0,Neu1');
+  // Rückgängig stellt auch die Reihenfolge wieder her
+  await page.click('[data-a="et"][data-id="medien"]'); await page.evaluate(() => { EA.medin('1'); EA.srcmove('1,-1') }); assert.equal(await order(), '1,0'); await page.evaluate(() => EA.undo()); assert.equal(await order(), '0,1');
+  // Falsches Video gewählt: Der Schnitt lässt sich zurückholen, die Größe der Bilder stimmt
+  await saved(e => e.words.length === 2 && !e.ord); await again(file('Falsch', blau)); await page.waitForSelector('#toast button'); assert.match(await page.textContent('#toast'), /anderes Video/); await page.click('#toast button'); await saved(e => e.words.length === 2 && e.segs.some(g => g.s === 1 && g.on));
+  await again(file('Rot2', rot)); await ready(2); assert.equal(await order(), '0,1'); assert.deepEqual(await page.evaluate(() => X.srcs.map(s => [s.w, s.h])), [[180, 320], [180, 320]]);
+  // Ein zweites Fenster importiert: Das erste lädt nach, danach geht in beiden nichts verloren
+  const ctx = await browser.newContext({ locale: 'de-DE' }), p2 = await visit(ctx); await again(file('Rot2', rot), p2); await ready(2, p2); await add([file('Blau', blau)], p2); await p2.click('[data-a="medin"][data-id="2"]'); await saved(e => e.files.length === 3 && !e.pool); await ready(3); assert.equal(await order(), '0,1,2');
+  await page.evaluate(() => EA.ovadd('hook')); await saved(e => e.files.length === 3 && e.more.length === 2 && e.ov.length === 1); await ctx.close();
+  // Eine Datei fehlt auf diesem Gerät: ohne sie öffnen ändert erst einmal nichts, alle auswählen bringt sie unter ihrem Namen zurück
+  const e = await edit(), gone = path.join(data, 'aufnahmen', id, e.more[0].f); fs.rmSync(gone); await again(file('Rot2', rot)); await page.click('#edmsg button'); await ready(2); assert.equal(await order(), '0,1'); assert.deepEqual((await edit()).files, e.files);
+  await page.click('#toast button'); await page.waitForSelector('#vdrop'); await page.setInputFiles('#vfile', [file('Rot2', rot), G, file('Blau', blau)]); await ready(3); assert.equal(await order(), '0,1,2'); assert.ok(fs.existsSync(gone)); assert.deepEqual((await edit()).more, e.more);
   assert.ok((await fetch(`http://localhost:${port}/api/db/posts/${id}`, { method: 'DELETE', headers: { 'X-ContentOS': '1' } })).ok); await page.goto(back); if (open) { await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }); await page.waitForFunction(id => X.id && X.id !== id, id) }
 });
 
