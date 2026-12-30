@@ -16,7 +16,7 @@ export const typeOf = f => TYPE[f.split('.').at(-1)];
 // Alle Dateien einer Liste. zusatz sind eigene Clips, die im Schnitt über der Stimme liegen, und Musik
 const files = l => [...Object.values(l.takes || {}), ...Object.values(l.zusatz || {}), l.stimme, l.fertig, l.offen].filter(Boolean).map(x => x.file);
 // Aus welchen anderen Posts ein Post Dateien benutzt
-export const usesOf = p => [p?.edit?.from, p?.film?.mus?.p, ...[p?.edit, ...(p?.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.p, e?.E?.lut?.p, ...(e?.br || []).map(b => b.p)])].filter(Boolean);
+export const usesOf = p => [p?.edit?.from, p?.film?.mus?.p, ...[p?.edit, ...(p?.cutv || []).map(v => v.edit)].flatMap(e => [e?.mus?.p, e?.E?.lut?.p, ...[...(e?.br || []), ...(e?.more || [])].map(b => b.p)])].filter(Boolean);
 
 export class Medien {
   constructor(dir) { this.dir = path.join(dir, 'aufnahmen'); this.bin = path.join(dir, 'papierkorb'); this.posts = path.join(dir, 'posts'); this.turns = new Map(); mkdirSync(this.dir, { recursive: true }) }
@@ -33,9 +33,10 @@ export class Medien {
     return L;
   }
   // Neue Datei. Mit teil wird daraus eine laufende Aufnahme, die Stück für Stück wächst
-  async add(id, req, type, teil) {
-    const file = Date.now().toString(36) + randomBytes(4).toString('hex') + '.' + (EXT[plainType(type)] || 'bin'), f = this.at(id, file); await fs.mkdir(this.at(id), { recursive: true });
-    try { await pipeline(req, createWriteStream(f, { flags: 'wx' })) } catch (e) { await fs.rm(f, { force: true }).catch(() => {}); throw e }
+  // als: fester Name für eine Datei, die auf diesem Gerät fehlt. Vorhandenes wird nie überschrieben
+  async add(id, req, type, teil, als) {
+    const file = als || Date.now().toString(36) + randomBytes(4).toString('hex') + '.' + (EXT[plainType(type)] || 'bin'), f = this.at(id, file); await fs.mkdir(this.at(id), { recursive: true });
+    try { await pipeline(req, createWriteStream(f, { flags: 'wx' })) } catch (e) { if (e.code === 'EEXIST') bad('Die Datei gibt es schon'); await fs.rm(f, { force: true }).catch(() => {}); throw e }
     if (teil !== undefined) await this.turn(id, async () => { const L = await this.read(id), old = L.offen; L.offen = { file, teil, seit: Date.now() }; await this.save(id, L); if (old) await this.away(id, old.file) });
     return { file, size: (await fs.stat(f)).size };
   }

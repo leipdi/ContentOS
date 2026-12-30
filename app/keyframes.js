@@ -39,13 +39,13 @@ const Keys = (() => {
 
   /* ---------- Rauten in der Zeitleiste ---------- */
   function lane(c, { k, x0, x1, B }) {
-    const y = wh() - 11, now = hit(spot());
+    const y = wb() - 11, now = hit(spot());
     for (const o of X.kf) { const x = toTape(o.s, o.t, o.t, B) * k; if (x < x0 - 8 || x > x1 + 8) continue; const r = o === now ? 8 : 6; c.globalAlpha = Edit.kept(X.segs, { s: o.s, a: o.t, b: o.t }) ? 1 : .5; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); c.fillStyle = o === now ? '#ffd84a' : '#fff'; c.fill(); c.strokeStyle = '#111'; c.lineWidth = 1.5; c.stroke() }
     c.globalAlpha = 1;
   }
   let drag = null;
   function grab(e, cv, r, g) {
-    if (!X.kf.length || e.clientY - r.top < wh() - LOW) return false; const T = srcTotal(), px = o => Math.abs(toTape(o.s, o.t) - g) * TL.W / T, o = [...X.kf].sort((a, b) => px(a) - px(b))[0]; if (px(o) > 9) return false;
+    if (!X.kf.length || e.clientY - r.top < wb() - LOW) return false; const T = srcTotal(), px = o => Math.abs(toTape(o.s, o.t) - g) * TL.W / T, o = [...X.kf].sort((a, b) => px(a) - px(b))[0]; if (px(o) > 9) return false;
     drag = { o, g, t: o.t, r, T, s: snap() }; cv.setPointerCapture(e.pointerId); X.tab = 'bild'; X.selO = X.selB = null; $$('[data-a="et"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === 'bild')); edPanel(); go(o); return true;
   }
   const go = o => { const t = toOutT(o.s, o.t); if (t != null) seekTo(t); else drawWave() };

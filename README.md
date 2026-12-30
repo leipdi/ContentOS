@@ -101,6 +101,10 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Eigene Clips über der Stimme.** Markier im Text ein paar Wörter und leg ein Video oder Bild darüber. Es füllt das ganze Bild, steht vollständig mit unscharfem Rand da oder liegt oben, während du darunter weitersprichst. Stimme und Untertitel laufen weiter, der Ton des Clips lässt sich dazumischen. Claude verschiebt und kürzt sie auf Zuruf.
 
+**Schnitt als eigener Bereich.** Links unter „Schnitt“ liegen alle Videos deines Projekts. Von dort öffnest du nur den Schnitt, ohne die übrigen Schritte des Posts.
+
+**Mehrere Videos in einer Zeitleiste.** Unter „Medien“ fügst du beliebig viele Videos hinzu. Sie warten in der Ablage, bis du sie in die Zeitleiste ziehst: auf den Ton, dann laufen sie dort im Video, oder darüber, dann liegen sie als Clip über deiner Stimme. Dateien aus dem Ordner kannst du direkt hineinziehen. Auch Claude sieht die Ablage und setzt Videos an die passende Stelle.
+
 **Video importieren.** Hast du schon ein Video, tipp links auf „Video importieren“ oder zieh die Datei einfach ins Fenster. ContentOS legt einen Post dazu an und öffnet gleich den Schnitt. Mehrere Clips auf einmal gehen auch.
 
 **Sätze und Clips verschieben.** Markier den stärksten Satz und setz ihn mit einem Klick an den Anfang, oder schieb ihn zeilenweise hoch und runter. Untertitel, Grafiken und Clips wandern mit. Auch Claude kann umstellen.
@@ -109,7 +113,7 @@ Neue Version holen: `git pull` im Ordner, danach neu starten. Deine Inhalte blei
 
 **Freie Clips suchen.** Zu jeder Idee und an jeder Stelle suchst du direkt im Schnitt bei [Pexels](https://www.pexels.com) und [Pixabay](https://pixabay.com). Dafür brauchst du einmal einen eigenen, kostenlosen Schlüssel des Anbieters, er bleibt auf deinem Computer. An den Anbieter gehen nur deine Suchwörter. Der gewählte Clip wird in deinen Ordner kopiert, die Herkunft steht dabei.
 
-**Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zehn Geräusche sind eingebaut und im Browser berechnet, also frei von Rechten. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
+**Geräusche und Ideen für Clips.** Claude liest das Transkript, setzt passende Geräusche auf einzelne Wörter und sagt dir, an welcher Stelle ein Clip hilft und was darauf zu sehen sein soll. Zur Auswahl stehen 69 Geräusche: zehn berechnet der Browser, 59 liegen bei, vom Plattenkratzer über Trommelwirbel und „Ba-dum-tss“ bis zur Kasse. Unter „Ton“ hörst du sie an und ziehst sie in die Zeitleiste. Dort sind es Blöcke zum Verschieben, an beiden Rändern kürzbar, mit eigener Lautstärke. Alle sind frei verwendbar, auch gewerblich und ohne Namensnennung. Ohne Claude setzt ContentOS sie nach einfachen Regeln.
 
 **Texte aus dem Gesprochenen.** Hast du frei gesprochen, schreibt Claude die Beschreibung aus dem, was du im fertigen Video wirklich sagst. Ab einer Minute Länge teilt Claude es auf Wunsch in Kapitel für YouTube ein. Änderst du den Schnitt, ziehen die Zeiten mit.
 
@@ -207,6 +211,8 @@ Anderer Ort: Umgebungsvariable `CONTENTOS_DATA`. Anderer Port: `CONTENTOS_PORT`.
 | `app` | Oberfläche ohne Framework. `local.js` verbindet sie mit dem Server. |
 | `app/clipsuche.js`, `src/clips.js` | Suche nach freien Clips bei Pexels und Pixabay |
 | `app/hilfe.js` | Geräusche, Ideen für Clips, automatische Farben |
+| `app/tonspur.js` | Geräusche als Blöcke in der Zeitleiste |
+| `app/medienablage.js` | Mehrere Videos importieren und in die Zeitleiste ziehen |
 | `app/keyframes.js` | Keyframes für Aufnahme, Grafiken und Clips |
 | `app/farbe.js` | Farbräder, Kurven und Farbdateien (LUT) |
 | `app/sprachen.js` | Untertitel als Datei und in anderen Sprachen |
@@ -270,6 +276,8 @@ Die Knöpfe nutzen dein eigenes Claude-Abo über Claude Code. Das ist für deine
 ## Fremde Teile
 
 Die Gesichtserkennung nutzt den Merkmalsbaum von [pico](https://github.com/nenadmarkus/pico) (Nenad Markuš, MIT-Lizenz, siehe `app/gesicht/LIZENZ.txt`).
+
+Die Geräusche in `app/geraeusche` stammen aus [SFX Kit](https://github.com/wyzowl/sfx-kit) (Wyzowl) und [SoundKit](https://github.com/soundza/soundkit) (Soundza), beide CC0. Die Liste steht in `app/geraeusche/LIZENZ.txt`.
 
 ## Marken
 

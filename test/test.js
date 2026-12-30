@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -352,6 +353,38 @@ test('Keyframes an Grafiken und Clips, Stücke umsortieren, Farbräder, Kurven u
   const px = Edit.bake({}, swap, 9), back = Edit.cube(Edit.cubeText(px, 9, 'a"b')); assert.deepEqual(J(Edit.bake({}, back, 9)), J(px), 'geschrieben und wieder gelesen');
   for (const t of ['', 'LUT_3D_SIZE 2\n0 0 0', 'LUT_3D_SIZE 999', '<html>']) assert.throws(() => Edit.cube(t)); assert.throws(() => Edit.cube('LUT_1D_SIZE 2\n0 0 0\n1 1 1'), x => x.code === '1d');
   const { usesOf } = await import('../src/medien.js'); assert.deepEqual(usesOf({ edit: { E: { lut: { f: 'a.bin', p: 'p-1' } } } }), ['p-1'], 'Farbdatei eines anderen Posts bleibt liegen');
+});
+
+test('Geräusche: jede Datei liegt bei und ist genannt, der Treffer sitzt auch nach einer Pause und bei anderem Tempo', async () => {
+  const { Edit, SOUNDS } = await import('../src/shared.js'), dir = new URL('../app/geraeusche/', import.meta.url), files = readdirSync(dir).filter(f => f.endsWith('.flac')).map(f => f.slice(0, -5)).sort(), credit = readFileSync(new URL('LIZENZ.txt', dir), 'utf8');
+  assert.deepEqual(files, Object.keys(SOUNDS).filter(k => SOUNDS[k][2]).sort());
+  for (const k of files) { const d = readFileSync(new URL(k + '.flac', dir)); assert.ok(d.length > 1000 && d.toString('latin1', 0, 4) === 'fLaC', k); assert.ok(credit.includes(` ${k}.flac: `), k) }
+  // Das Wort beginnt bei 10, davor sind drei Sekunden rausgeschnitten: Es läuft bei 7, das Geräusch zwei Sekunden früher
+  const L = Edit.plan([{ s: 0, a: 0, b: 7, on: true }, { s: 0, a: 7, b: 10, on: false }, { s: 0, a: 10, b: 15, on: true }]), o = { s: 0, t: 8 }, near = (a, b) => assert.ok(Math.abs(a - b) < .001, `${a} statt ${b}`);
+  near(Edit.soundAt(o, L, 2), 5); near(Edit.soundAt(o, L, 2, 1.5), 4); near(Edit.soundAt({ s: 0, t: 3 }, L), 3); near(Edit.soundAt({ s: 0, t: 14 }, L, 2), 11);
+});
+
+test('Ablage: importierte Videos einsetzen, verschieben, herausnehmen, ältere Stände kennen sie nicht, Geräusche kürzen', async () => {
+  const { Edit, GFX, STYLES } = await import('../src/shared.js'), J = x => JSON.parse(JSON.stringify(x)), w = (s, a) => ({ w: 'wort', s, a, b: a + .8 }), off = (s, b) => ({ s, a: 0, b, on: false }); let n = 0; const id = () => 'n' + n++;
+  const ed = () => ({ files: [['a', 1], ['b', 2], ['c', 3]], durs: [10, 4, 6], more: [{ f: 'b.mp4', z: 2, name: 'b' }, { f: 'c.mp4', z: 3, name: 'c' }], pool: [1, 2], words: [w(0, 1), w(0, 6), w(1, 1), w(1, 3)], segs: [{ s: 0, a: 0, b: 10, on: true }, off(1, 4), off(2, 6)], cuts: [], snd: [{ id: 'x', s: 0, t: 1, k: 'bumm' }], E: {} });
+  const play = e => J(Edit.plan(e.segs, e.ord)).map(p => [p.s, p.a, p.b]), go = (e, d) => Edit.direct(e, d, { GFX, STYLES, id });
+  let e = ed(); Edit.insert(e, 1, 4, { s: 0, t: 5 }); assert.deepEqual(play(e), [[0, 0, 5], [1, 0, 4], [0, 5, 10]]); assert.deepEqual(J(e.pool), [2]); Edit.insert(e, 1, 4, null); assert.deepEqual(play(e), [[0, 0, 10], [1, 0, 4]]);
+  // Zurück in die Ablage, das letzte bleibt drin. Wer es wieder einsetzt, bekommt es ganz
+  assert.ok(Edit.takeOut(e, 1, 4)); assert.deepEqual([play(e), J(e.pool), e.ord], [[[0, 0, 10]], [2, 1], undefined]); assert.equal(Edit.takeOut(e, 0, 10), false);
+  const old = { segs: [{ s: 0, a: 0, b: 10, on: true }] }; Edit.fill(old, [10, 4]); assert.deepEqual([J(old.pool), Edit.idle(old, 1)], [[1], true]);
+  // Claude: Ausschnitt vor ein Wort, einzelne Sätze aus der Ablage, Clip über der Stimme, Unmögliches wird gemeldet
+  let r = go(ed(), { media: [{ nr: 3, to: 'video', before: 1, start: 1, end: 3 }] }); assert.deepEqual([play(r.edit).map(p => p[0]), play(r.edit)[1], J(r.log)], [[0, 2, 0], [2, 1, 3], []]);
+  r = go(ed(), { restore: [[2, 2]] }); assert.deepEqual(play(r.edit).map(p => p[0]), [0, 1]); assert.equal(Edit.idle(r.edit, 1), false);
+  r = go(ed(), { media: [{ nr: 2, to: 'darueber', at: 1 }, { nr: 1, to: 'darueber', at: 1 }, { nr: 9, to: 'video' }, { nr: 1, to: 'ablage' }] }); assert.deepEqual([J(r.edit.br).map(b => [b.f, b.s, b.d]), r.log.length], [[['b.mp4', 0, 4]], 3]);
+  // Fällt eine Aufnahme weg, ziehen die Nummern mit. Kurze Videos wissen, wo die Dateien liegen
+  assert.deepEqual(J(Edit.rebase(ed(), [1, 3]).ed.pool), [1]); assert.deepEqual(J(Edit.clip(ed(), 0, 0, { id, from: 'P' }).more.map(m => m.p)), ['P', 'P']);
+  // Dieselbe Datei zweimal importiert: Der Name entscheidet, nicht die Größe
+  const two = { ...ed(), files: [['a', 1], ['b', 7], ['b', 7]], more: [{ f: 'b1', z: 7 }, { f: 'b2', z: 7 }], pool: [1], segs: [{ s: 0, a: 0, b: 10, on: true }, off(1, 4), { s: 2, a: 0, b: 6, on: true }] };
+  r = Edit.rebase(two, [1, 7], [undefined, 'b2']); assert.deepEqual([play(r.ed).map(p => p[0]), J(r.ed.pool), J(r.gone)], [[0, 1], [], [1]]); assert.deepEqual(J(Edit.rebase(ed(), [9, 2, 3], [undefined, 'b.mp4', 'c.mp4']).gone), [0]);
+  const late = { segs: [{ s: 0, a: 0, b: 10, on: true }, { s: 2, a: 0, b: 6, on: true }] }; Edit.fill(late, [10, 4, 6]); assert.deepEqual(late.segs.map(g => g.s), [0, 1, 2]);
+  r = go(ed(), { media: [{ nr: 3, to: 'video', before: 2 }, { nr: 2, to: 'video' }, { nr: 2, to: 'video', start: 1, end: 2 }], sounds: [{ at: 1, k: 'constructor' }] }); assert.deepEqual([play(r.edit).map(p => p[0]), r.log.length], [[0, 1], 3]);
+  const lead = o => o.k === 'steigen' ? 1.98 : 0; assert.equal(Edit.clip({ ...ed(), snd: [{ id: 'q', s: 0, t: 6 - 1.98, k: 'steigen' }] }, 1, 1, { id, from: 'P', lead }).snd.length, 1);
+  r = go(ed(), { sounds: [{ id: 'x', start: .2, seconds: .5, volume: 900 }] }); assert.deepEqual(J(r.edit.snd[0]), { id: 'x', s: 0, t: 1, k: 'bumm', a: .2, d: .5, v: 2 }); assert.ok(Math.abs(Edit.soundAt(r.edit.snd[0], Edit.plan(r.edit.segs), 0, 1.5) - 1.3) < .001); assert.equal(go(r.edit, { sounds: [{ id: 'x', remove: true }] }).edit.snd, undefined);
 });
 
 test('Geräusche, Ideen für Clips und automatische Farben', async () => {

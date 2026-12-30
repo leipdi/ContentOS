@@ -22,7 +22,7 @@ import { Clips, ClipError } from './clips.js';
 import { Readable } from 'node:stream';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.bin': 'application/octet-stream' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.flac': 'audio/flac' };
 const IMG = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new DataError('too_large', 'Zu groß')); req.destroy() } else b.push(d) }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no) });
 
@@ -151,7 +151,7 @@ async function clipsApi(c, req, res, url, what, send) {
 async function medien(m, req, res, url, [, , id, file], send) {
   const M = req.method, at = url.searchParams.get('at'), teil = url.searchParams.get('teil');
   if (!id) { if (M === 'GET') return send(res, 200, await m.space()); if (M === 'DELETE') { await m.empty(); return send(res, 204) } }
-  else if (!file) { if (M === 'GET') return send(res, 200, await m.get(id)); if (M === 'PUT') return send(res, 200, await m.set(id, JSON.parse((await body(req, 1e5)).toString()))); if (M === 'POST') return send(res, 200, await m.add(id, req, req.headers['content-type'], teil === null ? undefined : clampTeil(teil))) }
+  else if (!file) { if (M === 'GET') return send(res, 200, await m.get(id)); if (M === 'PUT') return send(res, 200, await m.set(id, JSON.parse((await body(req, 1e5)).toString()))); if (M === 'POST') return send(res, 200, await m.add(id, req, req.headers['content-type'], teil === null ? undefined : clampTeil(teil), url.searchParams.get('als'))) }
   else { const f = m.at(id, file); if (M === 'POST') return send(res, 200, await m.grow(id, file, Number(at), req)); if (M === 'GET') { const { size } = await fs.stat(f); res.writeHead(200, { 'Content-Type': typeOf(file), 'Content-Length': size, 'Cache-Control': 'no-store' }); return createReadStream(f).on('error', () => res.destroy()).pipe(res) } }
   send(res, 405, { code: 'method' });
 }

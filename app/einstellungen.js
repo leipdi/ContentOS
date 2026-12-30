@@ -40,7 +40,7 @@ const SETV = {
       + setBox(`<p class="small sub">Ausgeschaltete Formate tauchen in der Auswahl nicht auf.</p>${FMT.map(x => setRow(esc(x.name), esc(x.use || ''), flip(`data-fo="${x.id}" id="fo-${x.id}"`, !(p.fmtOff || []).includes(x.id), x.name))).join('')}<div class="row"><button data-a="newfmt">Eigenes Format</button></div>`, 'Formate');
   },
   allgemein() {
-    const m = ls.get('mode', ''), v = window.LOCAL?.version(), WHAT = { ideen: 'Ideen sammeln und Vorschläge holen', plan: 'Monat, Arbeitsstand und Drehtag', motion: 'Animierte Grafiken als eigenes Video', zahlen: 'Dashboards und Auswertung' };
+    const m = ls.get('mode', ''), v = window.LOCAL?.version(), WHAT = { ideen: 'Ideen sammeln und Vorschläge holen', plan: 'Monat, Arbeitsstand und Drehtag', schnitt: 'Alle Videos schneiden, ohne Umweg über den Post', motion: 'Animierte Grafiken als eigenes Video', zahlen: 'Dashboards und Auswertung' };
     return setBox(`<div class="modes" role="radiogroup" aria-label="Darstellung">${[['', 'Wie der Computer', 'auto'], ['light', 'Hell', 'hell'], ['dark', 'Dunkel', 'dunkel']].map(([k, n, c]) => `<label><i class="${c}" aria-hidden="true"><b></b><b></b></i><span><input type="radio" name="mode" data-mode="${k}"${m === k ? ' checked' : ''}>${n}</span></label>`).join('')}</div><p class="small sub">Gilt nur auf diesem Gerät.</p>`, 'Darstellung')
       + setBox(`<p class="small sub">Was du nicht brauchst, verschwindet aus der Leiste. Gilt für alle Projekte.</p>${MODULES.map(([k, n]) => setRow(n, WHAT[k], flip(`data-mod="${k}" id="mod-${k}"`, hasMod(k), n))).join('')}`, 'Bereiche in der Leiste')
       + setBox(remindRow(), 'Erinnerung')

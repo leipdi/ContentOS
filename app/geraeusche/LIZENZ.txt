@@ -1,0 +1,66 @@
+Die Geräusche in diesem Ordner sind gemeinfrei (CC0 1.0): frei für jeden Zweck, auch gewerblich, ohne Namensnennung.
+https://creativecommons.org/publicdomain/zero/1.0/
+Für ContentOS auf Mono gebracht, zum Teil gekürzt, in der Lautstärke angeglichen und als FLAC gespeichert.
+
+SFX Kit von Wyzowl, https://github.com/wyzowl/sfx-kit (mit Programmcode erzeugt)
+  luftzug.flac: whoosh-fast-medium
+  schwung.flac: whoosh-medium-hard
+  sog.flac: reverse-whoosh-medium-strong
+  zisch.flac: swish-medium
+  steigen.flac: riser-2s-strong
+  fallen.flac: faller-1s-strong
+  feder.flac: move-spring
+  aufprall.flac: impact-heavy-hard
+  pauke.flac: cinematic-drum-big
+  donner.flac: cinematic-thunder-big
+  bass.flac: bass-sub-drop-medium
+  wumms.flac: boom-hit-strong
+  blase.flac: pop-large-bubble
+  puff.flac: appear-poof
+  mausklick.flac: click-mouse-medium
+  schnipsen.flac: click-snap-medium
+  tastatur.flac: keyboard-typing-quick-medium
+  stift.flac: writing-highlighter
+  vibrieren.flac: phone-vibrate-table
+  telefon.flac: phone-ring-classic
+  papier.flac: foley-paper-touch
+  seite.flac: props-page-turn
+  tuerklingel.flac: props-doorbell
+  schere.flac: props-scissors
+  platsch.flac: props-splash
+  nachricht.flac: notification-message-in-clear
+  richtig.flac: notification-success-ding-ding
+  glitzer.flac: shimmer-medium-sparkle
+  feuerwerk.flac: celebration-fireworks
+  uhr.flac: time-clock-fast
+  wecker.flac: time-alarm
+  countdown.flac: time-countdown
+  kasse.flac: money-register
+  muenze.flac: money-coin-drop
+  scheine.flac: money-notes
+  stoerung.flac: digital-glitch-clear
+  rauschen.flac: digital-static
+  abschalten.flac: digital-power-down
+
+SoundKit von Soundza, https://github.com/soundza/soundkit (Audio CC0, laut Anbieter keine KI-Klänge)
+  becken.flac: reverse-cymbal-crash
+  beckenschlag.flac: short-crash-cymbal
+  kino.flac: cinematic-braam
+  korken.flac: champagne-cork-pop
+  glocke.flac: typewriter-ding
+  riss.flac: cover-paper-tear-1
+  mikrowelle.flac: microwave-ding
+  harfe.flac: shimmering-harp-arpeggio
+  konfetti.flac: party-popper-pop-with-air-rush
+  klatschen.flac: crowd-clapping
+  jubel.flac: stadium-crowd-applause
+  fanfare.flac: success-fanfare
+  kratzer.flac: vinyl-scratch
+  spulen.flac: record-rewind-whoosh
+  trommelwirbel.flac: snare-drumroll
+  tusch.flac: bah-dum-tss-sting
+  wahwah.flac: horn-fail-wah-wah-low
+  buzzer.flac: game-show-buzzer
+  piep.flac: classic-bleep-error-sound
+  serienbild.flac: dslr-camera-shots
+  vhs.flac: vhs-glitch

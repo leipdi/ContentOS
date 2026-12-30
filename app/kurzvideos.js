@@ -29,10 +29,10 @@ async function clipAi(btn) {
 }
 
 function clipGo() {
-  const src = S.posts[X.id], C = X.clips.list.filter(c => c.on); if (!C.length) return;
+  const src = S.posts[X.id], C = X.clips.list.filter(c => c.on); if (!C.length) return; keepEdit();
   const made = C.map((c, k) => {
     const text = clipText(c), title = c.title.trim() || clipTitle(text), p = newPost({ project: src.project, title, pillar: src.pillar, hook: clipTitle(text), channels: [...src.channels], ...(src.deal ? { deal: src.deal } : {}), created: Date.now() + k, beats: [{ k: 'Gesprochen', s: Math.round(Edit.clipInfo(X.words, X.segs, c).sec), h: '', x: text }] });
-    p.edit = Edit.clip({ ...plain(src.edit), segs: X.segs, cuts: X.cuts, words: X.words, ov: X.ov, br: X.br, ...(X.face ? { face: X.face } : {}), ...(X.snd.length ? { snd: X.snd } : {}), ...(X.idea.length ? { idea: X.idea } : {}), ...(X.kf.length ? { kf: plain(X.kf) } : {}), ...(X.col ? { col: X.col } : {}), E: X.E }, c.i, c.j, { id: uid, from: src.id, hook: title }); atLeast(p, 'dreh'); save('posts', p); return p;
+    p.edit = Edit.clip({ ...plain(src.edit), segs: X.segs, cuts: X.cuts, words: X.words, ov: X.ov, br: X.br, ...(X.face ? { face: X.face } : {}), ...(X.snd.length ? { snd: X.snd } : {}), ...(X.idea.length ? { idea: X.idea } : {}), ...(X.kf.length ? { kf: plain(X.kf) } : {}), ...(X.col ? { col: X.col } : {}), pool: X.pool, E: X.E }, c.i, c.j, { id: uid, from: src.id, hook: title, lead: Hilfe.lead }); atLeast(p, 'dreh'); save('posts', p); return p;
   });
   sheet(made.length === 1 ? 'Ein kurzes Video angelegt' : `${made.length} kurze Videos angelegt`, `<p class="lead">Sie liegen unter „Ideen“ und „Plan“. Schau jedes kurz an, bevor du es speicherst.</p><div class="list">${made.map(p => `<div class="item"><div><b>${esc(p.title)}</b><p class="meta">${secs(Edit.length(p.edit.segs) / (p.edit.E.speed || 1))}</p></div><button data-a="clipopen" data-id="${esc(p.id)}">Ansehen</button></div>`).join('')}</div><div><button data-a="clipundo" data-id="${made.map(p => esc(p.id)).join(',')}">Alle wieder entfernen</button></div>`);
   DG._r = true;
@@ -43,11 +43,11 @@ const ownCut = sAfter.schnitt;
 sAfter.schnitt = async p => {
   const from = p.edit?.from; if (!from || X.id === p.id && X.srcs.length) return ownCut(p);
   if (Object.keys(await loadTakes(p)).length) return ownCut(p);
-  const fits = L => L.length === p.edit.files.length && L.every((f, i) => f.size === p.edit.files[i][1]), here = () => S.id === p.id && S.stage === 'schnitt';
+  const fits = (L, F = p.edit.files) => L.length === F.length && L.every((f, i) => f.size === F[i][1]), here = () => S.id === p.id && S.stage === 'schnitt';
   const open = async files => { await edLoad(p, files); if (here()) clipZoom() };
   if (X.srcs.length && fits(X.srcs)) return open(X.srcs.map(s => [s]));
   const takes = Object.values(await idb.get(from) || {}).map((t, i) => [t.blob, `Teil ${i + 1}`]);
-  if (takes.length && fits(takes.map(t => t[0]))) return here() && open(takes);
+  if (takes.length && fits(takes.map(t => t[0]), mainFiles(p.edit))) return here() && open(takes);
   if (!await idb.get('h-' + p.id)) { const h = await idb.get('h-' + from); if (h) await idb.set('h-' + p.id, h) }
   return ownCut(p);
 };

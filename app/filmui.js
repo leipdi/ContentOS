@@ -87,9 +87,9 @@ let fRaf=0,fAc=null,fSrc=[];
 function fPause(){F.play=false;cancelAnimationFrame(fRaf);for(const s of fSrc)try{s.stop()}catch{}fSrc=[];const b=$("#fpb");if(b){b.innerHTML=icon("M7 5l12 7-12 7z");b.setAttribute("aria-label","Abspielen")}}
 // Derselbe Ton wie im fertigen Video: Stimme, Musik und Geräusche in einem Stück
 function fMix(){const f=film(),T=fLen(),v=F.voice&&!F.rec?F.voice.buf:null;return Cut.mix(v?[{audio:v}]:[],v?[{s:0,a:0,at:0,len:Math.min(T,v.duration)}]:[],{gfx:fSounds(f),sfxVol:.4,musicVol:v?(f.vol??.25)*.5:(f.vol??.25)},T,F.music?.buf)}
-function fPlay(quiet){
+async function fPlay(quiet){
  if(F.play)return fPause();if(F.busy||!film().scenes.length)return;const T=fLen();if(F.t>=T-.1)F.t=0;F.play=true;const b=$("#fpb");b.innerHTML=icon("M7 5v14M17 5v14");b.setAttribute("aria-label","Anhalten");
- if(!quiet){fAc??=new AudioContext({sampleRate:Cut.RATE});fAc.resume();const M=fMix(),B=fAc.createBuffer(2,Math.max(1,M[0].length),Cut.RATE);M.forEach((d,i)=>B.copyToChannel(d,i));const s=fAc.createBufferSource();s.buffer=B;s.connect(fAc.destination);s.start(0,F.t);fSrc=[s]}
+ if(!quiet){fAc??=new AudioContext({sampleRate:Cut.RATE});fAc.resume();await Sfx.ready(fSounds(film()));if(!F.play||!fOn())return;const M=fMix(),B=fAc.createBuffer(2,Math.max(1,M[0].length),Cut.RATE);M.forEach((d,i)=>B.copyToChannel(d,i));const s=fAc.createBufferSource();s.buffer=B;s.connect(fAc.destination);s.start(0,F.t);fSrc=[s]}
  const t0=performance.now()-F.t*1e3,step=()=>{if(!F.play||!$("#fv"))return fPause();F.t=(performance.now()-t0)/1e3;if(F.t>=T){F.t=T;if(!F.rec){fPause();F.t=0}else F.play=false;return fPaint()}fPaint();fRaf=requestAnimationFrame(step)};fRaf=requestAnimationFrame(step)}
 const fGo=id=>{const L=Film.plan(film().scenes),r=L.find(r=>r.s.id===id);if(r)F.t=r.at+r.len*.7};
 
@@ -107,7 +107,7 @@ async function fVoice(){
 /* ---------- Speichern ---------- */
 async function fSave(list){
  if(F.busy){F.busy.stop=true;return}const p=cur(),f=plain(p.film),job=F.busy={stop:false},b=$("#frb");fPause();b.textContent="Abbrechen";
- try{const T=Film.total(f.scenes),sound=fMix(),P_=mp();
+ try{await Sfx.ready(fSounds(f));const T=Film.total(f.scenes),sound=fMix(),P_=mp();
   for(const fm of list){const[W,H]=Motion.FORMATS[fm],g={...f,format:fm},r=await Motion.encode({W,H,dur:T,P:P_,draw:(c,t)=>filmFrame(c,W,H,t,g,P_),audio:sound,onp:v=>{const x=$("#frp");if(x){x.hidden=false;x.value=v}},stop:()=>job.stop});
    if(!r)break;const fn=fileN(P().name,p.title,fm.replace(":","x"))+"."+r.ext;if(!await saveFile(fn,r.blob))break;if(fm===list[0])setOut(p.id,r.blob,fn);
    if(fm===list.at(-1)){const q=S.posts[p.id]||p;delete q.outh;atLeast(q,"schnitt");q.saved=(q.saved||0)+1;save("posts",q);toast(`Video gespeichert, ${nf(r.blob.size/1e6,1)} MB.`,...toPost(p))}}}

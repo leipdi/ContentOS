@@ -2,15 +2,19 @@
 // Die Regeln stehen in edit.js (addSounds, addIdeas, autoSounds, tune), damit Claude über MCP dasselbe kann.
 const Hilfe = (() => {
   // Geräusche im fertigen Ablauf. solo: genau einmal, nicht im Takt einer Grafik
-  const placed = L => X.snd.map(o => ({ at: Edit.spot(o, L), dur: 1, snd: o.k, solo: true, spec: {}, o })).filter(o => o.at != null);
-  const near = o => { const i = X.words.findIndex(w => w.s === o.s && w.b > o.t + .06 + (o.k === 'anlauf' ? 1.1 : 0)); return i < 0 ? '' : X.words.slice(i, i + 4).map(w => w.w).join(' ') };
+  const lead = o => SOUNDS[o.k]?.[3] || 0, when = (o, L) => Edit.soundAt(o, L, lead(o), X.E.speed);
+  const placed = L => X.snd.map(o => ({ at: when(o, L), dur: 1, snd: o.k, solo: true, spec: {}, a: o.a, d: o.d, v: o.v, o })).filter(o => o.at != null);
+  const near = o => { const i = X.words.findIndex(w => w.s === o.s && w.b > o.t + .06 + lead(o)); return i < 0 ? '' : X.words.slice(i, i + 4).map(w => w.w).join(' ') };
   const x = icon('M6 6l12 12M18 6L6 18', 18), ask0 = `<button class="ai" data-a="hvor">Claude schlägt Geräusche und Clips vor</button>`;
 
+  // Die Bibliothek zeigt eine Gruppe zur Zeit, erst anhören, dann einfügen
+  let group = ''; const GROUPS = [...new Set(Object.values(SOUNDS).map(s => s[2] || ''))];
   function sounds() {
     const P = placed(pl());
     return `${X.snd.length ? `<div class="ovl">${X.snd.map(o => { const q = P.find(p => p.o === o); return `<div><button data-a="hgo" data-id="${esc(o.id)}"><b>${esc(Sfx.NAMES[o.k] || o.k)}</b><small>${esc(near(o))}</small></button><span class="num sub small">${q ? mm(q.at) : 'raus'}</span><button class="icon" data-a="hsdel" data-id="${esc(o.id)}" aria-label="Geräusch entfernen">${x}</button></div>` }).join('')}</div>` : `<p class="small sub">Kleine Geräusche halten die Aufmerksamkeit. Weniger ist mehr: etwa eins alle vier Sekunden.</p>`}
     <div class="row">${X.words.length ? ask0 : ''}${X.words.length && !X.snd.length ? '<button data-a="hauto">Automatisch</button>' : ''}</div>
-    <p class="small">Einfügen bei <span id="gat" class="num">${mm(X.t)}</span></p><div class="tpls three">${Object.entries(SOUNDS).map(([k, [n]]) => `<button data-a="hsadd" data-id="${k}">${n}</button>`).join('')}</div>`;
+    <p class="small">Zieh ein Geräusch in die Zeitleiste oder tipp es an, dann landet es bei <span id="gat" class="num">${mm(X.t)}</span>.</p><label class="f">Art<select data-sgroup>${GROUPS.map(g => `<option value="${g}"${g === group ? ' selected' : ''}>${g || 'Grundlagen'}</option>`).join('')}</select></label>
+    <div class="ovl">${Object.entries(SOUNDS).filter(([, s]) => (s[2] || '') === group).map(([k, [n, use]]) => `<div draggable="true" data-zug="snd:${k}"><button data-a="hsadd" data-id="${k}" aria-label="${n} einfügen"><b>${n}</b><small>${use}</small></button><button class="icon" data-a="hsplay" data-id="${k}" aria-label="${n} anhören">${icon('M7 5l12 7-12 7z', 18)}</button></div>`).join('')}</div>`;
   }
   function ideas() {
     const L = pl(), I = X.idea.map(o => ({ o, at: Edit.spot(o, L) }));
@@ -42,16 +46,18 @@ const Hilfe = (() => {
     catch (e) { console.warn(e); oops('Die Farben konnten nicht gemessen werden.') } finally { busy = false; X.env = null; if ($('#ev') && X.id === id) edDraw() }
   }
   const colour = () => `<label class="row nowrap ck"><input type="checkbox" data-tune${X.E.tune && X.col ? ' checked' : ''}${busy ? ' disabled' : ''}> ${busy ? 'Messe die Farben …' : 'Farben automatisch anpassen'}</label><p class="small sub">Gleicht Helligkeit, Kontrast und Farbstich aus, bei mehreren Clips passen sie danach zusammen. Darüber liegt die Farbstimmung, die du wählst.</p>`;
+  document.addEventListener('change', e => { if (e.target.dataset?.sgroup !== undefined) { group = e.target.value; edPanel(); $('[data-sgroup]')?.focus() } });
   document.addEventListener('change', e => { if (e.target.dataset?.tune === undefined) return; if (e.target.checked && !(X.col?.length === X.srcs.length)) return match(); change(() => X.E.tune = e.target.checked); edDraw() });
 
   Object.assign(EA, {
     hvor: (_, b) => propose(b), hauto: auto,
-    hsadd: k => { const q = here(); change(() => { X.snd.push({ id: uid(), ...q, k }); X.snd.sort((a, b) => a.s - b.s || a.t - b.t); X.E.sfx = true }); edPanel(); Sfx.play(k, X.E.sfxVol) },
-    hsdel: id => { change(() => X.snd = X.snd.filter(o => o.id !== id)); edPanel(); toast('Geräusch entfernt', 'Rückgängig', cutBack()) },
-    hgo: id => { const o = X.snd.find(o => o.id === id), t = o && Edit.spot(o, pl()); if (!o) return; pause(); if (t != null) seekTo(t); Sfx.play(o.k, X.E.sfxVol) },
+    hsadd: k => { const q = here(); change(() => { X.snd.push({ id: uid(), ...q, k }); X.snd.sort((a, b) => a.s - b.s || a.t - b.t); X.E.sfx = true }); edDraw(); Sfx.play(k, X.E.sfxVol) },
+    hsplay: k => Sfx.play(k, X.E.sfxVol),
+    hsdel: id => { change(() => X.snd = X.snd.filter(o => o.id !== id)); X.selN = null; edDraw(); toast('Geräusch entfernt', 'Rückgängig', cutBack()) },
+    hgo: id => { const o = X.snd.find(o => o.id === id), t = o && when(o, pl()); if (!o) return; pause(); X.selN = id; if (t != null) seekTo(t); edPanel(); Tonspur.play(o) },
     higo: id => { const o = X.idea.find(o => o.id === id), t = o && Edit.spot(o, pl()); pause(); if (t != null) seekTo(t) },
     hiadd: id => { const o = X.idea.find(o => o.id === id); if (o) Covers.pick({ s: o.s, t: o.t, d: o.d, idea: o.id }) },
     hidel: id => { change(() => X.idea = X.idea.filter(o => o.id !== id)); edPanel(); toast('Idee entfernt', 'Rückgängig', cutBack()) },
   });
-  return { placed, sounds, ideas, colour, match };
+  return { lead, placed, sounds, ideas, colour, match };
 })();

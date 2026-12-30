@@ -18,11 +18,11 @@ const Fassungen = (() => {
   }
   async function back(id) {
     const p = here(), v = p?.cutv?.find(x => x.id === id); if (!v) return; const e = plain(v.edit), sizes = X.srcs.map(s => s.size), same = e.files.length === sizes.length && e.files.every((f, i) => f[1] === sizes[i]);
-    if (!same && !Edit.rebase(e, sizes)) return oops('Diese Fassung gehört zu einem anderen Video. Öffne zuerst das passende.');
+    if (!same && !Edit.rebase(e, sizes, X.srcs.map(s => s.f))) return oops('Diese Fassung gehört zu einem anderen Video. Öffne zuerst das passende.');
     DG.close(); pause(); const said = `„${v.n}“ ist wieder da`;
     if (same) { change(() => adopt(e)); X.selW = X.selO = X.selB = X.env = null; edDraw(); return toast(said, 'Rückgängig', cutBack()) }
     // Seitdem wurde ein Teil neu gedreht: Was zu den heutigen Aufnahmen passt, kommt zurück
-    const old = plain(p.edit), load = async x => { p.edit = x; await edLoad(p, X.srcs.map(s => [s, s.name]), X.texts) };
+    const old = plain(p.edit), load = async x => { p.edit = x; await edLoad(p, X.srcs.map(s => [s, s.name]), X.texts, null, true); keepEdit() };
     await load(e); toast(said + ', soweit sie zu deinen Aufnahmen passt', 'Rückgängig', () => X.id === p.id && $('#ev') ? load(old) : GONE);
   }
   function drop(id) { const p = here(), old = plain(p); p.cutv = p.cutv.filter(v => v.id !== id); if (!p.cutv.length) delete p.cutv; save('posts', p); open(); toast('Fassung entfernt', 'Rückgängig', backTo('posts', old, () => DG.open && $('[data-s=fassung]') && open())) }
