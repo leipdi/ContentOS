@@ -69,6 +69,7 @@ TikTok ist gebaut, aber nur mit einem nachgestellten TikTok geprüft. Es fehlt d
 
 ## Erledigt
 
+- [x] Handyvideo direkt im Schritt „Aufnahme“ importieren, der Schnitt öffnet sich von selbst
 - [x] Schnitt als eigener Bereich in der Leiste, mehrere Videos in der Ablage und per Ziehen in die Zeitleiste, auch durch Claude
 - [x] Geräusche als Blöcke in der Zeitleiste: ziehen, verschieben, kürzen, eigene Lautstärke
 - [x] Bibliothek mit 59 bekannten Geräuschen im Schnitt, zum Anhören und Einfügen von Hand oder durch Claude (Klang noch nicht angehört, mit echtem Claude noch nicht geprüft)
