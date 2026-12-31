@@ -248,6 +248,15 @@ test('Einen Teil neu drehen: der übrige Schnitt bleibt', async () => {
   await page.evaluate(id => { go('heute'); del('posts', id) }, id); await page.goto(back);
 });
 
+test('Aufnahme: Handyvideo gleich hier importieren, danach geht es im Schnitt weiter', async () => {
+  const back = page.url(), id = await page.evaluate(() => { const p = newPost({ title: 'Mit dem Handy', hook: 'Ein Satz' }); save('posts', p); return p.id }); await until('Post fehlt', () => post('Mit dem Handy'), Boolean); const film = await clip('#00a000', 2000);
+  await page.goto(`http://localhost:${port}/#p-${id}`); await stage('aufnahme'); await page.waitForSelector('#vdrop:visible'); await page.setInputFiles('#vfile', file('Handy', film)); await page.waitForSelector('#ev', { timeout: 30000 });
+  const p = await until('Schnitt nicht gespeichert', () => read('posts', id), p => p.edit?.files?.length === 1); assert.equal(p.edit.files[0][0], 'Handy.webm'); assert.equal(p.status, 'dreh');
+  // Ist schon ein Video da, würde ein zweites den Schnitt ersetzen. Deshalb geht es dann nur noch über „Medien“
+  await stage('aufnahme'); await page.waitForSelector('#vmehr:visible'); assert.equal(await page.isVisible('#vdrop'), false);
+  await page.evaluate(id => { go('heute'); del('posts', id) }, id); await page.goto(back);
+});
+
 test('Aufnahme mit der Leertaste, Uhr, ansehen, einzeln verwerfen. Musik ist nach dem Neuladen noch da', async () => {
   const back = page.url(); await claude('create_posts', { posts: [{ title: 'Mit Musik', beats: [{ name: 'Hook', text: 'Kurz und gut', seconds: 2 }, { name: 'Ende', text: 'Danke' }] }] }); const { id } = await until('Post fehlt', () => post('Mit Musik'), Boolean), takes = () => Object.keys(stock(id).takes || {}).join();
   const cut = async () => { await stage('schnitt'); await page.waitForSelector('#ev', { timeout: 30000 }) }, tune = { name: 'Ruhig.wav', mimeType: 'audio/wav', buffer: fs.readFileSync(tone) }, undo = () => page.click('#toast button:has-text("Rückgängig")');

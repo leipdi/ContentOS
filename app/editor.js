@@ -42,7 +42,9 @@ const canPick=()=>window.showOpenFilePicker&&window.LOCAL&&!navigator.webdriver;
 // Ein fertiges Video ohne Umweg: Der Post entsteht erst, wenn eine Datei gewählt ist, und heißt wie sie
 function videoPost(files,handles){const p=newPost({title:files[0].name.replace(/\.[^.]+$/,"").slice(0,120)});save("posts",p);addEventListener("hashchange",()=>edLoad(p,files.map(f=>[f]),null,handles),{once:true});openPost(p.id,"schnitt",true)}
 function importVideo(){if(inSetup())return;if(canPick())return pickVideo(videoPost);const i=document.createElement("input");i.type="file";i.accept="video/*";i.multiple=true;i.onchange=()=>i.files.length&&videoPost([...i.files]);i.click()}
-document.addEventListener("click",e=>{if(e.target.closest?.("#vdrop")&&canPick()){e.preventDefault();const p=cur();pickVideo((F,h)=>edLoad(p,F.map(f=>[f]),null,h))}},true);
+document.addEventListener("click",e=>{if(e.target.closest?.("#vdrop")&&canPick()){e.preventDefault();const p=cur();pickVideo((F,h)=>loadInto(p,F,h))}},true);
+// Auch aus dem Schritt „Aufnahme“: Erst der Schnitt zeigt, wie weit das Laden ist
+function loadInto(p,files,handles){if(R.rec?.state==="recording")return oops("Stopp zuerst die laufende Aufnahme.");if(S.stage!=="schnitt")A.stage("schnitt",{dataset:{}});edLoad(p,files.map(f=>[f]),null,handles)}
 // Später importierte Videos liegen im Ordner des Posts und kommen beim Öffnen von selbst dazu. Fehlt eins, etwa auf einem anderen Gerät, reicht es, alle zusammen auszuwählen
 async function withMore(p,files){const rest=[...files],out=[],miss=[],main=new Set;for(const[,z]of p.edit?mainFiles(p.edit):[]){const f=rest.find(f=>!f[0].f&&f[0].size===z&&!main.has(f));if(f)main.add(f)}
  for(const m of p.edit?.more||[]){const had=rest.findIndex(f=>f[0].f===m.f);if(had>=0){out.push([rest.splice(had,1)[0][0],m.name,undefined,m]);continue}
