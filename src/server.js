@@ -39,6 +39,7 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
   };
   kopie.on = () => tell({ kopie: true });
   sync.on = o => tell(o.images ? { bilder: true } : { konto: o }); sync.busy = () => clients.size > 0;
+  let probe = null;
   const beat = setInterval(() => clients.forEach(r => r.write(': \n\n')), 25000); beat.unref();
   const send = (res, code, o) => { if (o === undefined) { res.writeHead(code); return res.end() } res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) };
   const srv = http.createServer(async (req, res) => {
@@ -70,7 +71,7 @@ export function createServer({ store = new Store(), port = 0, sync = new Sync(st
         if (seg[1] === 'papierkorb' && M === 'GET') return send(res, 200, await trashList(store));
         if (seg[1] === 'papierkorb' && M === 'POST') { const q = JSON.parse((await body(req, 1e4)).toString()); return send(res, 200, await takeBack(store, q.file, q.into)) }
         if (seg[1] === 'neues' && M === 'GET') return send(res, 200, await news(VERSION));
-        if (seg[1] === 'status') { recheck(); const claude = await version(); return send(res, 200, { version: VERSION, claude, login: claude ? await loggedIn() : null, data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
+        if (seg[1] === 'status') { const { claude, login } = await (probe ??= (async () => { recheck(); const claude = await version(); return { claude, login: claude ? await loggedIn() : null } })().finally(() => probe = null)); return send(res, 200, { version: VERSION, claude, login, data: store.dir, broken: await store.broken(), mcp: `http://localhost:${p}/mcp`, config: config() }) }
         if (seg[1] === 'history' && M === 'GET') return send(res, 200, await store.history());
         if (seg[1] === 'history' && seg[2] === 'restore' && M === 'POST') { await store.restore(JSON.parse((await body(req, 1e4)).toString()).file); return send(res, 204) }
         if (seg[1] === 'konto') return send(res, 200, await konto(sync, M, seg[2], M === 'POST' ? JSON.parse((await body(req, 1e5)).toString() || '{}') : null));
