@@ -3,12 +3,13 @@
 // Start über stdio: node src/mcp.js (macht Claude Desktop oder Claude Code selbst). Über HTTP: /mcp, solange ContentOS läuft.
 // Es gibt bewusst kein Werkzeug zum Löschen und keins zum Veröffentlichen. Beides bleibt bei dir.
 import readline from 'node:readline';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Store, uid } from './store.js';
 import { CATALOG, FMT, ST, FONTS, GFX, STYLES, TURNS, SOUNDS, needsPic, Days, Edit, Film } from './shared.js';
 
-export const VERSION = '5.4.0';
+// Steht nur in der package.json, damit App, Hinweis auf neue Versionen und Download immer dieselbe Nummer nennen
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const MODERN = '2026-07-28', LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const KEY = 'io.modelcontextprotocol/', INFO = { name: 'contentos', title: 'ContentOS', version: VERSION };
 const INSTR = `ContentOS verwaltet Social-Media-Projekte einer Person: Themen, Ideen, Skripte, Plan und Ergebnisse.
