@@ -735,11 +735,11 @@ test('Schreibweise merken: ein Wort berichtigen, überall übernehmen, wieder en
 test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async () => {
   const want = await page.evaluate(() => totalAll() / spd());
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#rb')]);
-  assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path());
+  assert.match(file.suggestedFilename(), /\.mp4$/); const raw = fs.readFileSync(await file.path()); if (process.env.SHOT) fs.writeFileSync(process.env.SHOT + '-video.mp4', raw);
   // Das fertige Video mit frischen Augen ansehen: Länge, Größe, ist das Bild nicht schwarz, ist etwas zu hören?
   const got = await page.evaluate(async ([b64, want]) => {
     const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' }));
-    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); const s = new Promise(r => v.onseeked = r); v.currentTime = 1; await s;
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(Error('Video nicht abspielbar')) }); await Cut.seek(v, 1);
     const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 90, 160); const px = x.getImageData(0, 0, 90, 160).data; let light = 0; for (let i = 0; i < px.length; i += 4) light += px[i] + px[i + 1] + px[i + 2];
     const a = (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer.slice(0))).getChannelData(0); let loud = 0; for (const y of a) loud = Math.max(loud, Math.abs(y));
     // Beim Öffnen wird nur die Tonspur gelesen. Es muss genau dasselbe herauskommen wie aus der ganzen Datei
