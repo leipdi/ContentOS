@@ -666,6 +666,14 @@ test('Farbräder, Kurven, Farbdatei, Keyframes an Grafiken, Umsortieren mit der 
   // Den Zeiger am Griff oben mit der Maus ziehen: er folgt der Maus, verschiebt aber kein Stück
   await page.evaluate(() => seekTo(.2)); const hb = await page.locator('#wc').boundingBox(), hx = t => page.evaluate(t => toTape(0, t) / srcTotal() * TL.W - TL.x, t), h0 = await hx(.2); await page.mouse.move(hb.x + h0, hb.y + 6); await page.mouse.down(); await page.mouse.move(hb.x + await hx(3), hb.y + 6, { steps: 8 }); await page.mouse.up();
   await until('Zeiger folgt der Maus nicht', () => page.evaluate(() => X.t), t => Math.abs(t - 3) < .4); assert.ok(!(await read('posts', id)).edit.ord, 'Das Ziehen am Zeiger hat ein Stück verschoben');
+  // Tasten im Schnitt: Alt+Ziffer wechselt das Werkzeug und nicht den Bereich, Pfeil hoch und runter springen von Schnitt zu Schnitt, Pos1, Ende und Zoom
+  const tabKeys = await page.evaluate(() => X.tab); await page.evaluate(() => seekTo(.2)); await page.focus('#wc'); await page.keyboard.press('Alt+Digit3'); assert.deepEqual(await page.evaluate(() => [X.tab, S.view, S.stage]), ['look', 'post', 'schnitt'], 'Alt+3 soll Look öffnen und im Schnitt bleiben');
+  await page.keyboard.press('Alt+Digit1'); assert.equal(await page.evaluate(() => X.tab), 'text'); await page.focus('#wc');
+  const next = await page.evaluate(() => pl().map(q => q.at).find(t => t > X.t + .02)); await page.keyboard.press('ArrowDown'); await until('Pfeil runter springt nicht zum nächsten Schnitt', () => page.evaluate(() => X.t), t => Math.abs(t - next) < .02);
+  await page.keyboard.press('ArrowUp'); await until('Pfeil hoch springt nicht zum vorigen Schnitt', () => page.evaluate(() => X.t), t => t < next - .02);
+  await page.keyboard.press('End'); await until('Ende springt nicht ans Ende', () => page.evaluate(() => X.t > Cut.total(pl()) - .1), v => v); await page.keyboard.press('Home'); await until('Pos1 springt nicht an den Anfang', () => page.evaluate(() => X.t), t => t === 0);
+  await page.keyboard.press('='); await page.keyboard.press('='); assert.ok(await page.evaluate(() => X.zoom > 2), 'Zoom mit + geht nicht'); await page.keyboard.press('0'); assert.ok(await page.evaluate(() => Math.abs(X.zoom - 1) < 1e-9), 'Null zeigt nicht alles');
+  await page.click(`[data-a="et"][data-id="${tabKeys}"]`);
   // Nur mit SHOT=Pfad: Bilder der Oberfläche zum Ansehen, ändert nichts
   if (process.env.SHOT) {
     const t0 = await page.evaluate(() => X.tab), vp = page.viewportSize(), snap = async n => { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOT}-${n}.png` }) };
