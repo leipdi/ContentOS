@@ -755,7 +755,7 @@ test('Video speichern: Datei mit Bild und Ton in der richtigen Länge', async ()
 test('Speichern in Echtzeit: Spulen und Pause in der Vorschau halten das Video nicht an', async () => {
   const off = await page.evaluate(async () => {
     const make = async slow => { const r = await Cut.render(X.srcs, X.segs, env(), { W: 270, H: 480, slow }), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(r.blob); await new Promise(k => v.onloadeddata = k); return v };
-    const look = async (v, t) => { await Cut.seek(v, t); const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 90, 160); return x.getImageData(0, 0, 90, 160).data };
+    const look = async (v, t) => { await Cut.seek(v, t); await new Promise(k => setTimeout(k, 150)); const c = document.createElement('canvas'); c.width = 90; c.height = 160; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 90, 160); return x.getImageData(0, 0, 90, 160).data };
     const diff = (a, b) => a.reduce((n, y, i) => n + Math.abs(y - b[i]), 0) / a.length, want = await make(false), id = setInterval(() => { pause(); seekTo(.1) }, 200); let got; try { got = await make(true) } finally { clearInterval(id) }
     const T = want.duration, out = []; for (const q of [.3, .5, .7, .9]) out.push(diff(await look(want, T * q), await look(got, T * q))); return { out, moves: diff(await look(want, T * .1), await look(want, T * .7)) };
   });
