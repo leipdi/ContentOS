@@ -75,7 +75,7 @@ function lay(c,m,x,y,w,h,{fit,fx=.5,fy=.5,z=1,gr}){c.save();c.beginPath();c.rect
  const s=(fit?Math.min:Math.max)(w/m.w,h/m.h)*z,W=m.w*s,H=m.h*s;c.filter=gr||"none";pic(c,m,(w-W)*(fit&&W<=w?.5:fx),(h-H)*(fit&&H<=h?.5:fy),W,H);c.restore()}
 
 /* ---------- Bild ---------- */
-const GRADES={natur:["Natürlich",""],klar:["Klar","contrast(1.07) saturate(1.14)"],warm:["Warm","sepia(.16) saturate(1.18) contrast(1.03)"],kino:["Kino","contrast(1.13) saturate(.8) brightness(.95)"],sw:["Schwarzweiß","grayscale(1) contrast(1.12)"]};
+const GRADES={natur:["Natürlich",""],klar:["Klar","contrast(1.07) saturate(1.14)"],warm:["Warm","sepia(.16) saturate(1.18) contrast(1.03)"],kino:["Kino","contrast(1.13) saturate(.8) brightness(.95)"],sw:["Schwarzweiß","grayscale(1) contrast(1.12)"],kalt:["Kalt","hue-rotate(-10deg) saturate(.95) brightness(1.02)"],frisch:["Frisch","saturate(1.35) contrast(1.08) brightness(1.04)"],matt:["Matt","contrast(.88) saturate(.85) brightness(1.06)"],retro:["Retro","sepia(.38) contrast(1.05) saturate(1.1) brightness(.98)"],stimmung:["Stimmung","contrast(1.2) saturate(.9) brightness(.82)"],hell:["Hell","brightness(1.12) contrast(.96) saturate(1.05)"]};
 const CAPS={mark:"Markiert",karaoke:"Mitlesen",color:"Farbwort",pop:"Aufpoppen",gross:"Ein Wort",tippen:"Getippt",box:"Kasten",plain:"Schlicht",fein:"Fein",strich:"Unterstrichen",etikett:"Etikett",steigen:"Aufsteigen"};
 const asPic=v=>!v?null:v.src&&v.w?v:{src:v,w:v.videoWidth,h:v.videoHeight,rot:0};
 function pic(c,m,x,y,w,h){if(!m.rot)return c.drawImage(m.src,x,y,w,h);const q=m.rot%180;c.save();c.translate(x+w/2,y+h/2);c.rotate(m.rot*Math.PI/180);c.drawImage(m.src,q?-h/2:-w/2,q?-w/2:-h/2,q?h:w,q?w:h);c.restore()}
