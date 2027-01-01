@@ -491,3 +491,17 @@ button.t:active,.seg button:active{transform:none}
 input,select,textarea{transition:border-color .14s ease,box-shadow .14s ease}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border-color:var(--act);box-shadow:0 0 0 3px color-mix(in srgb,var(--act) 30%,transparent)}
 @media(prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
+.tpls.gts .gt{display:flex;flex-direction:column;align-items:center;gap:4px;height:auto;padding:4px}.tpls.gts .gt canvas{width:100%;height:auto;aspect-ratio:3/4;border-radius:6px;background:#222}.tpls.gts .gt span{font-size:13px}
+
+/* Werkzeugleiste im Schnitt: senkrecht links im Einstellungsfeld, Symbol über der Beschriftung */
+.ed .edp{grid-template-columns:76px minmax(0,1fr);column-gap:14px;align-content:start}
+.ed .edp>.tabs{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;gap:3px;width:auto;margin:0;padding:3px;box-shadow:none;clip-path:none;justify-self:stretch;overflow:visible}
+.ed .edp>.tabs button,.ed .edp>.tabs button+button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:auto;min-height:60px;width:100%;padding:7px 2px;flex:none;border-radius:10px;font-size:12px;line-height:1.1;hyphens:none;overflow:hidden}
+.ed .edp>.tabs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ed .edp>.tabs button[aria-pressed=false]{color:var(--soft)}
+.ed .edp>.tabs button[aria-pressed=false]:hover{color:var(--ink)}
+.ed .edp>.tabs .rsep{display:block;height:1px;background:var(--line);margin:3px 10px}
+.ed .edp>.stack{grid-column:2;min-width:0}
+@media(max-width:1000px){.ed .edp{grid-template-columns:64px minmax(0,1fr);column-gap:10px}.ed .edp>.tabs button{font-size:11px;min-height:56px}}
+@media(max-width:760px){.ed .edp{grid-template-columns:minmax(0,1fr);row-gap:10px}.ed .edp>.tabs{position:static;flex-direction:row;overflow-x:auto;padding:3px}.ed .edp>.tabs button,.ed .edp>.tabs button+button{width:68px;flex:none;min-height:56px}.ed .edp>.tabs .rsep{width:1px;height:auto;margin:8px 4px;flex:none}.ed .edp>.stack{grid-column:1}}
+.tpls.three.gts{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.tpls.gts .gt span{font-size:12.5px}
