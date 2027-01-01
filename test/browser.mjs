@@ -665,7 +665,7 @@ test('Farbräder, Kurven, Farbdatei, Keyframes an Grafiken, Umsortieren mit der 
   await page.evaluate(() => seekTo(.2)); await page.focus('#wc'); await page.keyboard.press('Alt+ArrowRight'); await until('Alt und Pfeil verschiebt nicht', () => read('posts', id), p => !p.edit.ord);
   // Den Zeiger am Griff oben mit der Maus ziehen: er folgt der Maus, verschiebt aber kein Stück
   await page.evaluate(() => seekTo(.2)); const hb = await page.locator('#wc').boundingBox(), hx = t => page.evaluate(t => toTape(0, t) / srcTotal() * TL.W - TL.x, t), h0 = await hx(.2); await page.mouse.move(hb.x + h0, hb.y + 6); await page.mouse.down(); await page.mouse.move(hb.x + await hx(3), hb.y + 6, { steps: 8 }); await page.mouse.up();
-  await until('Zeiger folgt der Maus nicht', () => page.evaluate(() => X.t), t => Math.abs(t - 3) < .4); assert.ok(!(await read('posts', id)).edit.ord, 'Das Ziehen am Zeiger hat ein Stück verschoben');
+  await until('Zeiger folgt der Maus nicht', () => page.evaluate(() => X.t), t => Math.abs(t - 3) < .05); await page.waitForTimeout(400); assert.ok(!(await read('posts', id)).edit.ord, 'Das Ziehen am Zeiger hat ein Stück verschoben');
   // Tasten im Schnitt: Alt+Ziffer wechselt das Werkzeug und nicht den Bereich, Pfeil hoch und runter springen von Schnitt zu Schnitt, Pos1, Ende und Zoom
   const tabKeys = await page.evaluate(() => X.tab); await page.evaluate(() => seekTo(.2)); await page.focus('#wc'); await page.keyboard.press('Alt+Digit3'); assert.deepEqual(await page.evaluate(() => [X.tab, S.view, S.stage]), ['look', 'post', 'schnitt'], 'Alt+3 soll Look öffnen und im Schnitt bleiben');
   await page.keyboard.press('Alt+Digit1'); assert.equal(await page.evaluate(() => X.tab), 'text'); await page.focus('#wc');
@@ -680,6 +680,7 @@ test('Farbräder, Kurven, Farbdatei, Keyframes an Grafiken, Umsortieren mit der 
     for (const t of ['look', 'text', 'bild']) { await page.click(`[data-a="et"][data-id="${t}"]`); await snap(t); if (t === 'bild') { await page.evaluate(() => document.querySelector('canvas[data-gt]')?.scrollIntoView({ block: 'center' })); await snap('farben') } }
     await page.evaluate(() => seekTo(.2)); const sb = await page.locator('#wc').boundingBox(), sx = t => page.evaluate(t => toTape(0, t) / srcTotal() * TL.W - TL.x, t); await page.mouse.move(sb.x + await sx(.2), sb.y + 6); await page.mouse.down(); await page.mouse.move(sb.x + await sx(3), sb.y + 6, { steps: 8 }); await snap('ziehen'); await page.mouse.up();
     await page.setViewportSize({ width: 390, height: 844 }); for (const t of ['text', 'bild']) { await page.click(`[data-a="et"][data-id="${t}"]`); await snap('handy-' + t) } await page.setViewportSize(vp);
+    const th0 = await page.evaluate(() => document.documentElement.dataset.theme || ''); await page.evaluate(() => { document.documentElement.dataset.theme = 'light' }); for (const t of ['look', 'bild']) { await page.click(`[data-a="et"][data-id="${t}"]`); await snap('hell-' + t) } await page.evaluate(t => { t ? document.documentElement.dataset.theme = t : delete document.documentElement.dataset.theme }, th0);
     await page.click(`[data-a="et"][data-id="${t0}"]`)
   }
   // Schnittpaket: Keyframes, Farben und gültiges XML
