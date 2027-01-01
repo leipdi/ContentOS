@@ -504,3 +504,4 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border
 .ed .edp>.stack{grid-column:2;min-width:0}
 @media(max-width:1000px){.ed .edp{grid-template-columns:64px minmax(0,1fr);column-gap:10px}.ed .edp>.tabs button{font-size:11px;min-height:56px}}
 @media(max-width:760px){.ed .edp{grid-template-columns:minmax(0,1fr);row-gap:10px}.ed .edp>.tabs{position:static;flex-direction:row;overflow-x:auto;padding:3px}.ed .edp>.tabs button,.ed .edp>.tabs button+button{width:68px;flex:none;min-height:56px}.ed .edp>.tabs .rsep{width:1px;height:auto;margin:8px 4px;flex:none}.ed .edp>.stack{grid-column:1}}
+.tpls.three.gts{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.tpls.gts .gt span{font-size:12.5px}
