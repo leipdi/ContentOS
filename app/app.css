@@ -476,3 +476,18 @@ input.flip{appearance:none;width:46px;height:28px;min-height:28px;border-radius:
 /* Farbräder und Kurven im Schnitt */
 .raeder{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:14px}.radf{display:grid;gap:8px;justify-items:center;text-align:center}.radf label{width:100%}.rad{position:relative;width:100%;max-width:120px;aspect-ratio:1;border-radius:50%;cursor:crosshair;touch-action:none;background:radial-gradient(circle,#808080 0,transparent 70%),conic-gradient(from 90deg,#e33,#e3e,#33e,#3ee,#3e3,#ee3,#e33)}.rad i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:#fff;border:2px solid #111;pointer-events:none}
 .kurve{width:100%;max-width:300px;aspect-ratio:1;touch-action:none;cursor:crosshair;color:var(--ink)}.kurve path{fill:none;stroke:currentColor;stroke-width:1.2}.kurve .gitter{stroke:var(--line);stroke-width:.5}.kurve .ch-r{stroke:#e5484d}.kurve .ch-g{stroke:#30a46c}.kurve .ch-b{stroke:#3e7bfa}.kurve circle{fill:currentColor}
+
+/* Feinschliff: Knöpfe geben Rückmeldung, Beschriftungen werden nicht aus Versehen markiert, Scrollleisten stören nicht */
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:color-mix(in srgb,var(--act) 28%,transparent)}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--soft) 50%,transparent) transparent}
+button,.btn,summary,select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,.btn{user-select:none;-webkit-user-select:none;transition:background-color .14s ease,border-color .14s ease,color .14s ease,box-shadow .14s ease,transform .08s ease,opacity .14s ease}
+button:active:not(:disabled,.t,.icon.mic),.btn:active{transform:translateY(1px) scale(.985)}
+button.pri:not(:disabled),button.acc:not(:disabled){box-shadow:0 1px 0 color-mix(in srgb,#000 22%,transparent),0 2px 8px -3px color-mix(in srgb,#000 35%,transparent)}
+button.pri:active:not(:disabled),button.acc:active:not(:disabled){box-shadow:none}
+button:disabled{cursor:not-allowed}
+button.t:active,.seg button:active{transform:none}
+input,select,textarea{transition:border-color .14s ease,box-shadow .14s ease}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border-color:var(--act);box-shadow:0 0 0 3px color-mix(in srgb,var(--act) 30%,transparent)}
+@media(prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
